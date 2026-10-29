@@ -1,0 +1,10 @@
+model:
+  name: face_attn_sr
+  channels: 48
+  num_blocks: 6
+  residual_scale: 1.0
+  attention: true
+
+train:
+  lr: 0.0002
+  batch_size: 16

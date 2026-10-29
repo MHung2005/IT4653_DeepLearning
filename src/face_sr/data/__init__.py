@@ -8,7 +8,13 @@ from face_sr.data.degrade import (
     track_a_degrade,
 )
 from face_sr.data.fixtures import FIXTURE_NAMES, create_fixture_image, get_all_fixture_images
-from face_sr.data.manifest import ManifestRow, load_manifest, save_manifest, validate_splits
+from face_sr.data.manifest import (
+    ManifestRow,
+    compute_manifest_checksum,
+    load_manifest,
+    save_manifest,
+    validate_splits,
+)
 
 __all__ = [
     "FaceSRDataset",
@@ -20,6 +26,7 @@ __all__ = [
     "create_fixture_image",
     "get_all_fixture_images",
     "ManifestRow",
+    "compute_manifest_checksum",
     "load_manifest",
     "save_manifest",
     "validate_splits",

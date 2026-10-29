@@ -9,6 +9,7 @@ from torch.utils.data import DataLoader
 
 from face_sr.config import load_config, validate_config
 from face_sr.data.dataset import FaceSRDataset
+from face_sr.data.manifest import compute_manifest_checksum
 from face_sr.losses import L1Loss
 from face_sr.metrics import calculate_psnr
 from face_sr.models.registry import build_model
@@ -108,6 +109,7 @@ def train_steps(
     scaler: Optional[torch.amp.GradScaler] = None,
     start_step: int = 0,
     initial_best_val_psnr: Optional[float] = None,
+    manifest_checksum: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Execute step-based training loop with validation and best checkpoint tracking."""
     model.to(device)
@@ -194,6 +196,7 @@ def train_steps(
                         best_val_step=best_val_step,
                         last_val_psnr=last_val_psnr,
                         last_val_step=last_val_step,
+                        manifest_checksum=manifest_checksum,
                         scaler=scaler,
                     )
                     print(f"--> Saved new best checkpoint to {best_ckpt_path} (Val PSNR: {best_val_psnr:.2f} dB)")
@@ -217,6 +220,7 @@ def train_steps(
                 best_val_step=best_val_step,
                 last_val_psnr=last_val_psnr,
                 last_val_step=last_val_step,
+                manifest_checksum=manifest_checksum,
                 scaler=scaler,
             )
 
@@ -238,6 +242,7 @@ def train_steps(
             best_val_step=best_val_step,
             last_val_psnr=last_val_psnr,
             last_val_step=last_val_step,
+            manifest_checksum=manifest_checksum,
             scaler=scaler,
         )
         print(f"--> Saved final checkpoint to {last_ckpt_path}")
@@ -293,6 +298,7 @@ def main():
         resumed_best_val_psnr = ckpt.get("best_val_psnr")
         print(f"Restored model and optimizer at step {start_step} (Resumed Best Val PSNR: {resumed_best_val_psnr})")
 
+    manifest_checksum = None
     if args.synthetic:
         print("[INFO] Synthetic fixture mode explicitly enabled.")
         train_dataset = FaceSRDataset(
@@ -319,6 +325,8 @@ def main():
             raise FileNotFoundError(
                 f"Manifest file not found at {manifest_path}. Run tools/prepare_manifest.py first."
             )
+        manifest_checksum = compute_manifest_checksum(manifest_path)
+        print(f"[INFO] Manifest SHA-256: {manifest_checksum}")
         train_dataset = FaceSRDataset(
             images_root=images_root,
             manifest_path=manifest_path,
@@ -368,6 +376,7 @@ def main():
         scaler=scaler,
         start_step=start_step,
         initial_best_val_psnr=resumed_best_val_psnr,
+        manifest_checksum=manifest_checksum,
     )
 
 

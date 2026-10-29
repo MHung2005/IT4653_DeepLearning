@@ -16,11 +16,13 @@ class ResidualSmall(nn.Module):
         channels: int = 48,
         num_blocks: int = 6,
         residual_scale: float = 1.0,
+        attention: bool = False,
     ):
         super().__init__()
         self.channels = channels
         self.num_blocks = num_blocks
         self.residual_scale = residual_scale
+        self.attention = attention
 
         # Shallow feature extraction
         self.head = nn.Conv2d(in_channels, channels, kernel_size=3, padding=1, bias=True)
@@ -28,7 +30,11 @@ class ResidualSmall(nn.Module):
         # Residual trunk
         self.body = nn.Sequential(
             *[
-                ResidualBlock(channels=channels, residual_scale=residual_scale)
+                ResidualBlock(
+                    channels=channels,
+                    residual_scale=residual_scale,
+                    attention=attention,
+                )
                 for _ in range(num_blocks)
             ]
         )

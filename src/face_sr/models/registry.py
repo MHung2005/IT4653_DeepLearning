@@ -17,17 +17,19 @@ def build_model(config: Dict[str, Any]) -> nn.Module:
     channels = model_cfg.get("channels", 48)
     num_blocks = model_cfg.get("num_blocks", 6)
     residual_scale = model_cfg.get("residual_scale", 1.0)
+    attention = model_cfg.get("attention", (name == "face_attn_sr"))
 
-    if name == "residual_small":
+    if name in ["residual_small", "face_attn_sr"]:
         return ResidualSmall(
             in_channels=3,
             out_channels=3,
             channels=channels,
             num_blocks=num_blocks,
             residual_scale=residual_scale,
+            attention=attention,
         )
     else:
         raise ValueError(
-            f"Unsupported model architecture '{name}' for Phase 0–3. Attention models are deferred to Phase 4."
+            f"Unsupported model architecture '{name}'. Valid options: 'residual_small', 'face_attn_sr'."
         )
 

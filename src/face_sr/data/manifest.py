@@ -80,6 +80,15 @@ def save_manifest(rows: List[ManifestRow], out_csv_path: str | Path) -> str:
     return hasher.hexdigest()
 
 
+def compute_manifest_checksum(manifest_csv_path: str | Path) -> str:
+    """Compute SHA-256 checksum of a manifest CSV file."""
+    hasher = hashlib.sha256()
+    with open(manifest_csv_path, "rb") as f:
+        while chunk := f.read(65536):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
 def validate_splits(rows: List[ManifestRow], images_root: Optional[str | Path] = None) -> None:
     """Validate uniqueness and disjointness of splits, and check image paths if root provided."""
     splits: Dict[str, Set[str]] = {"train": set(), "val": set(), "test": set()}
