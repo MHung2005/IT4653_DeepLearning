@@ -52,6 +52,52 @@ Run inference using a trained checkpoint on an HR or LR image to generate a side
 python -m face_sr.inference --checkpoint runs/pilot/best.pt --input /path/to/image.png --output runs/inference/comparison.png
 ```
 
+### 7. Milestone B: Spatial Attention Network & Evaluation
+
+#### Architecture & Configuration
+Milestone B introduces minimal spatial attention into each residual block of `ResidualSmall` when `attention=true` (`Conv2d(C, 1, 3, padding=1) -> Sigmoid -> multiplication with residual features`). When `attention=false`, it strictly retains the baseline architecture with 0 overhead and bit-exact backward compatibility.
+
+- Baseline configuration: `configs/residual_small.yaml` (`name: residual_small`, `attention: false`)
+- Attention configuration: `configs/face_attn_sr.yaml` (`name: face_attn_sr`, `attention: true`)
+
+#### Parameter Comparison
+| Model | Num Blocks | Channels | Trainable Parameters | Parameter Delta | Relative Overhead |
+|---|---|---|---|---|---|
+| **Baseline (`residual_small`)** | 6 | 48 | 439,109 | 0 (ref) | 0.00% |
+| **Attention (`face_attn_sr`)** | 6 | 48 | 441,707 | +2,598 | +0.59% |
+
+*Note: The parameter delta (+2,598 parameters) comes strictly from 6 blocks × (48 × 1 × 3 × 3 + 1) = 6 × 433 = 2,598 weights and biases.*
+
+#### Training on Pilot Real Data (500 steps)
+```bash
+# Train Baseline (no attention):
+python -m face_sr.train --config data/pilot_baseline_real.yaml --checkpoint-dir runs/milestone_b_baseline
+
+# Train Attention (spatial attention enabled):
+python -m face_sr.train --config data/pilot_attention_real.yaml --checkpoint-dir runs/milestone_b_attention
+```
+
+#### Evaluation & 5-Panel Comparison Grid
+Evaluate both models against Bicubic on the 64 validation IDs and export the 5-panel comparison (`LR (NN) | Bicubic | Baseline CNN | Attention CNN | HR`):
+```bash
+python tools/evaluate_milestone_b.py
+```
+
+#### Pilot Results on 64 Validation IDs (500 steps, batch 4, seed 42)
+> [!WARNING]
+> **Pilot Warning:** Kết quả dưới đây được đo trên **pilot run 500 bước** (tương đương ~4 epochs trên 512 ảnh train pilot) nhằm kiểm tra luồng tính toán, gradient flow, và độ ổn định hội tụ của spatial attention. Đây **KHÔNG** phải kết quả full run 30.000 bước của Mốc D.
+
+| Method | Steps | Train Time (GPU RTX 4060) | Val PSNR (64 IDs) | Gain vs Bicubic | Checkpoint |
+|---|---|---|---|---|---|
+| **Bicubic Baseline** | N/A | N/A | 28.2518 dB | 0.0000 dB | N/A |
+| **Baseline CNN (`residual_small`)** | 500 | 28.79 s | 29.3877 dB | +1.1359 dB | `runs/milestone_b_baseline/best.pt` |
+| **Attention CNN (`face_attn_sr`)** | 500 | 27.82 s | 29.3656 dB | +1.1138 dB | `runs/milestone_b_attention/best.pt` |
+
+- **Manifest Checksum:** `6ea12c9abf0fed7a2388ad3d9df2149f04e81ae5f2ab704563bcb134214b2bb0` (embedded in both checkpoints).
+- **Visual Comparison:** Saved at `runs/milestone_b_comparison.png` (1280×256 px).
+- **Test Set Integrity:** Test split was strictly NOT accessed during any training or validation step.
+
+
 ## Dataset Instructions (Real Data Execution)
 CelebAMask-HQ dataset images and masks are non-commercial and must not be committed to Git. See [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md) for data acquisition and setup details.
 
