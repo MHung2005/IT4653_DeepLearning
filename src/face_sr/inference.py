@@ -55,9 +55,14 @@ def run_inference(
     checkpoint_path: str | Path,
     input_path: str | Path,
     output_path: str | Path,
+    attention_checkpoint_path: Optional[str | Path] = None,
     device: Optional[torch.device] = None,
 ) -> Path:
-    """Run model inference on single image and save visual comparison."""
+    """Run model inference on single image and save visual comparison.
+
+    Supports single model inference (4 panels with HR or 3 without) or
+    dual-checkpoint comparison (5 panels with HR or 4 without) when attention_checkpoint_path is provided.
+    """
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -68,7 +73,7 @@ def run_inference(
     # Load input
     lr_tensor, hr_tensor = load_input_image(input_path)
 
-    # Load checkpoint and instantiate model
+    # Load baseline/primary checkpoint and model
     checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     config = checkpoint.get("config") or load_config("configs/residual_small.yaml")
     model = build_model(config).to(device)
@@ -80,6 +85,21 @@ def run_inference(
     with torch.no_grad():
         sr_batch = model(lr_batch)
     sr_tensor = sr_batch.squeeze(0).clamp(0.0, 1.0).cpu()
+
+    # Optional second (attention) checkpoint
+    attn_sr_tensor = None
+    if attention_checkpoint_path is not None:
+        attn_ckpt_path = Path(attention_checkpoint_path)
+        if not attn_ckpt_path.is_file():
+            raise FileNotFoundError(f"Attention checkpoint not found: {attn_ckpt_path}")
+        attn_ckpt = torch.load(attn_ckpt_path, map_location="cpu", weights_only=False)
+        attn_cfg = attn_ckpt.get("config") or load_config("configs/face_attn_sr.yaml")
+        attn_model = build_model(attn_cfg).to(device)
+        attn_model.load_state_dict(attn_ckpt["model_state_dict"])
+        attn_model.eval()
+        with torch.no_grad():
+            attn_sr_batch = attn_model(lr_batch)
+        attn_sr_tensor = attn_sr_batch.squeeze(0).clamp(0.0, 1.0).cpu()
 
     # Bicubic baseline
     bicubic_sr = bicubic_upsample(lr_tensor.unsqueeze(0), hr_size=256).squeeze(0).clamp(0.0, 1.0).cpu()
@@ -98,16 +118,22 @@ def run_inference(
         # Compute PSNRs
         bicubic_psnr, _ = calculate_psnr(bicubic_sr, hr_tensor, crop_border=4)
         cnn_psnr, _ = calculate_psnr(sr_tensor, hr_tensor, crop_border=4)
-        print(f"Metrics vs HR (RGB, crop=4, data_range=1.0):")
+        print("Metrics vs HR (RGB, crop=4, data_range=1.0):")
         print(f"  Bicubic PSNR : {bicubic_psnr:.2f} dB")
         print(f"  CNN Model    : {cnn_psnr:.2f} dB")
-
-        # Side-by-side comparison: LR (NN) | Bicubic | CNN | HR
-        comparison = torch.cat([lr_disp, bicubic_sr, sr_tensor, hr_tensor], dim=-1)
+        if attn_sr_tensor is not None:
+            attn_psnr, _ = calculate_psnr(attn_sr_tensor, hr_tensor, crop_border=4)
+            print(f"  Attention CNN: {attn_psnr:.2f} dB")
+            panels = [lr_disp, bicubic_sr, sr_tensor, attn_sr_tensor, hr_tensor]
+        else:
+            panels = [lr_disp, bicubic_sr, sr_tensor, hr_tensor]
     else:
-        # Side-by-side comparison: LR (NN) | Bicubic | CNN
-        comparison = torch.cat([lr_disp, bicubic_sr, sr_tensor], dim=-1)
+        if attn_sr_tensor is not None:
+            panels = [lr_disp, bicubic_sr, sr_tensor, attn_sr_tensor]
+        else:
+            panels = [lr_disp, bicubic_sr, sr_tensor]
 
+    comparison = torch.cat(panels, dim=-1)
     pil_img = TF.to_pil_image(comparison)
     pil_img.save(out_file)
     print(f"Saved inference comparison to: {out_file}")
@@ -117,6 +143,12 @@ def run_inference(
 def main():
     parser = argparse.ArgumentParser(description="Run Face SR model inference")
     parser.add_argument("--checkpoint", type=str, required=True, help="Path to trained checkpoint (.pt)")
+    parser.add_argument(
+        "--attention-checkpoint",
+        type=str,
+        default=None,
+        help="Optional path to attention checkpoint for comparative 5-panel inference",
+    )
     parser.add_argument("--input", type=str, required=True, help="Path to input HR or LR image")
     parser.add_argument("--output", type=str, default="runs/inference/comparison.png", help="Path to output image")
     parser.add_argument("--device", type=str, default=None, help="Device to use ('cuda' or 'cpu')")
@@ -127,6 +159,7 @@ def main():
         checkpoint_path=args.checkpoint,
         input_path=args.input,
         output_path=args.output,
+        attention_checkpoint_path=args.attention_checkpoint,
         device=device,
     )
 

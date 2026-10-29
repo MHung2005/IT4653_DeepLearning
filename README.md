@@ -8,7 +8,7 @@ This repository implements a reproducible 4x Face Super-Resolution (Face SR) sys
 ### Scope and Constraints
 - **Core scope:** CNN architectures trained from scratch with PyTorch. No diffusion, GAN, Stable Diffusion, or LoRA.
 - **Task:** 4x aligned face SR: RGB LR 64×64 → RGB SR 256×256. Face detection and alignment are assumed upstream and outside core scope.
-- **Current Milestone:** Milestone B completed. Spatial attention toggle, manifest checksums, real-data pilot training, and 5-panel validation comparisons are verified. Next: Milestone C (interactive demo and comparative inference).
+- **Current Milestone:** Milestone C completed. Interactive Gradio demo, unified comparative inference CLI, fallback grid generator, and out-of-distribution disclaimers are verified. Next: Milestone D (full 30k training and final comparison report).
 
 ## Setup and Installation
 
@@ -96,6 +96,43 @@ python tools/evaluate_milestone_b.py
 - **Manifest Checksum:** `6ea12c9abf0fed7a2388ad3d9df2149f04e81ae5f2ab704563bcb134214b2bb0` (embedded in both checkpoints).
 - **Visual Comparison:** Saved at `runs/milestone_b_comparison.png` (1280×256 px).
 - **Test Set Integrity:** Test split was strictly NOT accessed during any training or validation step.
+
+### 8. Milestone C: Interactive Demo & Comparative Inference
+
+#### A. Unified Comparative Inference CLI
+Run comparative inference using both trained checkpoints on any face image (HR or LR):
+```bash
+# 5-Panel comparison: LR (NN) | Bicubic | Baseline CNN | Attention CNN | Ground Truth HR
+python -m face_sr.inference \
+  --checkpoint runs/milestone_b_baseline/best.pt \
+  --attention-checkpoint runs/milestone_b_attention/best.pt \
+  --input data/CelebAMask-HQ/CelebA-HQ-img/1000.jpg \
+  --output runs/inference/comparison_5p.png
+```
+
+#### B. Interactive Web Demo (Gradio)
+Launch the interactive web UI to test aligned face super-resolution interactively:
+```bash
+# Start Gradio demo on local port 7860:
+python demo/app.py \
+  --baseline-checkpoint runs/milestone_b_baseline/best.pt \
+  --attention-checkpoint runs/milestone_b_attention/best.pt \
+  --port 7860
+
+# Verify demo pipeline headlessly (without web server, for CI/automated testing):
+python demo/app.py --headless-verify
+```
+
+#### C. Fallback Static Comparison Grid
+If UI presentation is unavailable on the machine, generate static side-by-side grids directly from checkpoints:
+```bash
+python tools/evaluate_milestone_b.py
+```
+
+> [!WARNING]
+> **Lưu ý quan trọng về tính chân thực (Hallucination Disclaimer):**
+> Mô hình Super-Resolution có thể tạo ra các chi tiết nhân tạo không có thật trên khuôn mặt gốc, đặc biệt với ảnh có độ mờ lớn, góc chụp nghiêng, điều kiện ánh sáng phức tạp hoặc ảnh ngoài phân phối huấn luyện (out-of-distribution). Kết quả chỉ mang tính minh họa kỹ thuật, không dùng cho mục đích định danh pháp lý.
+
 
 
 ## Dataset Instructions (Real Data Execution)
