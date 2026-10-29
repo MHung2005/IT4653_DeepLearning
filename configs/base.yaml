@@ -26,6 +26,7 @@ model:
   channels: 48
   num_blocks: 6
   residual_scale: 1.0
+  attention: false
   target_max_trainable_parameters: 2000000
 train:
   steps: 30000

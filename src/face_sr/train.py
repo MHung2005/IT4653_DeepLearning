@@ -2,6 +2,8 @@
 
 import argparse
 from pathlib import Path
+import random
+import time
 from typing import Any, Dict, Optional, Tuple
 import torch
 import torch.nn as nn
@@ -31,6 +33,7 @@ def save_checkpoint(
     seed: int = 42,
     manifest_checksum: Optional[str] = None,
     scaler: Optional[torch.amp.GradScaler] = None,
+    train_time_seconds: Optional[float] = None,
 ) -> None:
     """Save model, optimizer, step, validation metrics, config, commit, and environment metadata."""
     save_path = Path(save_path)
@@ -49,6 +52,7 @@ def save_checkpoint(
         "seed": seed,
         "git_commit": get_git_commit_hash(),
         "manifest_checksum": manifest_checksum,
+        "train_time_seconds": round(train_time_seconds, 2) if train_time_seconds is not None else None,
         "environment": get_environment_report(),
     }
     if scaler is not None and scaler.is_enabled():
@@ -115,6 +119,7 @@ def train_steps(
     model.to(device)
     model.train()
 
+    start_time = time.time()
     step = start_step
     losses: list[float] = []
     data_iter = iter(train_loader)
@@ -198,6 +203,7 @@ def train_steps(
                         last_val_step=last_val_step,
                         manifest_checksum=manifest_checksum,
                         scaler=scaler,
+                        train_time_seconds=time.time() - start_time,
                     )
                     print(f"--> Saved new best checkpoint to {best_ckpt_path} (Val PSNR: {best_val_psnr:.2f} dB)")
             model.train()
@@ -222,6 +228,7 @@ def train_steps(
                 last_val_step=last_val_step,
                 manifest_checksum=manifest_checksum,
                 scaler=scaler,
+                train_time_seconds=time.time() - start_time,
             )
 
     # Save final checkpoint as last.pt
@@ -244,16 +251,26 @@ def train_steps(
             last_val_step=last_val_step,
             manifest_checksum=manifest_checksum,
             scaler=scaler,
+            train_time_seconds=time.time() - start_time,
         )
         print(f"--> Saved final checkpoint to {last_ckpt_path}")
 
+    total_time = time.time() - start_time
+    print(f"--> Total training time: {total_time:.2f} s")
     return {
         "final_step": step,
         "losses": losses,
         "initial_loss": sum(losses[:min(5, len(losses))]) / min(5, len(losses)) if losses else 0.0,
         "final_loss": sum(losses[-min(5, len(losses)):]) / min(5, len(losses)) if losses else 0.0,
         "best_val_psnr": best_val_psnr if best_val_psnr != float("-inf") else None,
+        "train_time_seconds": round(total_time, 2),
     }
+
+
+def seed_worker(worker_id: int) -> None:
+    """Deterministic worker initialization function for reproducible data augmentation."""
+    worker_seed = torch.initial_seed() % (2**32)
+    random.seed(worker_seed)
 
 
 def main():
@@ -345,11 +362,15 @@ def main():
         raise ValueError("Validation dataset has 0 samples. Validation split must not be empty.")
 
     batch_size = cfg["train"]["batch_size"]
+    loader_generator = torch.Generator()
+    loader_generator.manual_seed(seed)
     train_loader = DataLoader(
         train_dataset,
         batch_size=max(1, min(batch_size, len(train_dataset))),
         shuffle=True,
         num_workers=cfg["train"].get("num_workers", 0),
+        generator=loader_generator,
+        worker_init_fn=seed_worker,
     )
     val_loader = DataLoader(
         val_dataset,

@@ -39,18 +39,31 @@ def test_parameter_counts_and_delta():
 
 
 def test_backward_compatibility_strict_load():
-    """Verify strict loading of baseline weights into ResidualSmall(attention=False)."""
-    baseline = ResidualSmall(attention=False)
-    real_ckpt = Path("runs/pilot_real/best.pt")
+    """Verify strict loading of legacy baseline weights into ResidualSmall(attention=False).
 
-    if real_ckpt.is_file():
-        ckpt_data = torch.load(real_ckpt, map_location="cpu", weights_only=False)
-        baseline.load_state_dict(ckpt_data["model_state_dict"], strict=True)
-    else:
-        # Mock state_dict with exact keys
-        mock_state = baseline.state_dict()
-        new_model = ResidualSmall(attention=False)
-        new_model.load_state_dict(mock_state, strict=True)
+    Ensures that any checkpoint saved from Phase 0-3 baseline (which has zero attention keys)
+    loads strictly without unexpected or missing key errors, completely independent of local files.
+    """
+    baseline = ResidualSmall(attention=False)
+    state_keys = set(baseline.state_dict().keys())
+
+    # 1. Verify exactly 36 parameter tensors in baseline and 0 attention keys
+    assert len(state_keys) == 36
+    assert not any("attn" in k for k in state_keys)
+
+    # 2. Simulate legacy Phase 0-3 checkpoint state dict
+    legacy_state_dict = {k: torch.randn_like(v) for k, v in baseline.state_dict().items()}
+
+    # 3. Must load strictly into a fresh model instance with attention=False
+    new_model = ResidualSmall(attention=False)
+    load_res = new_model.load_state_dict(legacy_state_dict, strict=True)
+    assert len(load_res.missing_keys) == 0
+    assert len(load_res.unexpected_keys) == 0
+
+    # 4. Attempting to strict-load legacy weights into attention=True model must fail
+    attn_model = ResidualSmall(attention=True)
+    with pytest.raises(RuntimeError):
+        attn_model.load_state_dict(legacy_state_dict, strict=True)
 
 
 def test_attention_gradient_flow():

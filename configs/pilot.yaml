@@ -10,6 +10,7 @@ model:
   channels: 48
   num_blocks: 6
   residual_scale: 1.0
+  attention: false
 
 train:
   steps: 50

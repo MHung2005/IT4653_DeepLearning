@@ -8,7 +8,7 @@ This repository implements a reproducible 4x Face Super-Resolution (Face SR) sys
 ### Scope and Constraints
 - **Core scope:** CNN architectures trained from scratch with PyTorch. No diffusion, GAN, Stable Diffusion, or LoRA.
 - **Task:** 4x aligned face SR: RGB LR 64×64 → RGB SR 256×256. Face detection and alignment are assumed upstream and outside core scope.
-- **Current Milestone:** Baseline code and synthetic smoke run are in place. Next: real-data validation, attention ablation, and a working demo, as defined in the MVP plan.
+- **Current Milestone:** Milestone B completed. Spatial attention toggle, manifest checksums, real-data pilot training, and 5-panel validation comparisons are verified. Next: Milestone C (interactive demo and comparative inference).
 
 ## Setup and Installation
 
