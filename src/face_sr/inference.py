@@ -1,0 +1,136 @@
+"""Inference CLI for Face Super-Resolution."""
+
+import argparse
+from pathlib import Path
+from typing import Optional, Tuple
+from PIL import Image, ImageOps
+import torch
+import torchvision.transforms.functional as TF
+from torchvision.transforms import InterpolationMode
+
+from face_sr.config import load_config
+from face_sr.data.degrade import bicubic_upsample, track_a_degrade
+from face_sr.metrics import calculate_psnr
+from face_sr.models.registry import build_model
+from face_sr.train import load_checkpoint
+
+
+def load_input_image(image_path: str | Path, target_hr_size: int = 256, target_lr_size: int = 64) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+    """Load an input image and determine whether it is HR or LR.
+
+    If HR: derives LR using the shared bicubic antialias degradation.
+    If LR: returns LR directly and HR=None.
+
+    Returns:
+        lr_tensor: [3, 64, 64] in [0, 1]
+        hr_tensor: [3, 256, 256] in [0, 1] or None
+    """
+    with Image.open(image_path) as img:
+        img = ImageOps.exif_transpose(img)
+        img = img.convert("RGB")
+        tensor = TF.to_tensor(img).float()
+
+    h, w = tensor.shape[-2:]
+    if h == target_lr_size and w == target_lr_size:
+        # Input is already LR 64x64
+        return tensor.clamp(0.0, 1.0), None
+
+    # Input is treated as HR (resizing to 256x256 if necessary)
+    if (h, w) != (target_hr_size, target_hr_size):
+        hr_tensor = TF.resize(
+            tensor,
+            [target_hr_size, target_hr_size],
+            interpolation=InterpolationMode.BICUBIC,
+            antialias=True,
+        ).clamp(0.0, 1.0)
+    else:
+        hr_tensor = tensor.clamp(0.0, 1.0)
+
+    # Derive LR deterministically using shared Track A function
+    lr_tensor = track_a_degrade(hr_tensor, lr_size=target_lr_size)
+    return lr_tensor, hr_tensor
+
+
+def run_inference(
+    checkpoint_path: str | Path,
+    input_path: str | Path,
+    output_path: str | Path,
+    device: Optional[torch.device] = None,
+) -> Path:
+    """Run model inference on single image and save visual comparison."""
+    if device is None:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    ckpt_path = Path(checkpoint_path)
+    if not ckpt_path.is_file():
+        raise FileNotFoundError(f"Checkpoint not found: {ckpt_path}")
+
+    # Load input
+    lr_tensor, hr_tensor = load_input_image(input_path)
+
+    # Load checkpoint and instantiate model
+    checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    config = checkpoint.get("config") or load_config("configs/residual_small.yaml")
+    model = build_model(config).to(device)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.eval()
+
+    # Forward pass: model receives ONLY lr_batch
+    lr_batch = lr_tensor.unsqueeze(0).to(device)
+    with torch.no_grad():
+        sr_batch = model(lr_batch)
+    sr_tensor = sr_batch.squeeze(0).clamp(0.0, 1.0).cpu()
+
+    # Bicubic baseline
+    bicubic_sr = bicubic_upsample(lr_tensor.unsqueeze(0), hr_size=256).squeeze(0).clamp(0.0, 1.0).cpu()
+
+    # LR displayed at 256x256 via nearest-neighbor to visualize pixelation
+    lr_disp = TF.resize(
+        lr_tensor,
+        [256, 256],
+        interpolation=InterpolationMode.NEAREST,
+    ).clamp(0.0, 1.0).cpu()
+
+    out_file = Path(output_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+
+    if hr_tensor is not None:
+        # Compute PSNRs
+        bicubic_psnr, _ = calculate_psnr(bicubic_sr, hr_tensor, crop_border=4)
+        cnn_psnr, _ = calculate_psnr(sr_tensor, hr_tensor, crop_border=4)
+        print(f"Metrics vs HR (RGB, crop=4, data_range=1.0):")
+        print(f"  Bicubic PSNR : {bicubic_psnr:.2f} dB")
+        print(f"  CNN Model    : {cnn_psnr:.2f} dB")
+
+        # Side-by-side comparison: LR (NN) | Bicubic | CNN | HR
+        comparison = torch.cat([lr_disp, bicubic_sr, sr_tensor, hr_tensor], dim=-1)
+    else:
+        # Side-by-side comparison: LR (NN) | Bicubic | CNN
+        comparison = torch.cat([lr_disp, bicubic_sr, sr_tensor], dim=-1)
+
+    pil_img = TF.to_pil_image(comparison)
+    pil_img.save(out_file)
+    print(f"Saved inference comparison to: {out_file}")
+    return out_file
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run Face SR model inference")
+    parser.add_argument("--checkpoint", type=str, required=True, help="Path to trained checkpoint (.pt)")
+    parser.add_argument("--input", type=str, required=True, help="Path to input HR or LR image")
+    parser.add_argument("--output", type=str, default="runs/inference/comparison.png", help="Path to output image")
+    parser.add_argument("--device", type=str, default=None, help="Device to use ('cuda' or 'cpu')")
+    args = parser.parse_args()
+
+    device = torch.device(args.device) if args.device else None
+    run_inference(
+        checkpoint_path=args.checkpoint,
+        input_path=args.input,
+        output_path=args.output,
+        device=device,
+    )
+
+
+if __name__ == "__main__":
+    main()
+

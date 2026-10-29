@@ -1,0 +1,22 @@
+project_name: face_sr_x4_pilot
+seed: 42
+
+data:
+  images_root: null
+  manifests_root: data/splits
+
+model:
+  name: residual_small
+  channels: 48
+  num_blocks: 6
+  residual_scale: 1.0
+
+train:
+  steps: 50
+  batch_size: 4
+  lr: 0.0002
+  amp: bf16_auto
+  val_interval: 10
+  checkpoint_interval: 25
+  num_workers: 0
+

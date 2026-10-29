@@ -21,6 +21,7 @@ class FaceSRDataset(Dataset):
         augment_horizontal_flip: bool = True,
         synthetic: bool = False,
         synthetic_num_images: int = 8,
+        synthetic_split: bool = False,
         hr_size: int = 256,
         lr_size: int = 64,
     ):
@@ -34,7 +35,17 @@ class FaceSRDataset(Dataset):
 
         if synthetic:
             fixtures = get_all_fixture_images(size=hr_size)[:synthetic_num_images]
-            self.samples = [(name, tensor) for name, tensor in fixtures]
+            if synthetic_split:
+                n_train = max(1, int(len(fixtures) * 0.75))
+                if split == "train":
+                    selected = fixtures[:n_train]
+                elif split == "val":
+                    selected = fixtures[n_train:]
+                else:
+                    selected = fixtures[n_train:]
+                self.samples = [(name, tensor) for name, tensor in selected]
+            else:
+                self.samples = [(name, tensor) for name, tensor in fixtures]
         else:
             assert manifest_path is not None, "manifest_path must be provided when synthetic=False"
             assert self.images_root is not None, "images_root must be provided when synthetic=False"

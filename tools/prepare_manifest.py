@@ -127,6 +127,10 @@ def main():
         rows = parse_celeba_splits(images_root, Path(args.mapping), Path(args.partition))
     else:
         # Fallback: scan images_root directly and create deterministic split
+        print(
+            "[WARNING] Official mapping/partition files not provided. "
+            "Creating custom image-level 80/10/10 split (NOT official CelebA split and NOT guaranteed identity-disjoint)."
+        )
         files = sorted([p.name for p in images_root.glob("*.jpg")] + [p.name for p in images_root.glob("*.png")])
         assert len(files) > 0, f"No images found in {images_root}"
         rows = []

@@ -21,17 +21,21 @@ def save_checkpoint(
     step: int,
     config: Dict[str, Any],
     save_path: str | Path,
+    val_psnr: Optional[float] = None,
+    best_val_psnr: Optional[float] = None,
     seed: int = 42,
     manifest_checksum: Optional[str] = None,
     scaler: Optional[torch.amp.GradScaler] = None,
 ) -> None:
-    """Save model, optimizer, step, config, commit, and environment metadata."""
+    """Save model, optimizer, step, validation metrics, config, commit, and environment metadata."""
     save_path = Path(save_path)
     save_path.parent.mkdir(parents=True, exist_ok=True)
     checkpoint = {
         "step": step,
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
+        "val_psnr": val_psnr,
+        "best_val_psnr": best_val_psnr,
         "config": config,
         "seed": seed,
         "git_commit": get_git_commit_hash(),
@@ -95,14 +99,17 @@ def train_steps(
     amp_dtype: torch.dtype = torch.float32,
     scaler: Optional[torch.amp.GradScaler] = None,
     start_step: int = 0,
+    initial_best_val_psnr: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """Execute step-based training loop."""
+    """Execute step-based training loop with validation and best checkpoint tracking."""
     model.to(device)
     model.train()
 
     step = start_step
     losses: list[float] = []
     data_iter = iter(train_loader)
+    best_val_psnr = initial_best_val_psnr if initial_best_val_psnr is not None else float("-inf")
+    last_val_psnr: Optional[float] = None
 
     while step < total_steps:
         try:
@@ -135,7 +142,7 @@ def train_steps(
         loss_val = loss.item()
         losses.append(loss_val)
 
-        # Validation: Aggregate per-image PSNR to avoid batch size weighting artifacts
+        # Validation: Aggregate per-image PSNR across the val split (no augmentation)
         if val_loader is not None and (step % val_interval == 0 or step == total_steps):
             model.eval()
             all_per_image_psnrs: list[float] = []
@@ -146,11 +153,37 @@ def train_steps(
                     v_sr = model(v_lr)
                     _, per_img = calculate_psnr(v_sr, v_hr, crop_border=4)
                     all_per_image_psnrs.extend(per_img)
-            avg_val_psnr = sum(all_per_image_psnrs) / len(all_per_image_psnrs) if all_per_image_psnrs else 0.0
-            print(f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - Val PSNR: {avg_val_psnr:.2f} dB")
+
+            if len(all_per_image_psnrs) == 0:
+                raise ValueError(
+                    f"Validation loader at step {step} produced 0 samples! "
+                    "Validation split must not be empty."
+                )
+
+            avg_val_psnr = sum(all_per_image_psnrs) / len(all_per_image_psnrs)
+            last_val_psnr = avg_val_psnr
+            best_display = f"{best_val_psnr:.2f} dB" if best_val_psnr != float("-inf") else "None"
+            print(f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - Val PSNR: {avg_val_psnr:.2f} dB (best so far: {best_display})")
+
+            # Check and save best checkpoint based on validation PSNR
+            if avg_val_psnr > best_val_psnr:
+                best_val_psnr = avg_val_psnr
+                if checkpoint_dir is not None:
+                    best_ckpt_path = checkpoint_dir / "best.pt"
+                    save_checkpoint(
+                        model=model,
+                        optimizer=optimizer,
+                        step=step,
+                        config=config or {},
+                        save_path=best_ckpt_path,
+                        val_psnr=avg_val_psnr,
+                        best_val_psnr=best_val_psnr,
+                        scaler=scaler,
+                    )
+                    print(f"--> Saved new best checkpoint to {best_ckpt_path} (Val PSNR: {best_val_psnr:.2f} dB)")
             model.train()
 
-        # Checkpointing
+        # Periodic checkpointing
         if checkpoint_dir is not None and (step % checkpoint_interval == 0 or step == total_steps):
             ckpt_path = checkpoint_dir / f"checkpoint_step_{step}.pt"
             save_checkpoint(
@@ -159,14 +192,32 @@ def train_steps(
                 step=step,
                 config=config or {},
                 save_path=ckpt_path,
+                val_psnr=last_val_psnr,
+                best_val_psnr=best_val_psnr if best_val_psnr != float("-inf") else None,
                 scaler=scaler,
             )
+
+    # Save final checkpoint as last.pt
+    if checkpoint_dir is not None:
+        last_ckpt_path = checkpoint_dir / "last.pt"
+        save_checkpoint(
+            model=model,
+            optimizer=optimizer,
+            step=step,
+            config=config or {},
+            save_path=last_ckpt_path,
+            val_psnr=last_val_psnr,
+            best_val_psnr=best_val_psnr if best_val_psnr != float("-inf") else None,
+            scaler=scaler,
+        )
+        print(f"--> Saved final checkpoint to {last_ckpt_path}")
 
     return {
         "final_step": step,
         "losses": losses,
-        "initial_loss": sum(losses[:min(5, len(losses))]) / min(5, len(losses)),
-        "final_loss": sum(losses[-min(5, len(losses)):]) / min(5, len(losses)),
+        "initial_loss": sum(losses[:min(5, len(losses))]) / min(5, len(losses)) if losses else 0.0,
+        "final_loss": sum(losses[-min(5, len(losses)):]) / min(5, len(losses)) if losses else 0.0,
+        "best_val_psnr": best_val_psnr if best_val_psnr != float("-inf") else None,
     }
 
 
@@ -176,9 +227,22 @@ def main():
     parser.add_argument("--checkpoint-dir", type=str, default="runs/train")
     parser.add_argument("--synthetic", action="store_true", help="Explicitly enable synthetic fixtures mode")
     parser.add_argument("--resume", type=str, default=None, help="Path to checkpoint to resume training from")
+    parser.add_argument("--steps", type=int, default=None, help="Override training steps count")
+    parser.add_argument("--batch-size", type=int, default=None, help="Override batch size")
+    parser.add_argument("--val-interval", type=int, default=None, help="Override validation interval")
+    parser.add_argument("--checkpoint-interval", type=int, default=None, help="Override checkpoint interval")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+    if args.steps is not None:
+        cfg["train"]["steps"] = args.steps
+    if args.batch_size is not None:
+        cfg["train"]["batch_size"] = args.batch_size
+    if args.val_interval is not None:
+        cfg["train"]["val_interval"] = args.val_interval
+    if args.checkpoint_interval is not None:
+        cfg["train"]["checkpoint_interval"] = args.checkpoint_interval
+
     validate_config(cfg)
     seed_everything(cfg.get("seed", 42))
 
@@ -191,18 +255,27 @@ def main():
     amp_enabled, amp_dtype, scaler = setup_amp(cfg["train"].get("amp", "bf16_auto"), device)
 
     start_step = 0
+    resumed_best_val_psnr = None
     if args.resume:
         print(f"Resuming from checkpoint: {args.resume}")
         ckpt = load_checkpoint(args.resume, model=model, optimizer=optimizer, scaler=scaler)
         start_step = ckpt.get("step", 0)
-        print(f"Restored model and optimizer at step {start_step}")
+        resumed_best_val_psnr = ckpt.get("best_val_psnr")
+        print(f"Restored model and optimizer at step {start_step} (Resumed Best Val PSNR: {resumed_best_val_psnr})")
 
     if args.synthetic:
         print("[INFO] Synthetic fixture mode explicitly enabled.")
         train_dataset = FaceSRDataset(
             synthetic=True,
             synthetic_num_images=8,
+            synthetic_split=True,
             split="train",
+        )
+        val_dataset = FaceSRDataset(
+            synthetic=True,
+            synthetic_num_images=8,
+            synthetic_split=True,
+            split="val",
         )
     else:
         images_root = cfg["data"].get("images_root")
@@ -221,13 +294,33 @@ def main():
             manifest_path=manifest_path,
             split="train",
         )
+        val_dataset = FaceSRDataset(
+            images_root=images_root,
+            manifest_path=manifest_path,
+            split="val",
+        )
 
+    # Fail loudly if dataset splits are empty
+    if len(train_dataset) == 0:
+        raise ValueError("Training dataset has 0 samples. Training cannot proceed.")
+    if len(val_dataset) == 0:
+        raise ValueError("Validation dataset has 0 samples. Validation split must not be empty.")
+
+    batch_size = cfg["train"]["batch_size"]
     train_loader = DataLoader(
         train_dataset,
-        batch_size=min(cfg["train"]["batch_size"], len(train_dataset)),
+        batch_size=max(1, min(batch_size, len(train_dataset))),
         shuffle=True,
+        num_workers=cfg["train"].get("num_workers", 0),
+    )
+    val_loader = DataLoader(
+        val_dataset,
+        batch_size=max(1, min(batch_size, len(val_dataset))),
+        shuffle=False,
+        num_workers=cfg["train"].get("num_workers", 0),
     )
 
+    print(f"Train samples: {len(train_dataset)}, Validation samples: {len(val_dataset)}")
     train_steps(
         model=model,
         train_loader=train_loader,
@@ -235,12 +328,16 @@ def main():
         criterion=criterion,
         total_steps=cfg["train"]["steps"],
         device=device,
+        val_loader=val_loader,
+        val_interval=cfg["train"]["val_interval"],
+        checkpoint_interval=cfg["train"]["checkpoint_interval"],
         checkpoint_dir=Path(args.checkpoint_dir),
         config=cfg,
         amp_enabled=amp_enabled,
         amp_dtype=amp_dtype,
         scaler=scaler,
         start_step=start_step,
+        initial_best_val_psnr=resumed_best_val_psnr,
     )
 
 
