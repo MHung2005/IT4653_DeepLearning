@@ -1,0 +1,28 @@
+"""Unit tests for seed reproducibility and configuration handling."""
+
+import torch
+from face_sr.config import load_config, validate_config
+from face_sr.seed import seed_everything, get_environment_report
+
+
+def test_seed_everything_determinism():
+    seed_everything(123)
+    t1 = torch.randn(5, 5)
+    seed_everything(123)
+    t2 = torch.randn(5, 5)
+    assert torch.equal(t1, t2), "Tensors with same seed must be identical"
+
+
+def test_config_loading_and_validation():
+    cfg = load_config("configs/base.yaml")
+    assert cfg["scale"] == 4
+    assert cfg["input_size"] == 64
+    assert cfg["output_size"] == 256
+    validate_config(cfg)
+
+
+def test_environment_report():
+    report = get_environment_report()
+    assert "torch_version" in report
+    assert "torchvision_version" in report
+    assert report["implementation_plan_version"] == "1.2"

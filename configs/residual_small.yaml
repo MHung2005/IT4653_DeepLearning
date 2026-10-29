@@ -1,0 +1,9 @@
+model:
+  name: residual_small
+  channels: 48
+  num_blocks: 6
+  residual_scale: 1.0
+
+train:
+  lr: 0.0002
+  batch_size: 16

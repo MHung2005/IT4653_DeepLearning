@@ -1,0 +1,45 @@
+project_name: face_sr_x4
+seed: 42
+input_size: 64
+output_size: 256
+scale: 4
+data:
+  images_root: null
+  manifests_root: data/splits
+  masks_root: null
+  hr_resize: torchvision_tensor_bicubic_antialias
+  lr_downsample: torchvision_tensor_bicubic_antialias
+  bicubic_upsample: torchvision_tensor_bicubic_antialias
+  augment_horizontal_flip: true
+  augment_rotate_90: false
+  track_b:
+    recipe_version: v1_locked_final_only
+    blur_sigma: 1.2
+    noise_sigma_255: 5.0
+    jpeg_quality: 50
+    jpeg_backend: pillow
+    per_image_seed: sha256_image_id_xor_global_seed
+    use_for_training: false
+    use_for_validation_or_selection: false
+model:
+  name: residual_small
+  channels: 48
+  num_blocks: 6
+  residual_scale: 1.0
+  target_max_trainable_parameters: 2000000
+train:
+  steps: 30000
+  batch_size: 16
+  optimizer: adam
+  lr: 0.0002
+  amp: bf16_auto
+  val_interval: 1000
+  checkpoint_interval: 1000
+  num_workers: 4
+metrics:
+  psnr_ssim_rgb_crop_border: 4
+  lpips_net: alex
+  arcface_model: null
+profile:
+  warmup_iters: 20
+  measure_iters: 100
