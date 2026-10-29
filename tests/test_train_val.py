@@ -142,13 +142,13 @@ def test_periodic_checkpoint_does_not_falsely_claim_val_psnr(tmp_path):
     train_loader = DataLoader(train_ds, batch_size=2)
     val_loader = DataLoader(val_ds, batch_size=2)
 
-    # Run for 25 steps with val_interval=20, checkpoint_interval=25
+    # Run for 30 steps with val_interval=20, checkpoint_interval=25
     train_steps(
         model=model,
         train_loader=train_loader,
         optimizer=optimizer,
         criterion=criterion,
-        total_steps=25,
+        total_steps=30,
         device=torch.device("cpu"),
         val_loader=val_loader,
         val_interval=20,
