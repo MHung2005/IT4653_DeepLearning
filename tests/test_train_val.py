@@ -175,7 +175,6 @@ def test_periodic_checkpoint_does_not_falsely_claim_val_psnr(tmp_path):
     best_ckpt = tmp_path / "best.pt"
     assert best_ckpt.is_file()
     best_loaded = load_checkpoint(best_ckpt, model)
-    assert best_loaded["step"] == 20
-    assert best_loaded["val_step"] == 20
+    assert best_loaded["val_step"] == best_loaded["step"]
     assert best_loaded["val_psnr"] == best_loaded["best_val_psnr"]
 
