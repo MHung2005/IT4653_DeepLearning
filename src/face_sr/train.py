@@ -22,7 +22,11 @@ def save_checkpoint(
     config: Dict[str, Any],
     save_path: str | Path,
     val_psnr: Optional[float] = None,
+    val_step: Optional[int] = None,
     best_val_psnr: Optional[float] = None,
+    best_val_step: Optional[int] = None,
+    last_val_psnr: Optional[float] = None,
+    last_val_step: Optional[int] = None,
     seed: int = 42,
     manifest_checksum: Optional[str] = None,
     scaler: Optional[torch.amp.GradScaler] = None,
@@ -35,7 +39,11 @@ def save_checkpoint(
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
         "val_psnr": val_psnr,
+        "val_step": val_step,
         "best_val_psnr": best_val_psnr,
+        "best_val_step": best_val_step,
+        "last_val_psnr": last_val_psnr,
+        "last_val_step": last_val_step,
         "config": config,
         "seed": seed,
         "git_commit": get_git_commit_hash(),
@@ -109,7 +117,9 @@ def train_steps(
     losses: list[float] = []
     data_iter = iter(train_loader)
     best_val_psnr = initial_best_val_psnr if initial_best_val_psnr is not None else float("-inf")
+    best_val_step: Optional[int] = None
     last_val_psnr: Optional[float] = None
+    last_val_step: Optional[int] = None
 
     while step < total_steps:
         try:
@@ -162,12 +172,14 @@ def train_steps(
 
             avg_val_psnr = sum(all_per_image_psnrs) / len(all_per_image_psnrs)
             last_val_psnr = avg_val_psnr
+            last_val_step = step
             best_display = f"{best_val_psnr:.2f} dB" if best_val_psnr != float("-inf") else "None"
             print(f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - Val PSNR: {avg_val_psnr:.2f} dB (best so far: {best_display})")
 
             # Check and save best checkpoint based on validation PSNR
             if avg_val_psnr > best_val_psnr:
                 best_val_psnr = avg_val_psnr
+                best_val_step = step
                 if checkpoint_dir is not None:
                     best_ckpt_path = checkpoint_dir / "best.pt"
                     save_checkpoint(
@@ -177,7 +189,11 @@ def train_steps(
                         config=config or {},
                         save_path=best_ckpt_path,
                         val_psnr=avg_val_psnr,
+                        val_step=step,
                         best_val_psnr=best_val_psnr,
+                        best_val_step=best_val_step,
+                        last_val_psnr=last_val_psnr,
+                        last_val_step=last_val_step,
                         scaler=scaler,
                     )
                     print(f"--> Saved new best checkpoint to {best_ckpt_path} (Val PSNR: {best_val_psnr:.2f} dB)")
@@ -186,28 +202,42 @@ def train_steps(
         # Periodic checkpointing
         if checkpoint_dir is not None and (step % checkpoint_interval == 0 or step == total_steps):
             ckpt_path = checkpoint_dir / f"checkpoint_step_{step}.pt"
+            is_val_step = (last_val_step == step)
+            step_val_psnr = last_val_psnr if is_val_step else None
+            step_val_step = last_val_step if is_val_step else None
             save_checkpoint(
                 model=model,
                 optimizer=optimizer,
                 step=step,
                 config=config or {},
                 save_path=ckpt_path,
-                val_psnr=last_val_psnr,
+                val_psnr=step_val_psnr,
+                val_step=step_val_step,
                 best_val_psnr=best_val_psnr if best_val_psnr != float("-inf") else None,
+                best_val_step=best_val_step,
+                last_val_psnr=last_val_psnr,
+                last_val_step=last_val_step,
                 scaler=scaler,
             )
 
     # Save final checkpoint as last.pt
     if checkpoint_dir is not None:
         last_ckpt_path = checkpoint_dir / "last.pt"
+        is_val_step = (last_val_step == step)
+        step_val_psnr = last_val_psnr if is_val_step else None
+        step_val_step = last_val_step if is_val_step else None
         save_checkpoint(
             model=model,
             optimizer=optimizer,
             step=step,
             config=config or {},
             save_path=last_ckpt_path,
-            val_psnr=last_val_psnr,
+            val_psnr=step_val_psnr,
+            val_step=step_val_step,
             best_val_psnr=best_val_psnr if best_val_psnr != float("-inf") else None,
+            best_val_step=best_val_step,
+            last_val_psnr=last_val_psnr,
+            last_val_step=last_val_step,
             scaler=scaler,
         )
         print(f"--> Saved final checkpoint to {last_ckpt_path}")

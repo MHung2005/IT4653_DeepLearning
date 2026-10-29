@@ -48,6 +48,6 @@ def get_environment_report() -> Dict[str, Any]:
         "cuda_available": cuda_avail,
         "cuda_device_name": device_name,
         "git_commit": get_git_commit_hash(),
-        "implementation_plan_version": "1.2",
+        "implementation_plan_version": "2.0",
     }
 

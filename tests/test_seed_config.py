@@ -31,5 +31,5 @@ def test_environment_report():
     report = get_environment_report()
     assert "torch_version" in report
     assert "torchvision_version" in report
-    assert report["implementation_plan_version"] == "1.2"
+    assert report["implementation_plan_version"] == "2.0"
 

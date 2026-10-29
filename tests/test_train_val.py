@@ -130,3 +130,52 @@ def test_empty_validation_dataset_raises_error(tmp_path):
             checkpoint_dir=tmp_path,
         )
 
+
+def test_periodic_checkpoint_does_not_falsely_claim_val_psnr(tmp_path):
+    cfg = load_config("configs/residual_small.yaml")
+    model = build_model(cfg)
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    criterion = L1Loss()
+
+    train_ds = FaceSRDataset(synthetic=True, synthetic_num_images=8, synthetic_split=True, split="train")
+    val_ds = FaceSRDataset(synthetic=True, synthetic_num_images=8, synthetic_split=True, split="val")
+    train_loader = DataLoader(train_ds, batch_size=2)
+    val_loader = DataLoader(val_ds, batch_size=2)
+
+    # Run for 25 steps with val_interval=20, checkpoint_interval=25
+    train_steps(
+        model=model,
+        train_loader=train_loader,
+        optimizer=optimizer,
+        criterion=criterion,
+        total_steps=25,
+        device=torch.device("cpu"),
+        val_loader=val_loader,
+        val_interval=20,
+        checkpoint_interval=25,
+        checkpoint_dir=tmp_path,
+        config=cfg,
+    )
+
+    ckpt_25 = tmp_path / "checkpoint_step_25.pt"
+    assert ckpt_25.is_file()
+
+    loaded = load_checkpoint(ckpt_25, model)
+    assert loaded["step"] == 25
+    # Step 25 was not a validation step, so val_psnr at step 25 must be None
+    assert loaded["val_psnr"] is None
+    assert loaded["val_step"] is None
+    # But it must accurately record that the most recent validation was at step 20
+    assert loaded["last_val_step"] == 20
+    assert loaded["last_val_psnr"] is not None
+    assert loaded["best_val_step"] == 20
+    assert loaded["best_val_psnr"] is not None
+
+    # best.pt must retain the exact step and PSNR where it was evaluated
+    best_ckpt = tmp_path / "best.pt"
+    assert best_ckpt.is_file()
+    best_loaded = load_checkpoint(best_ckpt, model)
+    assert best_loaded["step"] == 20
+    assert best_loaded["val_step"] == 20
+    assert best_loaded["val_psnr"] == best_loaded["best_val_psnr"]
+
