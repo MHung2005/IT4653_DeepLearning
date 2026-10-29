@@ -32,3 +32,4 @@ def test_quick_train_two_steps():
     assert res["final_step"] == 2
     assert len(res["losses"]) == 2
     assert res["losses"][0] > 0
+

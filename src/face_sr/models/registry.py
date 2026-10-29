@@ -30,3 +30,4 @@ def build_model(config: Dict[str, Any]) -> nn.Module:
         raise ValueError(
             f"Unsupported model architecture '{name}' for Phase 0–3. Attention models are deferred to Phase 4."
         )
+

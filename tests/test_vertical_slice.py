@@ -65,3 +65,4 @@ def test_slow_overfit_vertical_slice():
         config=cfg,
     )
     assert res["final_loss"] < res["initial_loss"]
+

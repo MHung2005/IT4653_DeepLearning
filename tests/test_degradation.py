@@ -20,3 +20,4 @@ def test_bicubic_skip_identity():
     up2 = bicubic_upsample(lr, hr_size=256)
     assert torch.equal(up1, up2), "Bicubic upsampler must produce identical results"
     assert up1.shape == (2, 3, 256, 256)
+

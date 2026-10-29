@@ -67,3 +67,4 @@ def calculate_psnr(
 
     mean_psnr = sum(psnr_list) / len(psnr_list)
     return mean_psnr, psnr_list
+

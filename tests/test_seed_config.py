@@ -21,8 +21,15 @@ def test_config_loading_and_validation():
     validate_config(cfg)
 
 
+def test_missing_config_raises_file_not_found():
+    import pytest
+    with pytest.raises(FileNotFoundError):
+        load_config("non_existent_config_path.yaml")
+
+
 def test_environment_report():
     report = get_environment_report()
     assert "torch_version" in report
     assert "torchvision_version" in report
     assert report["implementation_plan_version"] == "1.2"
+

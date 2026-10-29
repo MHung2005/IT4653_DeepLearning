@@ -45,3 +45,24 @@ def test_checkpoint_save_and_reload_equivalence(tmp_path):
         pred_fresh = fresh_model(test_input)
 
     assert torch.allclose(pred_orig, pred_fresh, atol=1e-6), "Reloaded model must produce identical predictions"
+
+    # Take another optimizer step on both to verify optimizer state resumption
+    model.train()
+    fresh_model.train()
+    next_input = torch.rand(2, 3, 64, 64)
+    target = torch.rand(2, 3, 256, 256)
+
+    optimizer.zero_grad()
+    loss1 = torch.nn.functional.l1_loss(model(next_input), target)
+    loss1.backward()
+    optimizer.step()
+
+    fresh_optimizer.zero_grad()
+    loss2 = torch.nn.functional.l1_loss(fresh_model(next_input), target)
+    loss2.backward()
+    fresh_optimizer.step()
+
+    assert torch.allclose(loss1, loss2, atol=1e-6)
+    for p1, p2 in zip(model.parameters(), fresh_model.parameters()):
+        assert torch.allclose(p1, p2, atol=1e-6), "Parameters diverged after resumed optimizer step"
+

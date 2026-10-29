@@ -38,3 +38,4 @@ def test_model_parameter_count_reasonable():
     num_params = count_trainable_parameters(model)
     # Check that model is lightweight (< 2,000,000 parameters)
     assert 100_000 < num_params < 2_000_000, f"Parameter count {num_params} outside expected range"
+

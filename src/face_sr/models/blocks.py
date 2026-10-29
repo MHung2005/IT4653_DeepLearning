@@ -21,3 +21,4 @@ class ResidualBlock(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         res = self.conv2(self.relu(self.conv1(x)))
         return x + self.residual_scale * res
+

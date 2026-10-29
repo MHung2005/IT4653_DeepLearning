@@ -38,12 +38,23 @@ def parse_celeba_splits(
     # Partition file: "orig_filename partition_id" (0: train, 1: val, 2: test)
     partition_map: Dict[str, str] = {}
     with open(partition_path, "r", encoding="utf-8") as f:
-        for line in f:
+        for line_num, line in enumerate(f, start=1):
             parts = line.strip().split()
-            if len(parts) >= 2:
-                p_id = parts[1]
-                split = "train" if p_id == "0" else ("val" if p_id == "1" else "test")
-                partition_map[parts[0]] = split
+            if not parts:
+                continue
+            if len(parts) < 2:
+                raise ValueError(f"Malformed line {line_num} in partition file {partition_path}: '{line.strip()}'")
+            orig_filename, p_id = parts[0], parts[1]
+            if p_id == "0":
+                partition_map[orig_filename] = "train"
+            elif p_id == "1":
+                partition_map[orig_filename] = "val"
+            elif p_id == "2":
+                partition_map[orig_filename] = "test"
+            else:
+                raise ValueError(
+                    f"Invalid partition ID '{p_id}' on line {line_num} of {partition_path} for '{orig_filename}'. Expected 0, 1, or 2."
+                )
 
     # Mapping file: mapping from CelebA-HQ filename/idx to original CelebA filename
     rows: List[ManifestRow] = []
@@ -70,7 +81,12 @@ def parse_celeba_splits(
             if (images_root / padded).is_file():
                 hq_filename = padded
 
-        split = partition_map.get(orig_file, "train")
+        if orig_file not in partition_map:
+            raise KeyError(
+                f"Original CelebA image '{orig_file}' (mapped from CelebA-HQ image '{hq_filename}') "
+                f"not found in partition file {partition_path}."
+            )
+        split = partition_map[orig_file]
         rows.append(
             ManifestRow(
                 image_id=Path(hq_filename).stem,
@@ -79,6 +95,14 @@ def parse_celeba_splits(
                 original_celeba_id=orig_file,
             )
         )
+
+    split_counts = {"train": 0, "val": 0, "test": 0}
+    for r in rows:
+        split_counts[r.split] += 1
+    print(
+        f"Manifest partition distribution: Train={split_counts['train']}, "
+        f"Val={split_counts['val']}, Test={split_counts['test']} (Total={len(rows)})"
+    )
     return rows
 
 
@@ -126,3 +150,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

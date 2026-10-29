@@ -20,3 +20,4 @@ Place or symlink the extracted images and mappings into a local folder (e.g., `d
 - **EDSR**: Residual architecture principles are inspired by EDSR (https://arxiv.org/abs/1707.02921).
 - **BasicSR**: Metric evaluation reference implementations (https://basicsr.readthedocs.io/).
 - Pretrained weights for ArcFace or LPIPS must adhere to their respective original licenses and must not be committed to Git.
+

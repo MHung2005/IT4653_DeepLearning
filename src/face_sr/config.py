@@ -82,8 +82,11 @@ def load_yaml(path: str | Path) -> Dict[str, Any]:
 def load_config(config_path: Optional[str | Path] = None) -> Dict[str, Any]:
     """Load configuration from a YAML path, merged over DEFAULT_CONFIG."""
     config = deepcopy(DEFAULT_CONFIG)
-    if config_path is not None and Path(config_path).is_file():
-        custom = load_yaml(config_path)
+    if config_path is not None:
+        path = Path(config_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Configuration file not found: {config_path}")
+        custom = load_yaml(path)
         config = deep_merge(config, custom)
     return config
 
@@ -97,3 +100,4 @@ def validate_config(config: Dict[str, Any]) -> None:
     assert config["model"]["name"] in ["residual_small", "residual_matched", "face_attn_sr"], (
         f"Unknown model name: {config['model']['name']}"
     )
+

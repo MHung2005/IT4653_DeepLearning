@@ -38,3 +38,4 @@ python tools/smoke_run.py --synthetic --num-images 8 --steps 100 --verify-reload
 
 ## Dataset Instructions
 CelebAMask-HQ dataset images and masks are non-commercial and must not be committed to Git. See [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md) for data acquisition and setup details.
+

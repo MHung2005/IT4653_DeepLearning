@@ -13,3 +13,4 @@ class L1Loss(nn.Module):
     def forward(self, sr: torch.Tensor, hr: torch.Tensor) -> torch.Tensor:
         assert sr.shape == hr.shape, f"Shape mismatch: sr {sr.shape} vs hr {hr.shape}"
         return torch.mean(torch.abs(sr - hr))
+

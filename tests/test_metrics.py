@@ -40,3 +40,4 @@ def test_psnr_border_crop_respects_boundary():
     # Without crop_border (crop_border=0), PSNR reflects the border distortion
     p_uncropped, _ = calculate_psnr(sr, hr, crop_border=0)
     assert p_uncropped < 90.0
+

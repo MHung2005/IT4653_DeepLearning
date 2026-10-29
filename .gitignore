@@ -35,9 +35,9 @@ htmlcov/
 .ruff_cache/
 
 # Datasets and runs (Strictly gitignored per Section 0, 8, 12 of IMPLEMENTATION_PLAN.md)
-data/
-runs/
-local_galleries/
+/data/
+/runs/
+/local_galleries/
 *.pt
 *.pth
 *.ckpt
@@ -46,3 +46,4 @@ local_galleries/
 # OS files
 .DS_Store
 Thumbs.db
+

@@ -66,3 +66,4 @@ class ResidualSmall(nn.Module):
         feat_up = self.upsample2(feat_up)
         out = self.tail(feat_up) + bicubic
         return out
+
