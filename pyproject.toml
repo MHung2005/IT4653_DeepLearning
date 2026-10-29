@@ -19,6 +19,7 @@ dependencies = [
     "numpy>=1.22.0",
     "pillow>=9.0.0",
     "tqdm>=4.64.0",
+    "gradio>=4.0.0",
 ]
 
 [project.optional-dependencies]

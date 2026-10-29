@@ -121,6 +121,7 @@ def train_steps(
 
     start_time = time.time()
     step = start_step
+    seed = config.get("seed", 42) if config else 42
     losses: list[float] = []
     data_iter = iter(train_loader)
     best_val_psnr = initial_best_val_psnr if initial_best_val_psnr is not None else float("-inf")
@@ -201,6 +202,7 @@ def train_steps(
                         best_val_step=best_val_step,
                         last_val_psnr=last_val_psnr,
                         last_val_step=last_val_step,
+                        seed=seed,
                         manifest_checksum=manifest_checksum,
                         scaler=scaler,
                         train_time_seconds=time.time() - start_time,
@@ -226,6 +228,7 @@ def train_steps(
                 best_val_step=best_val_step,
                 last_val_psnr=last_val_psnr,
                 last_val_step=last_val_step,
+                seed=seed,
                 manifest_checksum=manifest_checksum,
                 scaler=scaler,
                 train_time_seconds=time.time() - start_time,
@@ -249,6 +252,7 @@ def train_steps(
             best_val_step=best_val_step,
             last_val_psnr=last_val_psnr,
             last_val_step=last_val_step,
+            seed=seed,
             manifest_checksum=manifest_checksum,
             scaler=scaler,
             train_time_seconds=time.time() - start_time,
@@ -296,7 +300,8 @@ def main():
         cfg["train"]["checkpoint_interval"] = args.checkpoint_interval
 
     validate_config(cfg)
-    seed_everything(cfg.get("seed", 42))
+    seed = cfg.get("seed", 42)
+    seed_everything(seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")

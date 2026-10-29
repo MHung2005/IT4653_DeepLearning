@@ -32,26 +32,45 @@ class DemoInferenceEngine:
         self.baseline_path = Path(baseline_ckpt_path)
         self.attention_path = Path(attention_ckpt_path)
 
-        self.baseline_model = self._load_model(self.baseline_path, default_attention=False)
-        self.attention_model = self._load_model(self.attention_path, default_attention=True)
+        if not self.baseline_path.is_file():
+            raise FileNotFoundError(f"Baseline checkpoint not found at: {self.baseline_path}")
+        if not self.attention_path.is_file():
+            raise FileNotFoundError(f"Attention checkpoint not found at: {self.attention_path}")
 
-    def _load_model(self, ckpt_path: Path, default_attention: bool) -> torch.nn.Module:
-        if not ckpt_path.is_file():
-            print(f"[WARN] Checkpoint not found at {ckpt_path}. Falling back to untrained model.")
-            config = {
-                "model": {
-                    "name": "face_attn_sr" if default_attention else "residual_small",
-                    "channels": 48,
-                    "num_blocks": 6,
-                    "residual_scale": 1.0,
-                    "attention": default_attention,
-                }
-            }
-            model = build_model(config).to(self.device)
-            model.eval()
-            return model
+        base_ckpt = torch.load(self.baseline_path, map_location="cpu", weights_only=False)
+        attn_ckpt = torch.load(self.attention_path, map_location="cpu", weights_only=False)
 
-        checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        # 1. Validate baseline checkpoint has attention=false
+        base_state = base_ckpt.get("model_state_dict", {})
+        base_cfg = base_ckpt.get("config", {})
+        if any("attn_conv" in k for k in base_state.keys()) or base_cfg.get("model", {}).get("attention") is True:
+            raise ValueError(
+                f"Baseline checkpoint at '{self.baseline_path}' has attention enabled or contains attention weights. "
+                "Expected baseline architecture without attention (attention=False)."
+            )
+
+        # 2. Validate attention checkpoint has attention=true
+        attn_state = attn_ckpt.get("model_state_dict", {})
+        attn_cfg = attn_ckpt.get("config", {})
+        if not any("attn_conv" in k for k in attn_state.keys()) and attn_cfg.get("model", {}).get("attention") is not True:
+            raise ValueError(
+                f"Attention checkpoint at '{self.attention_path}' does not have attention enabled or lacks attention weights. "
+                "Expected attention architecture (attention=True)."
+            )
+
+        # 3. Validate manifest checksum match when present
+        base_checksum = base_ckpt.get("manifest_checksum")
+        attn_checksum = attn_ckpt.get("manifest_checksum")
+        if base_checksum is not None and attn_checksum is not None and base_checksum != attn_checksum:
+            raise ValueError(
+                f"Manifest checksum mismatch between checkpoints: baseline={base_checksum} vs attention={attn_checksum}. "
+                "Both models must be trained on the identical manifest."
+            )
+
+        self.baseline_model = self._instantiate_model(base_ckpt, default_attention=False)
+        self.attention_model = self._instantiate_model(attn_ckpt, default_attention=True)
+
+    def _instantiate_model(self, checkpoint: dict, default_attention: bool) -> torch.nn.Module:
         config = checkpoint.get("config") or {
             "model": {
                 "name": "face_attn_sr" if default_attention else "residual_small",
