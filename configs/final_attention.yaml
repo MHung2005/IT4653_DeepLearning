@@ -1,0 +1,23 @@
+project_name: final_attention_celebahq
+seed: 42
+
+data:
+  images_root: data/CelebAMask-HQ/CelebA-HQ-img
+  manifests_root: data/splits
+
+model:
+  name: face_attn_sr
+  channels: 48
+  num_blocks: 6
+  residual_scale: 1.0
+  attention: true
+
+train:
+  steps: 30000
+  batch_size: 16
+  optimizer: adam
+  lr: 0.0002
+  amp: bf16_auto
+  val_interval: 1000
+  checkpoint_interval: 5000
+  num_workers: 4
