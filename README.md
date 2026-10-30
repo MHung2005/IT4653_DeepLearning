@@ -162,27 +162,30 @@ python tools/evaluate_milestone_d.py \
 
 #### Official Test Set Benchmark Results (2,824 CelebAMask-HQ Test Images)
 
-| Phương pháp | Tham số | Train Steps | Thời gian train thực | Test Mean PSNR | Test Mean SSIM | Tăng so với Bicubic |
+| Phương pháp | Tham số | Train Steps | Thời gian train thực* | Test Mean PSNR | Test Mean SSIM | Tăng so với Bicubic |
 |---|---|---|---|---|---|---|
 | **Bicubic (Interpolation)** | 0 | N/A | N/A | 28.4880 dB | 0.8241 | — |
-| **Residual Baseline CNN** | 439,109 | 30,000 | 3,890.26 s (~64.8 m) | **31.2664 dB** | **0.8786** | **+2.7785 dB** / +0.0545 |
-| **Spatial Attention CNN** | 441,707 | 30,000 | 5,477.79 s (~91.3 m) | **31.2564 dB** | **0.8785** | **+2.7684 dB** / +0.0544 |
+| **Residual Baseline CNN** | 439,109 | 30,000 | 3,890.26 s (~64.8 m) | **31.2664 dB** | **0.8786** | **+2.7785 dB** / +0.0544 |
+| **Spatial Attention CNN** | 441,707 | 30,000 | 5,477.79 s (~91.3 m) | **31.2564 dB** | **0.8785** | **+2.7684 dB** / +0.0543 |
 
-- **Chênh lệch Attention vs Baseline:**
-  - $\Delta \text{PSNR} = -0.0100\text{ dB}$
-  - $\Delta \text{SSIM} = -0.0001$
+*\*Lưu ý về thời gian train: Thời gian wall-clock của Attention (5,477.79 s) ghi nhận một khoảng bất thường ở chặng 15k→20k mất ~2,329 s do hệ thống chuyển sang trạng thái sleep/suspend, trong khi các chặng 5k bước khác chỉ mất ~600–666 s. Do đó con số wall-clock này không phản ánh chênh lệch tính toán (computational overhead) thực tế giữa hai kiến trúc và không dùng để kết luận về tốc độ.*
+
+- **Chênh lệch Attention vs Baseline (seed 42):**
+  - $\Delta \text{PSNR} = -0.01004\text{ dB}$ (Baseline cao hơn $0.01004\text{ dB}$ ở run seed 42 này)
+  - $\Delta \text{SSIM} = -0.00008$
 - **Phân bố chi tiết theo từng ảnh (2,824 ảnh test):**
   - **42.6% số ảnh:** Attention đạt PSNR cao hơn Baseline (ví dụ ID 9980: $+0.21\text{ dB}$, ID 22418: $+0.20\text{ dB}$, ID 14040: $+0.20\text{ dB}$).
   - **57.4% số ảnh:** Baseline đạt PSNR cao hơn Attention (ví dụ ID 23352: $-0.35\text{ dB}$, ID 3517: $-0.32\text{ dB}$).
 
 #### Phân tích & Kết luận Khoa học (Honest Reporting)
 1. **Hiệu quả tái tạo khuôn mặt:** Cả hai mô hình CNN học sâu đều vượt trội áp đảo nội suy Bicubic với mức tăng rất lớn **$+2.77\text{ dB}$ PSNR** và **$+0.054$ SSIM**, tái tạo sắc nét cấu trúc mắt, lông mày và khuôn miệng từ ảnh LR $64 \times 64$.
-2. **Vai trò của Spatial Attention:** Với cùng kiến trúc backbone (`ResidualSmall`, 6 blocks, 48 channels) và hàm mất mát L1 chuẩn, cơ chế spatial attention một kênh dạng tối thiểu chỉ làm thay đổi nhẹ phân bố trọng số tái tạo: tập trung sắc nét hơn vào các chi tiết cục bộ đặc trưng ở một số khuôn mặt, nhưng gây dao động nhẹ ở các vùng da phẳng. Kết quả PSNR/SSIM toàn cục giữa hai cấu hình là tương đương tuyệt đối ($\Delta < 0.01\text{ dB}$).
+2. **Vai trò của Spatial Attention:** Với cùng kiến trúc backbone (`ResidualSmall`, 6 blocks, 48 channels) và hàm mất mát L1 chuẩn, cơ chế spatial attention một kênh dạng tối thiểu chỉ làm thay đổi nhẹ phân bố trọng số tái tạo: tập trung sắc nét hơn vào các chi tiết cục bộ đặc trưng ở một số khuôn mặt, nhưng gây dao động nhẹ ở các vùng da phẳng. Hai mô hình gần như hòa về độ lớn; baseline cao hơn 0.01004 dB trong run seed 42 này. Với chỉ một training seed, chưa thể kết luận attention luôn kém hoặc hai phương pháp tương đương trên các lần train khác.
 3. **Artifacts bàn giao:**
    - Dữ liệu chi tiết từng ảnh: [`runs/milestone_d/test_metrics.csv`](runs/milestone_d/test_metrics.csv)
    - Thống kê tóm tắt: [`runs/milestone_d/summary.json`](runs/milestone_d/summary.json)
    - Lưới ảnh so sánh đối chứng 6 hàng: [`runs/milestone_d/visual_comparison_grid.png`](runs/milestone_d/visual_comparison_grid.png)
    - Thư mục ảnh đối chứng đơn lẻ: [`runs/milestone_d/comparisons/`](runs/milestone_d/comparisons/)
+4. **Hạn chế nghiên cứu:** Toàn bộ kết quả đối chứng hiện chỉ được thực hiện trên một training seed duy nhất (seed 42). Cần huấn luyện lặp lại với nhiều random seeds khác nhau trong các nghiên cứu tiếp theo để có kết luận khái quát toàn diện.
 
 
 

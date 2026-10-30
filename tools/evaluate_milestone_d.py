@@ -5,6 +5,7 @@ Computes per-image PSNR and SSIM, generates full CSV, summary JSON, and 6-10 com
 """
 
 import argparse
+import csv
 import json
 from pathlib import Path
 from typing import Any, Dict, List
@@ -17,8 +18,157 @@ from torchvision.transforms import InterpolationMode
 
 from face_sr.data.dataset import FaceSRDataset
 from face_sr.data.degrade import bicubic_upsample
+from face_sr.data.manifest import compute_manifest_checksum
 from face_sr.metrics import calculate_psnr, calculate_ssim
 from face_sr.models.registry import build_model, count_trainable_parameters
+
+
+def validate_evaluation_preconditions(
+    base_data: Dict[str, Any],
+    attn_data: Dict[str, Any],
+    manifest_path: str | Path,
+    expected_test_images: int = 2824,
+) -> Dict[str, Any]:
+    """Validate all provenance, role, checksum, and protocol invariants before evaluation.
+
+    Checks:
+    1. Checkpoint roles:
+       - Baseline model: config attention=False, state_dict contains no attn_conv weights.
+       - Attention model: config attention=True, state_dict contains attn_conv weights.
+    2. Checkpoint manifest checksums match each other.
+    3. Checkpoint manifest checksum matches the actual SHA-256 of the provided manifest file.
+    4. Training protocol and configuration equivalence:
+       - Matching seed and training steps.
+       - Matching data configuration.
+       - Matching train configuration (lr, batch size, optimizer, amp, etc.).
+       - Matching model backbone configuration (channels, blocks, scale, etc., except name and attention).
+    5. Test split integrity:
+       - Manifest contains exactly expected_test_images unique IDs in split='test' (default 2,824).
+       - No duplicate IDs within the test split.
+
+    Raises:
+        ValueError: If any precondition is violated.
+    """
+    manifest_file = Path(manifest_path)
+    if not manifest_file.is_file():
+        raise FileNotFoundError(f"Manifest file not found: {manifest_file}")
+
+    # 1. Role validation
+    base_cfg = base_data.get("config", {})
+    attn_cfg = attn_data.get("config", {})
+
+    base_model_cfg = base_cfg.get("model", {})
+    attn_model_cfg = attn_cfg.get("model", {})
+
+    if base_model_cfg.get("attention") is not False:
+        raise ValueError(
+            f"Baseline checkpoint role violation: expected model.attention=False, but got {base_model_cfg.get('attention')}"
+        )
+    base_state = base_data.get("model_state_dict", {})
+    if any("attn_conv" in k for k in base_state.keys()):
+        raise ValueError("Baseline checkpoint role violation: state_dict contains attention weights (attn_conv.*)")
+
+    if attn_model_cfg.get("attention") is not True:
+        raise ValueError(
+            f"Attention checkpoint role violation: expected model.attention=True, but got {attn_model_cfg.get('attention')}"
+        )
+    attn_state = attn_data.get("model_state_dict", {})
+    if not any("attn_conv" in k for k in attn_state.keys()):
+        raise ValueError("Attention checkpoint role violation: state_dict is missing attention weights (attn_conv.*)")
+
+    # 2. Checksum match between checkpoints
+    base_checksum = base_data.get("manifest_checksum")
+    attn_checksum = attn_data.get("manifest_checksum")
+    if not base_checksum:
+        raise ValueError("Baseline checkpoint missing 'manifest_checksum' metadata")
+    if not attn_checksum:
+        raise ValueError("Attention checkpoint missing 'manifest_checksum' metadata")
+    if base_checksum != attn_checksum:
+        raise ValueError(
+            f"Manifest checksum mismatch between checkpoints:\n"
+            f"  Baseline:  {base_checksum}\n"
+            f"  Attention: {attn_checksum}"
+        )
+
+    # 3. Checksum matches actual manifest file SHA-256
+    actual_checksum = compute_manifest_checksum(manifest_file)
+    if base_checksum != actual_checksum:
+        raise ValueError(
+            f"Checkpoint manifest checksum does not match actual manifest file SHA-256:\n"
+            f"  Checkpoint: {base_checksum}\n"
+            f"  Manifest:   {actual_checksum}"
+        )
+
+    # 4. Protocol consistency (seed, steps, train/data/backbone configs)
+    base_seed = base_data.get("seed")
+    attn_seed = attn_data.get("seed")
+    if base_seed != attn_seed:
+        raise ValueError(f"Seed mismatch between checkpoints: baseline={base_seed} vs attention={attn_seed}")
+
+    base_step = base_data.get("step")
+    attn_step = attn_data.get("step")
+    if base_step != attn_step:
+        raise ValueError(f"Step count mismatch between checkpoints: baseline={base_step} vs attention={attn_step}")
+
+    for key in ("scale", "input_size", "output_size", "seed"):
+        if (key in base_cfg or key in attn_cfg) and base_cfg.get(key) != attn_cfg.get(key):
+            raise ValueError(f"Config field '{key}' mismatch: baseline={base_cfg.get(key)} vs attention={attn_cfg.get(key)}")
+
+    if base_cfg.get("data") != attn_cfg.get("data"):
+        raise ValueError(
+            f"Data configuration mismatch between checkpoints:\n"
+            f"  Baseline:  {base_cfg.get('data')}\n"
+            f"  Attention: {attn_cfg.get('data')}"
+        )
+
+    if base_cfg.get("train") != attn_cfg.get("train"):
+        raise ValueError(
+            f"Training protocol mismatch between checkpoints:\n"
+            f"  Baseline:  {base_cfg.get('train')}\n"
+            f"  Attention: {attn_cfg.get('train')}"
+        )
+
+    base_bb = {k: v for k, v in base_model_cfg.items() if k not in ("name", "attention")}
+    attn_bb = {k: v for k, v in attn_model_cfg.items() if k not in ("name", "attention")}
+    if base_bb != attn_bb:
+        raise ValueError(
+            f"Model backbone configuration mismatch:\n"
+            f"  Baseline:  {base_bb}\n"
+            f"  Attention: {attn_bb}"
+        )
+
+    if base_cfg.get("metrics") != attn_cfg.get("metrics"):
+        raise ValueError(
+            f"Metrics configuration mismatch between checkpoints:\n"
+            f"  Baseline:  {base_cfg.get('metrics')}\n"
+            f"  Attention: {attn_cfg.get('metrics')}"
+        )
+
+    # 5. Test split validation
+    test_ids: List[str] = []
+    with open(manifest_file, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row.get("split") == "test":
+                test_ids.append(str(row["image_id"]))
+
+    if len(test_ids) != expected_test_images:
+        raise ValueError(
+            f"Test split count mismatch: expected {expected_test_images} images, found {len(test_ids)} in {manifest_file}"
+        )
+
+    unique_ids = set(test_ids)
+    if len(unique_ids) != len(test_ids):
+        raise ValueError(
+            f"Test split contains {len(test_ids) - len(unique_ids)} duplicate image IDs in {manifest_file}"
+        )
+
+    return {
+        "num_test_images": len(test_ids),
+        "manifest_checksum": actual_checksum,
+        "seed": base_seed,
+        "steps": base_step,
+    }
 
 
 def create_annotated_panel(
@@ -130,6 +280,15 @@ def main():
     # Load and validate checkpoints
     base_data = torch.load(base_ckpt_path, map_location="cpu", weights_only=False)
     attn_data = torch.load(attn_ckpt_path, map_location="cpu", weights_only=False)
+
+    print("\n=== Validating Evaluation Preconditions ===")
+    val_info = validate_evaluation_preconditions(
+        base_data=base_data,
+        attn_data=attn_data,
+        manifest_path=manifest_path,
+        expected_test_images=2824,
+    )
+    print(f"[OK] Precondition validation passed: {val_info}")
 
     print("\n=== Checkpoint Verification ===")
     print(f"Baseline Checkpoint: {base_ckpt_path}")
@@ -266,6 +425,13 @@ def main():
             "num_images": len(df),
             "manifest_checksum": base_data.get("manifest_checksum"),
         },
+        "metric_specification": {
+            "color_space": "RGB",
+            "crop_border": 4,
+            "data_range": 1.0,
+            "psnr": "Peak Signal-to-Noise Ratio on RGB channels after cropping 4 border pixels",
+            "ssim": "Structural Similarity Index with 2D Gaussian filter (window_size=11, sigma=1.5, K1=0.01, K2=0.03) on RGB channels after cropping 4 border pixels",
+        },
         "models": {
             "bicubic": {
                 "name": "Bicubic Antialias Baseline",
@@ -277,6 +443,9 @@ def main():
                 "name": "ResidualSmall (attention=false)",
                 "checkpoint": str(base_ckpt_path),
                 "parameters": base_params,
+                "seed": base_data.get("seed"),
+                "git_commit": base_data.get("git_commit"),
+                "manifest_checksum": base_data.get("manifest_checksum"),
                 "train_steps": base_data.get("step"),
                 "train_time_seconds": base_data.get("train_time_seconds"),
                 "best_val_psnr_db": round(base_data.get("best_val_psnr", 0), 4),
@@ -289,6 +458,9 @@ def main():
                 "name": "FaceAttnSR (attention=true)",
                 "checkpoint": str(attn_ckpt_path),
                 "parameters": attn_params,
+                "seed": attn_data.get("seed"),
+                "git_commit": attn_data.get("git_commit"),
+                "manifest_checksum": attn_data.get("manifest_checksum"),
                 "train_steps": attn_data.get("step"),
                 "train_time_seconds": attn_data.get("train_time_seconds"),
                 "best_val_psnr_db": round(attn_data.get("best_val_psnr", 0), 4),
