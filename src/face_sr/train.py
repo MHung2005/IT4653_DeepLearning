@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import random
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -15,7 +15,7 @@ from face_sr.data.dataset import FaceSRDataset
 from face_sr.data.manifest import compute_manifest_checksum
 from face_sr.ema import ModelEMA
 from face_sr.losses import L1Loss
-from face_sr.metrics import calculate_psnr
+from face_sr.metrics import calculate_psnr, calculate_ssim
 from face_sr.models.registry import build_model
 from face_sr.optim import build_optimizer, build_scheduler
 from face_sr.seed import get_environment_report, get_git_commit_hash, seed_everything
@@ -153,6 +153,8 @@ def train_steps(
     ema: Optional[ModelEMA] = None,
     scheduler: Optional[Any] = None,
     log_interval: Optional[int] = None,
+    post_validation_callback: Optional[Callable[[int, Dict[str, Any]], None]] = None,
+    post_checkpoint_callback: Optional[Callable[[int, str], None]] = None,
 ) -> Dict[str, Any]:
     """Execute step-based training loop with validation, EMA, and best checkpoint tracking."""
     model.to(device)
@@ -256,39 +258,74 @@ def train_steps(
                 with open(jsonl_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(train_record) + "\n")
 
-        # Validation: Aggregate per-image PSNR across the val split (no augmentation)
+        # Validation: Aggregate per-image PSNR and SSIM across the val split (no augmentation)
         if val_loader is not None and (step % val_interval == 0 or step == total_steps):
             use_ema_val = bool(
                 ema is not None
                 and (config or {}).get("train", {}).get("ema", {}).get("use_for_validation", False)
             )
-            val_model = ema.ema_model if use_ema_val else model
             val_weights_label = "ema" if use_ema_val else "raw"
 
-            val_model.eval()
-            all_per_image_psnrs: list[float] = []
+            # 1. Raw model evaluation
+            model.eval()
+            raw_psnrs: list[float] = []
+            raw_ssims: list[float] = []
             with torch.no_grad():
                 for v_batch in val_loader:
                     v_lr = v_batch["lr"].to(device)
                     v_hr = v_batch["hr"].to(device)
-                    v_sr = val_model(v_lr)
-                    _, per_img = calculate_psnr(v_sr, v_hr, crop_border=4)
-                    all_per_image_psnrs.extend(per_img)
+                    v_sr = model(v_lr)
+                    _, per_img_p = calculate_psnr(v_sr, v_hr, crop_border=4)
+                    _, per_img_s = calculate_ssim(v_sr, v_hr, crop_border=4)
+                    raw_psnrs.extend(per_img_p)
+                    raw_ssims.extend(per_img_s)
 
-            if len(all_per_image_psnrs) == 0:
+            if len(raw_psnrs) == 0:
                 raise ValueError(
                     f"Validation loader at step {step} produced 0 samples! "
                     "Validation split must not be empty."
                 )
 
-            avg_val_psnr = sum(all_per_image_psnrs) / len(all_per_image_psnrs)
+            avg_raw_psnr = sum(raw_psnrs) / len(raw_psnrs)
+            avg_raw_ssim = sum(raw_ssims) / len(raw_ssims)
+
+            # 2. EMA model evaluation if present
+            avg_ema_psnr = None
+            avg_ema_ssim = None
+            if ema is not None:
+                ema.ema_model.eval()
+                ema_psnrs: list[float] = []
+                ema_ssims: list[float] = []
+                with torch.no_grad():
+                    for v_batch in val_loader:
+                        v_lr = v_batch["lr"].to(device)
+                        v_hr = v_batch["hr"].to(device)
+                        v_sr = ema.ema_model(v_lr)
+                        _, per_img_p = calculate_psnr(v_sr, v_hr, crop_border=4)
+                        _, per_img_s = calculate_ssim(v_sr, v_hr, crop_border=4)
+                        ema_psnrs.extend(per_img_p)
+                        ema_ssims.extend(per_img_s)
+                avg_ema_psnr = sum(ema_psnrs) / len(ema_psnrs)
+                avg_ema_ssim = sum(ema_ssims) / len(ema_ssims)
+
+            avg_val_psnr = avg_ema_psnr if (use_ema_val and avg_ema_psnr is not None) else avg_raw_psnr
             last_val_psnr = avg_val_psnr
             last_val_step = step
             best_display = f"{best_val_psnr:.2f} dB" if best_val_psnr != float("-inf") else "None"
-            print(
-                f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - "
-                f"Val PSNR ({val_weights_label}): {avg_val_psnr:.2f} dB (best so far: {best_display})"
-            )
+
+            if ema is not None and avg_ema_psnr is not None:
+                print(
+                    f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - "
+                    f"Val PSNR: Raw={avg_raw_psnr:.2f} dB, EMA={avg_ema_psnr:.2f} dB | "
+                    f"Val SSIM: Raw={avg_raw_ssim:.4f}, EMA={avg_ema_ssim:.4f} "
+                    f"(best {val_weights_label} PSNR so far: {best_display})"
+                )
+            else:
+                print(
+                    f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - "
+                    f"Val PSNR ({val_weights_label}): {avg_val_psnr:.2f} dB | "
+                    f"Val SSIM: {avg_raw_ssim:.4f} (best so far: {best_display})"
+                )
 
             # Check and save best checkpoint based on validation PSNR
             if avg_val_psnr > best_val_psnr:
@@ -316,6 +353,8 @@ def train_steps(
                         scheduler=scheduler,
                     )
                     print(f"--> Saved new best checkpoint to {best_ckpt_path} (Val PSNR: {best_val_psnr:.2f} dB)")
+                    if post_checkpoint_callback is not None:
+                        post_checkpoint_callback(step, str(best_ckpt_path))
 
             # Record metrics to JSONL structured log
             if checkpoint_dir is not None:
@@ -330,6 +369,10 @@ def train_steps(
                     "train_loss": round(float(loss_val), 6),
                     "learning_rate": float(curr_lr),
                     "val_psnr": round(float(avg_val_psnr), 4),
+                    "val_psnr_raw": round(float(avg_raw_psnr), 4),
+                    "val_ssim_raw": round(float(avg_raw_ssim), 4),
+                    "val_psnr_ema": round(float(avg_ema_psnr), 4) if avg_ema_psnr is not None else None,
+                    "val_ssim_ema": round(float(avg_ema_ssim), 4) if avg_ema_ssim is not None else None,
                     "best_val_psnr": round(float(best_val_psnr), 4),
                     "best_val_step": best_val_step,
                     "validation_weights": val_weights_label,
@@ -338,6 +381,9 @@ def train_steps(
                 }
                 with open(jsonl_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(log_record) + "\n")
+
+                if post_validation_callback is not None:
+                    post_validation_callback(step, log_record)
 
             model.train()
 
@@ -366,6 +412,8 @@ def train_steps(
                 ema=ema,
                 scheduler=scheduler,
             )
+            if post_checkpoint_callback is not None:
+                post_checkpoint_callback(step, str(ckpt_path))
 
     # Save final checkpoint as last.pt
     if checkpoint_dir is not None:
@@ -393,6 +441,8 @@ def train_steps(
             scheduler=scheduler,
         )
         print(f"--> Saved final checkpoint to {last_ckpt_path}")
+        if post_checkpoint_callback is not None:
+            post_checkpoint_callback(step, str(last_ckpt_path))
 
     total_time = time.time() - start_time
     print(f"--> Total training time: {total_time:.2f} s")

@@ -371,8 +371,14 @@ def main():
     assert "validation" in events, f"Validation event missing in {jsonl_log}"
     print(f"[OK] Structured training log verified ({len(log_records)} records, contains 'train', 'validation', 'resume')")
 
+    peak_vram_mb = None
+    if device.type == "cuda" and torch.cuda.is_available():
+        peak_vram_mb = round(torch.cuda.max_memory_allocated(device) / (1024 * 1024), 2)
+
     summary = {
         "status": "PASS",
+        "device": str(device),
+        "peak_vram_mb": peak_vram_mb,
         "model": cfg["model"]["name"],
         "parameters": num_params,
         "steps": args.steps,
@@ -399,6 +405,11 @@ def main():
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     print(f"[OK] Saved smoke summary: {summary_path}")
+
+    report_path = out_dir / "gpu_smoke_report.json"
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
+    print(f"[OK] Saved GPU smoke report: {report_path}")
     print("=== Phase E2a Synthetic Smoke Test PASSED ===")
 
 

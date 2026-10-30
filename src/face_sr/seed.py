@@ -26,7 +26,11 @@ def seed_everything(seed: int = 42) -> None:
 
 
 def get_git_commit_hash() -> Optional[str]:
-    """Retrieve the current Git commit hash if in a git repository."""
+    """Retrieve the Git commit hash from FACE_SR_GIT_COMMIT env or via git command."""
+    env_commit = os.environ.get("FACE_SR_GIT_COMMIT", "").strip()
+    if env_commit and len(env_commit) == 40 and all(c in "0123456789abcdefABCDEF" for c in env_commit):
+        return env_commit.lower()
+
     try:
         commit = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL
@@ -50,4 +54,3 @@ def get_environment_report() -> Dict[str, Any]:
         "git_commit": get_git_commit_hash(),
         "implementation_plan_version": "2.0",
     }
-
