@@ -26,6 +26,51 @@ from face_sr.seed import seed_everything
 from face_sr.train import load_checkpoint, save_checkpoint, setup_amp, train_steps
 
 
+def compare_optimizer_states(
+    ref_opt_state: Dict[str, Any],
+    res_opt_state: Dict[str, Any],
+) -> tuple[float, float]:
+    """Device-agnostic comparison of optimizer states.
+
+    Ensures both reference and resumed tensors are detached and moved to CPU
+    before difference computation to avoid CUDA/CPU device mismatch errors.
+    Returns (max_exp_avg_diff, max_exp_avg_sq_diff).
+    """
+    max_exp_avg_diff = 0.0
+    max_exp_avg_sq_diff = 0.0
+    ref_states = ref_opt_state.get("state", {})
+    res_states = res_opt_state.get("state", {})
+
+    for p_idx, ref_p_state in ref_states.items():
+        res_p_state = res_states[p_idx]
+        ref_step_val = (
+            int(ref_p_state["step"].item())
+            if isinstance(ref_p_state.get("step"), torch.Tensor)
+            else int(ref_p_state.get("step", 0))
+        )
+        res_step_val = (
+            int(res_p_state["step"].item())
+            if isinstance(res_p_state.get("step"), torch.Tensor)
+            else int(res_p_state.get("step", 0))
+        )
+        assert ref_step_val == res_step_val, (
+            f"Optimizer step mismatch at param {p_idx}: ref={ref_step_val} vs res={res_step_val}"
+        )
+        if "exp_avg" in ref_p_state and "exp_avg" in res_p_state:
+            ref_avg = ref_p_state["exp_avg"].detach().cpu()
+            res_avg = res_p_state["exp_avg"].detach().cpu()
+            diff_avg = (ref_avg - res_avg).abs().max().item()
+            max_exp_avg_diff = max(max_exp_avg_diff, diff_avg)
+
+        if "exp_avg_sq" in ref_p_state and "exp_avg_sq" in res_p_state:
+            ref_avg_sq = ref_p_state["exp_avg_sq"].detach().cpu()
+            res_avg_sq = res_p_state["exp_avg_sq"].detach().cpu()
+            diff_sq = (ref_avg_sq - res_avg_sq).abs().max().item()
+            max_exp_avg_sq_diff = max(max_exp_avg_sq_diff, diff_sq)
+
+    return max_exp_avg_diff, max_exp_avg_sq_diff
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Synthetic smoke test for FaceSwinIR with EMA and scheduler")
     parser.add_argument("--steps", type=int, default=20, help="Total number of optimizer steps (default: 20)")
@@ -250,19 +295,7 @@ def main():
 
     # (c) Optimizer state comparison (step, exp_avg, exp_avg_sq)
     res_opt_state = resumed_opt.state_dict()
-    max_exp_avg_diff = 0.0
-    max_exp_avg_sq_diff = 0.0
-    for p_idx, ref_p_state in ref_opt_state["state"].items():
-        res_p_state = res_opt_state["state"][p_idx]
-        assert ref_p_state["step"] == res_p_state["step"], (
-            f"Optimizer step mismatch at param {p_idx}: ref={ref_p_state['step']} vs res={res_p_state['step']}"
-        )
-        if "exp_avg" in ref_p_state:
-            diff_avg = (ref_p_state["exp_avg"] - res_p_state["exp_avg"].cpu()).abs().max().item()
-            max_exp_avg_diff = max(max_exp_avg_diff, diff_avg)
-        if "exp_avg_sq" in ref_p_state:
-            diff_sq = (ref_p_state["exp_avg_sq"] - res_p_state["exp_avg_sq"].cpu()).abs().max().item()
-            max_exp_avg_sq_diff = max(max_exp_avg_sq_diff, diff_sq)
+    max_exp_avg_diff, max_exp_avg_sq_diff = compare_optimizer_states(ref_opt_state, res_opt_state)
 
     # (d) Scheduler equivalence
     assert resumed_sched.last_step == ref_last_step, (
@@ -278,10 +311,10 @@ def main():
     with torch.no_grad():
         res_raw_pred = resumed_model(batch_lr)
         res_ema_pred = resumed_ema.ema_model(batch_lr)
-        res_ema_psnr, _ = calculate_psnr(res_ema_pred, batch_hr, crop_border=4)
+        res_ema_psnr, _ = calculate_psnr(res_ema_pred.detach().cpu(), batch_hr.detach().cpu(), crop_border=4)
 
-    max_output_diff = (ref_raw_pred - res_raw_pred).abs().max().item()
-    max_output_ema_diff = (ref_ema_pred - res_ema_pred).abs().max().item()
+    max_output_diff = (ref_raw_pred.detach().cpu() - res_raw_pred.detach().cpu()).abs().max().item()
+    max_output_ema_diff = (ref_ema_pred.detach().cpu() - res_ema_pred.detach().cpu()).abs().max().item()
     ema_psnr_diff = abs(ref_ema_psnr - res_ema_psnr)
 
     # Strict assertion against tolerance

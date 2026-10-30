@@ -29,6 +29,7 @@ from face_sr.losses import L1Loss
 from face_sr.metrics import calculate_psnr
 from face_sr.optim import WarmupCosineScheduler, build_optimizer, build_scheduler
 from face_sr.train import load_checkpoint, save_checkpoint, train_steps
+from tools.smoke_swinir import compare_optimizer_states
 
 
 class ToyLinearModel(nn.Module):
@@ -276,7 +277,9 @@ def test_validation_ema_does_not_alter_raw_model(tmp_path):
 # 7. Best checkpoint is selected by EMA PSNR when EMA is enabled
 def test_best_checkpoint_selected_by_ema_psnr(tmp_path):
     model = DummySRModel()
-    ema = ModelEMA(model, decay=0.9)
+    # Fixed states strategy: Setting decay=1.0 ensures ema.update() performs:
+    # ema = 1.0 * ema + 0.0 * raw = ema (EMA weights remain strictly constant).
+    ema = ModelEMA(model, decay=1.0)
 
     # Set raw and EMA weights to produce controlled, distinct outputs
     with torch.no_grad():
@@ -288,10 +291,13 @@ def test_best_checkpoint_selected_by_ema_psnr(tmp_path):
     dataset = FaceSRDataset(synthetic=True, synthetic_num_images=4, split="val")
     val_loader = DataLoader(dataset, batch_size=4, shuffle=False)
     criterion = L1Loss()
-    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-    cfg = {"train": {"ema": {"use_for_validation": True}, "log_interval": 0}}
+    # Using lr=0.0 ensures optimizer.step() updates params by 0.0, keeping raw weights strictly constant.
+    # Combined with decay=1.0, both raw and EMA weights are completely frozen across the training step,
+    # guaranteeing that the validation PSNR measured inside train_steps matches the pre-step EMA PSNR bit-for-bit.
+    opt = torch.optim.Adam(model.parameters(), lr=0.0)
+    cfg = {"train": {"lr": 0.0, "ema": {"use_for_validation": True}, "log_interval": 0}}
 
-    # Compute raw PSNR and EMA PSNR independently
+    # Compute raw PSNR and EMA PSNR independently prior to train_steps
     raw_per_image = []
     ema_per_image = []
     with torch.no_grad():
@@ -330,8 +336,8 @@ def test_best_checkpoint_selected_by_ema_psnr(tmp_path):
     assert best_ckpt_path.is_file()
     best_ckpt = torch.load(best_ckpt_path, map_location="cpu", weights_only=False)
 
-    # Assert best checkpoint metric equals EMA PSNR, NOT raw PSNR
-    assert best_ckpt["best_val_psnr"] == pytest.approx(independent_ema_psnr, abs=1e-2)
+    # Assert best checkpoint metric equals exact EMA PSNR within tight tolerance, and differs from raw PSNR
+    assert best_ckpt["best_val_psnr"] == pytest.approx(independent_ema_psnr, abs=1e-5)
     assert best_ckpt["best_val_psnr"] != pytest.approx(independent_raw_psnr, abs=1e-2)
     assert "ema_state_dict" in best_ckpt
 
@@ -611,3 +617,63 @@ def test_jsonl_logging_and_resume_append(tmp_path):
     resumed_val_records = [r for r in resumed_lines if r.get("event") == "validation"]
     assert len(resumed_val_records) == 3
     assert resumed_val_records[-1]["step"] == 3
+
+
+# 12. Device-agnostic comparison of optimizer states
+def test_compare_optimizer_states_device_agnostic():
+    # Construct mock optimizer state with mixed step representations (scalar int vs 0-dim tensor)
+    # and gradient-tracking tensors to verify .detach().cpu()
+    t1 = torch.tensor([1.0, 2.0], requires_grad=True)
+    t2 = torch.tensor([1.0, 2.0])
+    sq1 = torch.tensor([3.0, 4.0], requires_grad=True)
+    sq2 = torch.tensor([3.0, 4.0])
+
+    state_ref = {
+        "state": {
+            0: {
+                "step": torch.tensor(10, dtype=torch.int64),  # 0-dim tensor
+                "exp_avg": t1,
+                "exp_avg_sq": sq1,
+            }
+        }
+    }
+    state_res = {
+        "state": {
+            0: {
+                "step": 10,  # plain int
+                "exp_avg": t2,
+                "exp_avg_sq": sq2,
+            }
+        }
+    }
+
+    max_avg_diff, max_sq_diff = compare_optimizer_states(state_ref, state_res)
+    assert max_avg_diff == 0.0
+    assert max_sq_diff == 0.0
+
+    # Test detection of real differences
+    state_res_diff = {
+        "state": {
+            0: {
+                "step": 10,
+                "exp_avg": torch.tensor([1.0, 2.05]),
+                "exp_avg_sq": torch.tensor([3.0, 4.08]),
+            }
+        }
+    }
+    diff_avg, diff_sq = compare_optimizer_states(state_ref, state_res_diff)
+    assert diff_avg == pytest.approx(0.05, abs=1e-6)
+    assert diff_sq == pytest.approx(0.08, abs=1e-6)
+
+    # Test step mismatch fails assertion
+    state_step_mismatch = {
+        "state": {
+            0: {
+                "step": 11,
+                "exp_avg": t2,
+                "exp_avg_sq": sq2,
+            }
+        }
+    }
+    with pytest.raises(AssertionError, match="Optimizer step mismatch"):
+        compare_optimizer_states(state_ref, state_step_mismatch)
