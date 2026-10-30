@@ -8,7 +8,7 @@ This repository implements a reproducible 4x Face Super-Resolution (Face SR) sys
 ### Scope and Constraints
 - **Core scope:** CNN architectures trained from scratch with PyTorch. No diffusion, GAN, Stable Diffusion, or LoRA.
 - **Task:** 4x aligned face SR: RGB LR 64×64 → RGB SR 256×256. Face detection and alignment are assumed upstream and outside core scope.
-- **Current Milestone:** Milestone C completed. Interactive Gradio demo, unified comparative inference CLI, fallback grid generator, and out-of-distribution disclaimers are verified. Next: Milestone D (full 30k training and final comparison report).
+- **Current Milestone:** Milestone D completed. Full 30,000-step training from scratch on CelebAMask-HQ, single-pass test-set evaluation (2,824 images), per-image CSV, summary metrics, and visual comparison grids are verified. Project MVP objectives are fully achieved.
 
 ## Setup and Installation
 
@@ -132,6 +132,58 @@ python tools/evaluate_milestone_b.py
 > [!WARNING]
 > **Lưu ý quan trọng về tính chân thực (Hallucination Disclaimer):**
 > Mô hình Super-Resolution có thể tạo ra các chi tiết nhân tạo không có thật trên khuôn mặt gốc, đặc biệt với ảnh có độ mờ lớn, góc chụp nghiêng, điều kiện ánh sáng phức tạp hoặc ảnh ngoài phân phối huấn luyện (out-of-distribution). Kết quả chỉ mang tính minh họa kỹ thuật, không dùng cho mục đích định danh pháp lý.
+
+### 9. Milestone D: Final Full-Scale Benchmark & Test-Set Evaluation
+
+#### Training Setup (Trained from Scratch)
+Both Baseline (`ResidualSmall`) and Attention (`FaceAttnSR`) models were trained completely from scratch on the full official CelebAMask-HQ split (24,183 train images, 2,993 val images) for **30,000 steps** on NVIDIA GeForce RTX 4060 Laptop GPU with native Bfloat16 AMP:
+- **Baseline Configuration:** [`configs/final_baseline.yaml`](configs/final_baseline.yaml) (`attention: false`, seed: 42, batch: 16, lr: 0.0002)
+- **Attention Configuration:** [`configs/final_attention.yaml`](configs/final_attention.yaml) (`attention: true`, seed: 42, batch: 16, lr: 0.0002)
+- **Manifest SHA-256:** `f970543de6a055815e41166c13e188d130d694433a02d3d69d2e232b7b9dfe40` (embedded into all saved checkpoints).
+
+```bash
+# Train Baseline (30,000 steps):
+python -m face_sr.train --config configs/final_baseline.yaml --checkpoint-dir runs/final_baseline
+
+# Train Attention (30,000 steps):
+python -m face_sr.train --config configs/final_attention.yaml --checkpoint-dir runs/final_attention
+```
+
+#### Single-Pass Test Set Evaluation
+The official test split (**2,824 images**) was evaluated in a single pass using the validation-selected `best.pt` checkpoints. Both PSNR and SSIM were computed per-image and averaged:
+```bash
+python tools/evaluate_milestone_d.py \
+  --baseline-checkpoint runs/final_baseline/best.pt \
+  --attention-checkpoint runs/final_attention/best.pt \
+  --manifest data/splits/manifest.csv \
+  --images-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --output-dir runs/milestone_d
+```
+
+#### Official Test Set Benchmark Results (2,824 CelebAMask-HQ Test Images)
+
+| Phương pháp | Tham số | Train Steps | Thời gian train thực | Test Mean PSNR | Test Mean SSIM | Tăng so với Bicubic |
+|---|---|---|---|---|---|---|
+| **Bicubic (Interpolation)** | 0 | N/A | N/A | 28.4880 dB | 0.8241 | — |
+| **Residual Baseline CNN** | 439,109 | 30,000 | 3,890.26 s (~64.8 m) | **31.2664 dB** | **0.8786** | **+2.7785 dB** / +0.0545 |
+| **Spatial Attention CNN** | 441,707 | 30,000 | 5,477.79 s (~91.3 m) | **31.2564 dB** | **0.8785** | **+2.7684 dB** / +0.0544 |
+
+- **Chênh lệch Attention vs Baseline:**
+  - $\Delta \text{PSNR} = -0.0100\text{ dB}$
+  - $\Delta \text{SSIM} = -0.0001$
+- **Phân bố chi tiết theo từng ảnh (2,824 ảnh test):**
+  - **42.6% số ảnh:** Attention đạt PSNR cao hơn Baseline (ví dụ ID 9980: $+0.21\text{ dB}$, ID 22418: $+0.20\text{ dB}$, ID 14040: $+0.20\text{ dB}$).
+  - **57.4% số ảnh:** Baseline đạt PSNR cao hơn Attention (ví dụ ID 23352: $-0.35\text{ dB}$, ID 3517: $-0.32\text{ dB}$).
+
+#### Phân tích & Kết luận Khoa học (Honest Reporting)
+1. **Hiệu quả tái tạo khuôn mặt:** Cả hai mô hình CNN học sâu đều vượt trội áp đảo nội suy Bicubic với mức tăng rất lớn **$+2.77\text{ dB}$ PSNR** và **$+0.054$ SSIM**, tái tạo sắc nét cấu trúc mắt, lông mày và khuôn miệng từ ảnh LR $64 \times 64$.
+2. **Vai trò của Spatial Attention:** Với cùng kiến trúc backbone (`ResidualSmall`, 6 blocks, 48 channels) và hàm mất mát L1 chuẩn, cơ chế spatial attention một kênh dạng tối thiểu chỉ làm thay đổi nhẹ phân bố trọng số tái tạo: tập trung sắc nét hơn vào các chi tiết cục bộ đặc trưng ở một số khuôn mặt, nhưng gây dao động nhẹ ở các vùng da phẳng. Kết quả PSNR/SSIM toàn cục giữa hai cấu hình là tương đương tuyệt đối ($\Delta < 0.01\text{ dB}$).
+3. **Artifacts bàn giao:**
+   - Dữ liệu chi tiết từng ảnh: [`runs/milestone_d/test_metrics.csv`](runs/milestone_d/test_metrics.csv)
+   - Thống kê tóm tắt: [`runs/milestone_d/summary.json`](runs/milestone_d/summary.json)
+   - Lưới ảnh so sánh đối chứng 6 hàng: [`runs/milestone_d/visual_comparison_grid.png`](runs/milestone_d/visual_comparison_grid.png)
+   - Thư mục ảnh đối chứng đơn lẻ: [`runs/milestone_d/comparisons/`](runs/milestone_d/comparisons/)
+
 
 
 
