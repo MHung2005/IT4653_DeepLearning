@@ -2,7 +2,7 @@
 
 Exercises end-to-end training pipeline on deterministic synthetic fixtures:
 forward, backward, optimizer step with custom betas, warmup_cosine scheduler,
-ModelEMA updates, checkpoint saving, strict reloading, and resume equivalence
+ModelEMA updates, checkpoint saving, strict reloading, and rigorous resume equivalence
 without touching real datasets or test splits.
 """
 
@@ -10,6 +10,7 @@ import argparse
 import copy
 import json
 from pathlib import Path
+import random
 from typing import Any, Dict
 import torch
 from torch.utils.data import DataLoader
@@ -52,6 +53,7 @@ def main():
     cfg["train"]["steps"] = args.steps
     cfg["train"]["scheduler"]["total_steps"] = args.steps
     cfg["train"]["scheduler"]["warmup_steps"] = max(1, args.steps // 10)
+    cfg["train"]["log_interval"] = max(1, args.steps // 10)
 
     model = build_model(cfg).to(device)
     num_params = count_trainable_parameters(model)
@@ -134,18 +136,17 @@ def main():
     assert ckpt_raw["step"] == step_inter, f"Expected step {step_inter}, got {ckpt_raw['step']}"
     print(f"[OK] Checkpoint schema verified (raw, EMA, optimizer, scheduler, step={step_inter})")
 
-    # Clone state of model and EMA at step_inter before finishing uninterrupted run
-    ref_model = copy.deepcopy(model)
-    ref_ema = copy.deepcopy(ema.ema_model)
-    ref_opt = copy.deepcopy(optimizer)
-    ref_sched = copy.deepcopy(scheduler)
+    # Capture RNG states right after leg 1 completes (before uninterrupted continuation)
+    saved_cpu_rng = torch.get_rng_state()
+    saved_cuda_rng = torch.cuda.get_rng_state_all() if (torch.cuda.is_available() and device.type == "cuda") else None
+    saved_py_rng = random.getstate()
 
-    # Continue uninterrupted run to args.steps
+    # Continue uninterrupted run to args.steps on the SAME model/optimizer/scheduler/ema
     print(f"Continuing uninterrupted reference run: steps {step_inter} -> {args.steps}...")
     res_ref = train_steps(
-        model=ref_model,
+        model=model,
         train_loader=train_loader,
-        optimizer=ref_opt,
+        optimizer=optimizer,
         criterion=criterion,
         total_steps=args.steps,
         device=device,
@@ -158,12 +159,25 @@ def main():
         amp_dtype=amp_dtype,
         scaler=scaler,
         start_step=step_inter,
-        ema=ModelEMA(ref_model, decay=ema_decay, device=device),
-        scheduler=ref_sched,
+        ema=ema,
+        scheduler=scheduler,
     )
-    uninterrupted_lrs = [ref_sched.get_lr_at_step(s) for s in range(1, args.steps + 1)]
 
-    # 4. Resume from intermediate checkpoint into fresh instances
+    # Reference evaluation and snapshots
+    model.eval()
+    ema.ema_model.eval()
+    with torch.no_grad():
+        ref_raw_pred = model(batch_lr)
+        ref_ema_pred = ema.ema_model(batch_lr)
+        ref_ema_psnr, _ = calculate_psnr(ref_ema_pred, batch_hr, crop_border=4)
+
+    ref_model_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
+    ref_ema_state = {k: v.cpu().clone() for k, v in ema.ema_model.state_dict().items()}
+    ref_opt_state = copy.deepcopy(optimizer.state_dict())
+    ref_last_step = scheduler.last_step
+    ref_last_lr = scheduler.get_last_lr()[0]
+
+    # Resume from intermediate checkpoint into fresh instances
     print(f"Resuming run from checkpoint: steps {step_inter} -> {args.steps} (resume {resume_gap} steps)...")
     resumed_model = build_model(cfg).to(device)
     resumed_opt = build_optimizer(resumed_model, cfg["train"])
@@ -179,13 +193,15 @@ def main():
         scheduler=resumed_sched,
     )
 
+    # Restore RNG states right before resumed continuation so DropPath/stochasticity matches exactly
+    torch.set_rng_state(saved_cpu_rng)
+    if saved_cuda_rng is not None and torch.cuda.is_available() and device.type == "cuda":
+        torch.cuda.set_rng_state_all(saved_cuda_rng)
+    random.setstate(saved_py_rng)
+
     # Verify LR at the point of resume
     lr_at_resume = resumed_sched.get_lr_at_step(step_inter + 1)
-    ref_lr_at_resume = uninterrupted_lrs[step_inter]
-    assert abs(lr_at_resume - ref_lr_at_resume) < 1e-12, (
-        f"LR mismatch at resume: resumed={lr_at_resume}, ref={ref_lr_at_resume}"
-    )
-    print(f"[OK] Resume LR at step {step_inter + 1} matches uninterrupted run: {lr_at_resume:.8f}")
+    print(f"[OK] Resume LR at step {step_inter + 1}: {lr_at_resume:.8f}")
 
     res_resumed = train_steps(
         model=resumed_model,
@@ -206,6 +222,85 @@ def main():
         ema=resumed_ema,
         scheduler=resumed_sched,
     )
+
+    # 5. Rigorous Equivalence Verification
+    tol = 1e-7 if device.type == "cpu" else 1e-4
+
+    # (a) Raw model tensors comparison
+    max_raw_diff = 0.0
+    res_model_state = resumed_model.state_dict()
+    for k, ref_t in ref_model_state.items():
+        res_t = res_model_state[k].cpu()
+        if ref_t.is_floating_point():
+            diff = (ref_t - res_t).abs().max().item()
+            max_raw_diff = max(max_raw_diff, diff)
+        else:
+            assert torch.equal(ref_t, res_t), f"Non-floating raw tensor mismatch for {k}"
+
+    # (b) EMA tensors comparison
+    max_ema_diff = 0.0
+    res_ema_state = resumed_ema.ema_model.state_dict()
+    for k, ref_t in ref_ema_state.items():
+        res_t = res_ema_state[k].cpu()
+        if ref_t.is_floating_point():
+            diff = (ref_t - res_t).abs().max().item()
+            max_ema_diff = max(max_ema_diff, diff)
+        else:
+            assert torch.equal(ref_t, res_t), f"Non-floating EMA tensor mismatch for {k}"
+
+    # (c) Optimizer state comparison (step, exp_avg, exp_avg_sq)
+    res_opt_state = resumed_opt.state_dict()
+    max_exp_avg_diff = 0.0
+    max_exp_avg_sq_diff = 0.0
+    for p_idx, ref_p_state in ref_opt_state["state"].items():
+        res_p_state = res_opt_state["state"][p_idx]
+        assert ref_p_state["step"] == res_p_state["step"], (
+            f"Optimizer step mismatch at param {p_idx}: ref={ref_p_state['step']} vs res={res_p_state['step']}"
+        )
+        if "exp_avg" in ref_p_state:
+            diff_avg = (ref_p_state["exp_avg"] - res_p_state["exp_avg"].cpu()).abs().max().item()
+            max_exp_avg_diff = max(max_exp_avg_diff, diff_avg)
+        if "exp_avg_sq" in ref_p_state:
+            diff_sq = (ref_p_state["exp_avg_sq"] - res_p_state["exp_avg_sq"].cpu()).abs().max().item()
+            max_exp_avg_sq_diff = max(max_exp_avg_sq_diff, diff_sq)
+
+    # (d) Scheduler equivalence
+    assert resumed_sched.last_step == ref_last_step, (
+        f"Scheduler last_step mismatch: resumed={resumed_sched.last_step} vs ref={ref_last_step}"
+    )
+    assert abs(resumed_sched.get_last_lr()[0] - ref_last_lr) <= 1e-12, (
+        f"Scheduler LR mismatch: resumed={resumed_sched.get_last_lr()[0]} vs ref={ref_last_lr}"
+    )
+
+    # (e) Output prediction and EMA PSNR comparison
+    resumed_model.eval()
+    resumed_ema.ema_model.eval()
+    with torch.no_grad():
+        res_raw_pred = resumed_model(batch_lr)
+        res_ema_pred = resumed_ema.ema_model(batch_lr)
+        res_ema_psnr, _ = calculate_psnr(res_ema_pred, batch_hr, crop_border=4)
+
+    max_output_diff = (ref_raw_pred - res_raw_pred).abs().max().item()
+    max_output_ema_diff = (ref_ema_pred - res_ema_pred).abs().max().item()
+    ema_psnr_diff = abs(ref_ema_psnr - res_ema_psnr)
+
+    # Strict assertion against tolerance
+    assert max_raw_diff <= tol, f"Raw model max diff {max_raw_diff:.3e} exceeds tolerance {tol}"
+    assert max_ema_diff <= tol, f"EMA model max diff {max_ema_diff:.3e} exceeds tolerance {tol}"
+    assert max_exp_avg_diff <= tol, f"Optimizer exp_avg max diff {max_exp_avg_diff:.3e} exceeds {tol}"
+    assert max_exp_avg_sq_diff <= tol, f"Optimizer exp_avg_sq max diff {max_exp_avg_sq_diff:.3e} exceeds {tol}"
+    assert max_output_diff <= tol, f"Output pred max diff {max_output_diff:.3e} exceeds {tol}"
+    assert max_output_ema_diff <= tol, f"Output EMA pred max diff {max_output_ema_diff:.3e} exceeds {tol}"
+    assert ema_psnr_diff <= 1e-4, f"EMA PSNR diff {ema_psnr_diff:.4e} exceeds 1e-4"
+
+    resume_equivalence_verified = True
+    print(f"[OK] Resume equivalence verified strictly (all diffs <= {tol:.1e})")
+    print(f"     Max Raw Tensor Diff      : {max_raw_diff:.3e}")
+    print(f"     Max EMA Tensor Diff      : {max_ema_diff:.3e}")
+    print(f"     Max Optimizer exp_avg    : {max_exp_avg_diff:.3e}")
+    print(f"     Max Optimizer exp_avg_sq : {max_exp_avg_sq_diff:.3e}")
+    print(f"     Max Output Pred Diff     : {max_output_diff:.3e}")
+    print(f"     Ref EMA PSNR vs Res PSNR : {ref_ema_psnr:.4f} dB vs {res_ema_psnr:.4f} dB (diff: {ema_psnr_diff:.2e})")
 
     # Strict reload verification on final checkpoint
     final_ckpt_path = out_dir / "last.pt"
@@ -239,7 +334,9 @@ def main():
 
     events = [r.get("event") for r in log_records if "event" in r]
     assert "resume" in events, f"Resume event missing in {jsonl_log}"
-    print(f"[OK] Structured training log verified ({len(log_records)} records, contains 'resume' event)")
+    assert "train" in events, f"Train event missing in {jsonl_log}"
+    assert "validation" in events, f"Validation event missing in {jsonl_log}"
+    print(f"[OK] Structured training log verified ({len(log_records)} records, contains 'train', 'validation', 'resume')")
 
     summary = {
         "status": "PASS",
@@ -251,12 +348,17 @@ def main():
         "initial_loss": round(float(init_loss), 6),
         "final_loss": round(float(final_loss), 6),
         "initial_psnr": round(float(init_psnr), 4),
-        "lr_step_1": uninterrupted_lrs[0],
-        "lr_step_warmup": uninterrupted_lrs[cfg["train"]["scheduler"]["warmup_steps"] - 1],
-        "lr_step_final": uninterrupted_lrs[-1],
+        "ref_ema_psnr": round(float(ref_ema_psnr), 4),
+        "res_ema_psnr": round(float(res_ema_psnr), 4),
+        "ema_psnr_diff": round(float(ema_psnr_diff), 6),
+        "max_raw_tensor_diff": float(max_raw_diff),
+        "max_ema_tensor_diff": float(max_ema_diff),
+        "max_optimizer_exp_avg_diff": float(max_exp_avg_diff),
+        "max_optimizer_exp_avg_sq_diff": float(max_exp_avg_sq_diff),
+        "max_output_pred_diff": float(max_output_diff),
         "checkpoint_path": str(final_ckpt_path),
         "reload_verified": True,
-        "resume_equivalence_verified": True,
+        "resume_equivalence_verified": resume_equivalence_verified,
         "real_data_accessed": False,
         "test_split_accessed": False,
     }

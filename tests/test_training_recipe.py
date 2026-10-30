@@ -14,6 +14,7 @@ Tests cover:
 11. Structured JSONL logging schema and resume event appending.
 """
 
+import copy
 import json
 from pathlib import Path
 import pytest
@@ -25,6 +26,7 @@ from face_sr.data.dataset import FaceSRDataset
 from face_sr.ema import ModelEMA
 from face_sr.inference import select_checkpoint_weights
 from face_sr.losses import L1Loss
+from face_sr.metrics import calculate_psnr
 from face_sr.optim import WarmupCosineScheduler, build_optimizer, build_scheduler
 from face_sr.train import load_checkpoint, save_checkpoint, train_steps
 
@@ -216,35 +218,59 @@ def test_non_floating_buffer_copied_not_averaged():
 
 # 6. Validation with EMA does not alter the online raw model
 def test_validation_ema_does_not_alter_raw_model(tmp_path):
-    model = DummySRModel()
-    ema = ModelEMA(model, decay=0.9)
+    torch.manual_seed(42)
+    model_a = DummySRModel()
+    model_b = copy.deepcopy(model_a)
+
+    opt_a = torch.optim.Adam(model_a.parameters(), lr=1e-3)
+    opt_b = torch.optim.Adam(model_b.parameters(), lr=1e-3)
+    ema_b = ModelEMA(model_b, decay=0.9)
+
     dataset = FaceSRDataset(synthetic=True, synthetic_num_images=4, split="val")
-    val_loader = DataLoader(dataset, batch_size=2)
+    train_loader = DataLoader(dataset, batch_size=2, shuffle=False)
+    val_loader = DataLoader(dataset, batch_size=2, shuffle=False)
 
-    # Snapshot raw model weights before validation
-    orig_params = [p.clone().detach() for p in model.parameters()]
-
-    cfg = {"train": {"ema": {"use_for_validation": True}}}
     criterion = L1Loss()
-    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
 
+    # Model A runs 1 optimizer step WITHOUT validation
     train_steps(
-        model=model,
-        train_loader=val_loader,
-        optimizer=opt,
+        model=model_a,
+        train_loader=train_loader,
+        optimizer=opt_a,
+        criterion=criterion,
+        total_steps=1,
+        device=torch.device("cpu"),
+        val_loader=None,
+        config={"train": {"log_interval": 0}},
+    )
+
+    # Model B runs 1 optimizer step WITH EMA validation
+    train_steps(
+        model=model_b,
+        train_loader=train_loader,
+        optimizer=opt_b,
         criterion=criterion,
         total_steps=1,
         device=torch.device("cpu"),
         val_loader=val_loader,
         val_interval=1,
         checkpoint_dir=tmp_path,
-        config=cfg,
-        ema=ema,
+        config={"train": {"ema": {"use_for_validation": True}, "log_interval": 0}},
+        ema=ema_b,
     )
 
-    # After step and validation, check that eval mode on EMA did not break model.training
-    assert model.training is True
-    assert ema.ema_model.training is False
+    # Assert all raw parameters of Model A == Model B
+    for (name_a, p_a), (name_b, p_b) in zip(model_a.named_parameters(), model_b.named_parameters()):
+        assert name_a == name_b
+        assert torch.equal(p_a, p_b), f"Parameter {name_a} diverged due to EMA validation!"
+
+    # Assert all buffers of Model A == Model B
+    for (name_a, b_a), (name_b, b_b) in zip(model_a.named_buffers(), model_b.named_buffers()):
+        assert name_a == name_b
+        assert torch.equal(b_a, b_b), f"Buffer {name_a} diverged due to EMA validation!"
+
+    assert model_b.training is True
+    assert ema_b.ema_model.training is False
 
 
 # 7. Best checkpoint is selected by EMA PSNR when EMA is enabled
@@ -252,18 +278,41 @@ def test_best_checkpoint_selected_by_ema_psnr(tmp_path):
     model = DummySRModel()
     ema = ModelEMA(model, decay=0.9)
 
-    # Set EMA weights to produce higher PSNR than raw model
+    # Set raw and EMA weights to produce controlled, distinct outputs
     with torch.no_grad():
         model.conv.weight.fill_(0.01)
-        ema.ema_model.conv.weight.fill_(0.1)
+        model.conv.bias.fill_(0.05)
+        ema.ema_model.conv.weight.fill_(0.5)
+        ema.ema_model.conv.bias.fill_(0.2)
 
     dataset = FaceSRDataset(synthetic=True, synthetic_num_images=4, split="val")
-    val_loader = DataLoader(dataset, batch_size=2)
+    val_loader = DataLoader(dataset, batch_size=4, shuffle=False)
     criterion = L1Loss()
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-    cfg = {"train": {"ema": {"use_for_validation": True}}}
+    cfg = {"train": {"ema": {"use_for_validation": True}, "log_interval": 0}}
 
-    res = train_steps(
+    # Compute raw PSNR and EMA PSNR independently
+    raw_per_image = []
+    ema_per_image = []
+    with torch.no_grad():
+        for batch in val_loader:
+            v_lr = batch["lr"]
+            v_hr = batch["hr"]
+            _, r_pi = calculate_psnr(model(v_lr), v_hr, crop_border=4)
+            _, e_pi = calculate_psnr(ema.ema_model(v_lr), v_hr, crop_border=4)
+            raw_per_image.extend(r_pi)
+            ema_per_image.extend(e_pi)
+
+    independent_raw_psnr = sum(raw_per_image) / len(raw_per_image)
+    independent_ema_psnr = sum(ema_per_image) / len(ema_per_image)
+
+    # Assert they are distinct
+    assert abs(independent_raw_psnr - independent_ema_psnr) > 0.5, (
+        f"Raw and EMA PSNR are too close: {independent_raw_psnr} vs {independent_ema_psnr}"
+    )
+
+    # Run train_steps with validation
+    train_steps(
         model=model,
         train_loader=val_loader,
         optimizer=opt,
@@ -280,60 +329,111 @@ def test_best_checkpoint_selected_by_ema_psnr(tmp_path):
     best_ckpt_path = tmp_path / "best.pt"
     assert best_ckpt_path.is_file()
     best_ckpt = torch.load(best_ckpt_path, map_location="cpu", weights_only=False)
-    assert best_ckpt["best_val_psnr"] == res["best_val_psnr"]
+
+    # Assert best checkpoint metric equals EMA PSNR, NOT raw PSNR
+    assert best_ckpt["best_val_psnr"] == pytest.approx(independent_ema_psnr, abs=1e-2)
+    assert best_ckpt["best_val_psnr"] != pytest.approx(independent_raw_psnr, abs=1e-2)
     assert "ema_state_dict" in best_ckpt
 
 
 # 8. Checkpoint round-trip restores raw, EMA, optimizer, scheduler, and step
 def test_checkpoint_roundtrip_all_states(tmp_path):
+    torch.manual_seed(42)
     model = DummySRModel()
     opt = torch.optim.Adam(model.parameters(), lr=2e-4, betas=(0.9, 0.99))
     sched = WarmupCosineScheduler(opt, base_lr=2e-4, total_steps=100, warmup_steps=10, min_lr=1e-6)
     ema = ModelEMA(model, decay=0.9)
+    criterion = L1Loss()
 
-    # Advance one step
-    x = torch.randn(2, 3, 64, 64)
-    loss = model(x).sum()
-    loss.backward()
-    opt.step()
-    sched.step()
-    ema.update(model)
+    dataset = FaceSRDataset(synthetic=True, synthetic_num_images=4, split="val")
+    loader = DataLoader(dataset, batch_size=2, shuffle=False)
+
+    # Run 2 steps
+    train_steps(
+        model=model,
+        train_loader=loader,
+        optimizer=opt,
+        criterion=criterion,
+        total_steps=2,
+        device=torch.device("cpu"),
+        config={"train": {"log_interval": 0}},
+        ema=ema,
+        scheduler=sched,
+    )
 
     ckpt_file = tmp_path / "roundtrip.pt"
     save_checkpoint(
         model=model,
         optimizer=opt,
-        step=5,
+        step=2,
         config={"test": True},
         save_path=ckpt_file,
         val_psnr=32.45,
         best_val_psnr=33.10,
-        best_val_step=4,
+        best_val_step=2,
+        ema=ema,
+        scheduler=sched,
+    )
+
+    # Save RNG state
+    saved_rng = torch.get_rng_state()
+
+    # Run uninterrupted step 3
+    train_steps(
+        model=model,
+        train_loader=loader,
+        optimizer=opt,
+        criterion=criterion,
+        total_steps=3,
+        device=torch.device("cpu"),
+        start_step=2,
+        config={"train": {"log_interval": 0}},
         ema=ema,
         scheduler=sched,
     )
 
     # Restore into fresh instances
+    torch.set_rng_state(saved_rng)
     model2 = DummySRModel()
     opt2 = torch.optim.Adam(model2.parameters(), lr=2e-4, betas=(0.9, 0.99))
     sched2 = WarmupCosineScheduler(opt2, base_lr=2e-4, total_steps=100, warmup_steps=10, min_lr=1e-6)
     ema2 = ModelEMA(model2, decay=0.9)
 
     ckpt_loaded = load_checkpoint(ckpt_file, model=model2, optimizer=opt2, ema=ema2, scheduler=sched2)
-
-    assert ckpt_loaded["step"] == 5
+    assert ckpt_loaded["step"] == 2
     assert ckpt_loaded["best_val_psnr"] == 33.10
-    assert ckpt_loaded["best_val_step"] == 4
+    assert ckpt_loaded["best_val_step"] == 2
+
+    # Run resumed step 3 on the exact same batch
+    train_steps(
+        model=model2,
+        train_loader=loader,
+        optimizer=opt2,
+        criterion=criterion,
+        total_steps=3,
+        device=torch.device("cpu"),
+        start_step=2,
+        config={"train": {"log_interval": 0}},
+        ema=ema2,
+        scheduler=sched2,
+    )
 
     # Check raw weights match
     for p1, p2 in zip(model.parameters(), model2.parameters()):
-        assert torch.equal(p1, p2)
+        assert torch.allclose(p1, p2, atol=1e-7)
 
     # Check EMA weights match
     for p1, p2 in zip(ema.ema_model.parameters(), ema2.ema_model.parameters()):
-        assert torch.equal(p1, p2)
+        assert torch.allclose(p1, p2, atol=1e-7)
 
-    # Check scheduler step match
+    # Check optimizer moments (exp_avg, exp_avg_sq) match
+    opt1_state = opt.state_dict()["state"]
+    opt2_state = opt2.state_dict()["state"]
+    for p_idx in opt1_state:
+        assert torch.allclose(opt1_state[p_idx]["exp_avg"], opt2_state[p_idx]["exp_avg"], atol=1e-7)
+        assert torch.allclose(opt1_state[p_idx]["exp_avg_sq"], opt2_state[p_idx]["exp_avg_sq"], atol=1e-7)
+
+    # Check scheduler step and LR match
     assert sched2.last_step == sched.last_step
     assert sched2.get_last_lr() == sched.get_last_lr()
 
@@ -415,7 +515,7 @@ def test_jsonl_logging_and_resume_append(tmp_path):
     dataset = FaceSRDataset(synthetic=True, synthetic_num_images=4, split="val")
     loader = DataLoader(dataset, batch_size=2)
 
-    # Run 2 steps
+    # Run 2 steps with val_interval=1, log_interval=1
     train_steps(
         model=model,
         train_loader=loader,
@@ -425,8 +525,9 @@ def test_jsonl_logging_and_resume_append(tmp_path):
         device=torch.device("cpu"),
         val_loader=loader,
         val_interval=1,
+        log_interval=1,
         checkpoint_dir=tmp_path,
-        config={"train": {"ema": {"use_for_validation": True}}},
+        config={"train": {"ema": {"use_for_validation": True}, "log_interval": 1}},
         ema=ema,
         scheduler=sched,
     )
@@ -437,8 +538,28 @@ def test_jsonl_logging_and_resume_append(tmp_path):
     with open(jsonl_file, "r", encoding="utf-8") as f:
         lines = [json.loads(line) for line in f if line.strip()]
 
-    assert len(lines) == 2
-    required_fields = {
+    # Filter by event
+    train_records = [r for r in lines if r.get("event") == "train"]
+    val_records = [r for r in lines if r.get("event") == "validation"]
+
+    assert len(train_records) == 2
+    assert len(val_records) == 2
+
+    train_required_fields = {
+        "event",
+        "step",
+        "train_loss",
+        "learning_rate",
+        "elapsed_train_seconds",
+        "steps_per_second",
+        "peak_gpu_memory_mb",
+    }
+    for r in train_records:
+        assert train_required_fields.issubset(set(r.keys()))
+        assert r["event"] == "train"
+
+    val_required_fields = {
+        "event",
         "step",
         "train_loss",
         "learning_rate",
@@ -449,8 +570,9 @@ def test_jsonl_logging_and_resume_append(tmp_path):
         "elapsed_train_seconds",
         "peak_gpu_memory_mb",
     }
-    for r in lines:
-        assert required_fields.issubset(set(r.keys()))
+    for r in val_records:
+        assert val_required_fields.issubset(set(r.keys()))
+        assert r["event"] == "validation"
         assert r["validation_weights"] == "ema"
         assert r["peak_gpu_memory_mb"] is None  # CPU mode
 
@@ -464,11 +586,12 @@ def test_jsonl_logging_and_resume_append(tmp_path):
         device=torch.device("cpu"),
         val_loader=loader,
         val_interval=1,
+        log_interval=1,
         checkpoint_dir=tmp_path,
-        config={"train": {"ema": {"use_for_validation": True}}},
+        config={"train": {"ema": {"use_for_validation": True}, "log_interval": 1}},
         start_step=2,
-        initial_best_val_psnr=lines[-1]["best_val_psnr"],
-        initial_best_val_step=lines[-1]["best_val_step"],
+        initial_best_val_psnr=val_records[-1]["best_val_psnr"],
+        initial_best_val_step=val_records[-1]["best_val_step"],
         ema=ema,
         scheduler=sched,
     )
@@ -476,8 +599,15 @@ def test_jsonl_logging_and_resume_append(tmp_path):
     with open(jsonl_file, "r", encoding="utf-8") as f:
         resumed_lines = [json.loads(line) for line in f if line.strip()]
 
-    # Should have 2 original records + 1 resume record + 1 step-3 record = 4 records
-    assert len(resumed_lines) == 4
-    assert resumed_lines[2]["event"] == "resume"
-    assert resumed_lines[2]["resumed_from_step"] == 2
-    assert resumed_lines[3]["step"] == 3
+    # Filter by event
+    resume_records = [r for r in resumed_lines if r.get("event") == "resume"]
+    assert len(resume_records) == 1
+    assert resume_records[0]["resumed_from_step"] == 2
+
+    resumed_train_records = [r for r in resumed_lines if r.get("event") == "train"]
+    assert len(resumed_train_records) == 3
+    assert resumed_train_records[-1]["step"] == 3
+
+    resumed_val_records = [r for r in resumed_lines if r.get("event") == "validation"]
+    assert len(resumed_val_records) == 3
+    assert resumed_val_records[-1]["step"] == 3

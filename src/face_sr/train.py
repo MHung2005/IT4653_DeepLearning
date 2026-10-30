@@ -152,10 +152,14 @@ def train_steps(
     manifest_checksum: Optional[str] = None,
     ema: Optional[ModelEMA] = None,
     scheduler: Optional[Any] = None,
+    log_interval: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Execute step-based training loop with validation, EMA, and best checkpoint tracking."""
     model.to(device)
     model.train()
+
+    if log_interval is None:
+        log_interval = int((config or {}).get("train", {}).get("log_interval", 100))
 
     if checkpoint_dir is not None:
         checkpoint_dir = Path(checkpoint_dir)
@@ -218,6 +222,39 @@ def train_steps(
 
         if ema is not None:
             ema.update(model)
+
+        # Periodic training log
+        if log_interval > 0 and (step % log_interval == 0 or step == total_steps):
+            window = min(log_interval, len(losses))
+            rolling_loss = sum(losses[-window:]) / window
+            elapsed = time.time() - start_time
+            steps_done = step - start_step
+            steps_per_sec = round(float(steps_done / max(1e-6, elapsed)), 2)
+            curr_lr = scheduler.get_lr_at_step(step) if scheduler is not None else optimizer.param_groups[0]["lr"]
+            peak_gpu_mem = None
+            if device.type == "cuda" and torch.cuda.is_available():
+                peak_gpu_mem = round(torch.cuda.max_memory_allocated(device) / (1024 * 1024), 2)
+
+            gpu_str = f" - Peak GPU: {peak_gpu_mem:.1f} MB" if peak_gpu_mem is not None else ""
+            print(
+                f"Step [{step}/{total_steps}] - Loss: {rolling_loss:.5f} - "
+                f"LR: {curr_lr:.8f} - {steps_per_sec:.1f} steps/s - "
+                f"Elapsed: {elapsed:.1f}s{gpu_str}"
+            )
+
+            if checkpoint_dir is not None:
+                jsonl_path = checkpoint_dir / "train_metrics.jsonl"
+                train_record = {
+                    "event": "train",
+                    "step": step,
+                    "train_loss": round(float(rolling_loss), 6),
+                    "learning_rate": float(curr_lr),
+                    "elapsed_train_seconds": round(float(elapsed), 2),
+                    "steps_per_second": steps_per_sec,
+                    "peak_gpu_memory_mb": peak_gpu_mem,
+                }
+                with open(jsonl_path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(train_record) + "\n")
 
         # Validation: Aggregate per-image PSNR across the val split (no augmentation)
         if val_loader is not None and (step % val_interval == 0 or step == total_steps):
@@ -288,6 +325,7 @@ def train_steps(
                     peak_gpu_mem = round(torch.cuda.max_memory_allocated(device) / (1024 * 1024), 2)
                 curr_lr = scheduler.get_lr_at_step(step) if scheduler is not None else optimizer.param_groups[0]["lr"]
                 log_record = {
+                    "event": "validation",
                     "step": step,
                     "train_loss": round(float(loss_val), 6),
                     "learning_rate": float(curr_lr),
@@ -384,6 +422,7 @@ def main():
     parser.add_argument("--batch-size", type=int, default=None, help="Override batch size")
     parser.add_argument("--val-interval", type=int, default=None, help="Override validation interval")
     parser.add_argument("--checkpoint-interval", type=int, default=None, help="Override checkpoint interval")
+    parser.add_argument("--log-interval", type=int, default=None, help="Override log interval")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -395,6 +434,8 @@ def main():
         cfg["train"]["val_interval"] = args.val_interval
     if args.checkpoint_interval is not None:
         cfg["train"]["checkpoint_interval"] = args.checkpoint_interval
+    if args.log_interval is not None:
+        cfg["train"]["log_interval"] = args.log_interval
 
     validate_config(cfg)
     seed = cfg.get("seed", 42)
@@ -523,6 +564,7 @@ def main():
         manifest_checksum=manifest_checksum,
         ema=ema,
         scheduler=scheduler,
+        log_interval=cfg["train"].get("log_interval", 100),
     )
 
 
