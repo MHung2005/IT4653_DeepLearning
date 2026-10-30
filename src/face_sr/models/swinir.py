@@ -11,9 +11,10 @@ Source repository: https://github.com/microsoft/Swin-Transformer
 License & Attribution:
 - Original SwinIR code is licensed under the Apache License, Version 2.0.
   Copyright (c) 2021 Jingyun Liang.
-- Swin Transformer is licensed under the Apache License, Version 2.0.
+  License text: third_party_licenses/Apache-2.0.txt
+- Swin Transformer is licensed under the MIT License.
   Copyright (c) 2021 Microsoft Corporation.
-- Full license text is available at: third_party_licenses/Apache-2.0.txt
+  License text: third_party_licenses/Swin-Transformer-MIT.txt
 
 Design Note on RGB Normalization:
 - Canonical SwinIR uses dataset-specific fixed RGB mean subtraction (e.g. DIV2K mean).

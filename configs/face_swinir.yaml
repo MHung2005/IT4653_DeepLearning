@@ -18,6 +18,7 @@ model:
   resi_connection: 1conv
   upsampler: pixelshuffle
   global_bicubic_skip: true
+  target_max_trainable_parameters: 12000000
 
 train:
   lr: 0.0002

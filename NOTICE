@@ -14,7 +14,8 @@ This project includes software adapted and derived from third-party open-source 
    Copyright (c) 2021 Microsoft Corporation
    Reference: "Swin Transformer: Hierarchical Vision Transformer using Shifted Windows" (ICCV 2021)
    Repository: https://github.com/microsoft/Swin-Transformer
-   License: Apache License, Version 2.0 (see third_party_licenses/Apache-2.0.txt)
+   License: MIT License (see third_party_licenses/Swin-Transformer-MIT.txt)
 
-The complete text of the Apache License, Version 2.0 is provided in:
-    third_party_licenses/Apache-2.0.txt
+The complete license texts are provided in the third_party_licenses directory:
+- Apache License, Version 2.0: third_party_licenses/Apache-2.0.txt
+- MIT License: third_party_licenses/Swin-Transformer-MIT.txt

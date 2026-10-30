@@ -341,6 +341,27 @@ def test_production_config_parameters():
     print(f"\n[OK] FaceSwinIR Production Parameters: {num_params:,}")
 
 
+def test_swinir_target_parameter_limits():
+    """Verify that actual trainable parameter counts do not exceed target_max_trainable_parameters."""
+    # Production
+    prod_cfg = load_config("configs/face_swinir.yaml")
+    prod_model = build_model(prod_cfg)
+    prod_params = count_trainable_parameters(prod_model)
+    target_prod = prod_cfg["model"]["target_max_trainable_parameters"]
+    assert target_prod == 12_000_000
+    assert prod_params <= target_prod
+    assert prod_params == 11_900_199
+
+    # Tiny
+    tiny_cfg = load_config("configs/face_swinir_tiny.yaml")
+    tiny_model = build_model(tiny_cfg)
+    tiny_params = count_trainable_parameters(tiny_model)
+    target_tiny = tiny_cfg["model"]["target_max_trainable_parameters"]
+    assert target_tiny == 100_000
+    assert tiny_params <= target_tiny
+    assert tiny_params == 75_009
+
+
 def test_non_divisible_input_size_padding_and_cropping():
     """Verify that inputs not divisible by window_size (8) are padded and cropped to exact target."""
     model = FaceSwinIR(
