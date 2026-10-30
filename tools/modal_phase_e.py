@@ -50,14 +50,14 @@ image = (
         "tqdm>=4.64.0",
         "pandas>=1.5.0",
     )
-    .add_local_dir("src", remote_path="/workspace/face_sr/src")
-    .add_local_dir("configs", remote_path="/workspace/face_sr/configs")
-    .add_local_dir("tools", remote_path="/workspace/face_sr/tools")
-    .add_local_file("pyproject.toml", remote_path="/workspace/face_sr/pyproject.toml")
     .env({
         "PYTHONPATH": "/workspace/face_sr/src:/workspace/face_sr",
     })
     .workdir("/workspace/face_sr")
+    .add_local_dir("src", remote_path="/workspace/face_sr/src")
+    .add_local_dir("configs", remote_path="/workspace/face_sr/configs")
+    .add_local_dir("tools", remote_path="/workspace/face_sr/tools")
+    .add_local_file("pyproject.toml", remote_path="/workspace/face_sr/pyproject.toml")
 )
 
 
