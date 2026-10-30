@@ -97,7 +97,7 @@ def validate_config(config: Dict[str, Any]) -> None:
     assert config["input_size"] == 64, f"input_size must be 64, got {config['input_size']}"
     assert config["output_size"] == 256, f"output_size must be 256, got {config['output_size']}"
     assert config["data"]["augment_rotate_90"] is False, "augment_rotate_90 must be false for aligned faces"
-    assert config["model"]["name"] in ["residual_small", "residual_matched", "face_attn_sr"], (
+    assert config["model"]["name"] in ["residual_small", "residual_matched", "face_attn_sr", "face_swinir"], (
         f"Unknown model name: {config['model']['name']}"
     )
 

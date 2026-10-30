@@ -1,0 +1,23 @@
+project_name: face_swinir_celebahq
+
+model:
+  name: face_swinir
+  input_size: 64
+  upscale: 4
+  in_channels: 3
+  embed_dim: 180
+  depths: [6, 6, 6, 6, 6, 6]
+  num_heads: [6, 6, 6, 6, 6, 6]
+  window_size: 8
+  mlp_ratio: 2.0
+  qkv_bias: true
+  drop_rate: 0.0
+  attn_drop_rate: 0.0
+  drop_path_rate: 0.1
+  resi_connection: 1conv
+  upsampler: pixelshuffle
+  global_bicubic_skip: true
+
+train:
+  lr: 0.0002
+  batch_size: 16
