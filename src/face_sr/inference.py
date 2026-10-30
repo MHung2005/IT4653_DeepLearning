@@ -51,12 +51,46 @@ def load_input_image(image_path: str | Path, target_hr_size: int = 256, target_l
     return lr_tensor, hr_tensor
 
 
+def select_checkpoint_weights(
+    checkpoint: dict,
+    weights_mode: str = "auto",
+) -> Tuple[dict, str]:
+    """Select appropriate model weights from checkpoint according to requested mode.
+
+    Modes:
+      - 'auto': use 'ema_state_dict' if present, otherwise fall back to 'model_state_dict'.
+      - 'ema': strictly require 'ema_state_dict', fail if not present.
+      - 'raw': strictly load 'model_state_dict' (online model).
+    """
+    mode = weights_mode.lower()
+    if mode not in ("auto", "ema", "raw"):
+        raise ValueError(f"Invalid weights mode: '{weights_mode}'. Must be one of ['auto', 'ema', 'raw'].")
+
+    has_ema = "ema_state_dict" in checkpoint and checkpoint["ema_state_dict"] is not None
+
+    if mode == "ema":
+        if not has_ema:
+            raise ValueError("Requested --weights ema, but checkpoint does not contain 'ema_state_dict'.")
+        return checkpoint["ema_state_dict"], "ema"
+    elif mode == "raw":
+        if "model_state_dict" not in checkpoint:
+            raise ValueError("Checkpoint does not contain 'model_state_dict'.")
+        return checkpoint["model_state_dict"], "raw"
+    else:  # auto
+        if has_ema:
+            return checkpoint["ema_state_dict"], "ema"
+        if "model_state_dict" not in checkpoint:
+            raise ValueError("Checkpoint does not contain 'model_state_dict'.")
+        return checkpoint["model_state_dict"], "raw"
+
+
 def run_inference(
     checkpoint_path: str | Path,
     input_path: str | Path,
     output_path: str | Path,
     attention_checkpoint_path: Optional[str | Path] = None,
     device: Optional[torch.device] = None,
+    weights_mode: str = "auto",
 ) -> Path:
     """Run model inference on single image and save visual comparison.
 
@@ -77,7 +111,10 @@ def run_inference(
     checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     config = checkpoint.get("config") or load_config("configs/residual_small.yaml")
     model = build_model(config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
+
+    weights_dict, selected_type = select_checkpoint_weights(checkpoint, weights_mode)
+    print(f"[INFO] Primary model weights loaded: '{selected_type}' (mode: {weights_mode})")
+    model.load_state_dict(weights_dict)
     model.eval()
 
     # Forward pass: model receives ONLY lr_batch
@@ -95,7 +132,9 @@ def run_inference(
         attn_ckpt = torch.load(attn_ckpt_path, map_location="cpu", weights_only=False)
         attn_cfg = attn_ckpt.get("config") or load_config("configs/face_attn_sr.yaml")
         attn_model = build_model(attn_cfg).to(device)
-        attn_model.load_state_dict(attn_ckpt["model_state_dict"])
+        attn_weights_dict, attn_type = select_checkpoint_weights(attn_ckpt, weights_mode)
+        print(f"[INFO] Attention model weights loaded: '{attn_type}' (mode: {weights_mode})")
+        attn_model.load_state_dict(attn_weights_dict)
         attn_model.eval()
         with torch.no_grad():
             attn_sr_batch = attn_model(lr_batch)
@@ -152,6 +191,13 @@ def main():
     parser.add_argument("--input", type=str, required=True, help="Path to input HR or LR image")
     parser.add_argument("--output", type=str, default="runs/inference/comparison.png", help="Path to output image")
     parser.add_argument("--device", type=str, default=None, help="Device to use ('cuda' or 'cpu')")
+    parser.add_argument(
+        "--weights",
+        type=str,
+        default="auto",
+        choices=["auto", "ema", "raw"],
+        help="Checkpoint weights mode: 'auto' (EMA if available, else raw), 'ema', or 'raw' (default: auto)",
+    )
     args = parser.parse_args()
 
     device = torch.device(args.device) if args.device else None
@@ -161,6 +207,7 @@ def main():
         output_path=args.output,
         attention_checkpoint_path=args.attention_checkpoint,
         device=device,
+        weights_mode=args.weights,
     )
 
 

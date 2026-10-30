@@ -1,4 +1,9 @@
 project_name: face_swinir_tiny_smoke
+seed: 42
+
+data:
+  images_root: data/CelebAMask-HQ/CelebA-HQ-img
+  manifests_root: data/splits
 
 model:
   name: face_swinir
@@ -22,5 +27,26 @@ model:
   target_max_trainable_parameters: 100000
 
 train:
-  lr: 0.0002
+  steps: 20
   batch_size: 2
+  optimizer:
+    name: adam
+    betas: [0.9, 0.99]
+    weight_decay: 0.0
+  lr: 0.0002
+  scheduler:
+    name: warmup_cosine
+    total_steps: 20
+    warmup_steps: 2
+    min_lr: 0.000001
+  ema:
+    enabled: true
+    decay: 0.9
+    use_for_validation: true
+  amp: fp32
+  val_interval: 10
+  checkpoint_interval: 10
+  log_interval: 2
+  num_workers: 0
+  pin_memory: false
+  persistent_workers: false

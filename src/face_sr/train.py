@@ -1,6 +1,7 @@
 """Training pipeline and checkpointing for Face Super-Resolution."""
 
 import argparse
+import json
 from pathlib import Path
 import random
 import time
@@ -12,9 +13,11 @@ from torch.utils.data import DataLoader
 from face_sr.config import load_config, validate_config
 from face_sr.data.dataset import FaceSRDataset
 from face_sr.data.manifest import compute_manifest_checksum
+from face_sr.ema import ModelEMA
 from face_sr.losses import L1Loss
 from face_sr.metrics import calculate_psnr
 from face_sr.models.registry import build_model
+from face_sr.optim import build_optimizer, build_scheduler
 from face_sr.seed import get_environment_report, get_git_commit_hash, seed_everything
 
 
@@ -34,11 +37,13 @@ def save_checkpoint(
     manifest_checksum: Optional[str] = None,
     scaler: Optional[torch.amp.GradScaler] = None,
     train_time_seconds: Optional[float] = None,
+    ema: Optional[Any] = None,
+    scheduler: Optional[Any] = None,
 ) -> None:
-    """Save model, optimizer, step, validation metrics, config, commit, and environment metadata."""
+    """Save model, optimizer, step, validation metrics, config, commit, EMA, and scheduler metadata."""
     save_path = Path(save_path)
     save_path.parent.mkdir(parents=True, exist_ok=True)
-    checkpoint = {
+    checkpoint: Dict[str, Any] = {
         "step": step,
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
@@ -55,6 +60,10 @@ def save_checkpoint(
         "train_time_seconds": round(train_time_seconds, 2) if train_time_seconds is not None else None,
         "environment": get_environment_report(),
     }
+    if ema is not None:
+        checkpoint["ema_state_dict"] = ema.state_dict() if hasattr(ema, "state_dict") else ema
+    if scheduler is not None and hasattr(scheduler, "state_dict"):
+        checkpoint["scheduler_state_dict"] = scheduler.state_dict()
     if scaler is not None and scaler.is_enabled():
         checkpoint["scaler_state_dict"] = scaler.state_dict()
     torch.save(checkpoint, save_path)
@@ -65,14 +74,40 @@ def load_checkpoint(
     model: nn.Module,
     optimizer: Optional[torch.optim.Optimizer] = None,
     scaler: Optional[torch.amp.GradScaler] = None,
+    ema: Optional[Any] = None,
+    scheduler: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Load checkpoint weights and optionally restore optimizer and scaler states."""
+    """Load checkpoint weights and optionally restore optimizer, scaler, EMA, and scheduler states."""
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     model.load_state_dict(checkpoint["model_state_dict"])
-    if optimizer is not None and "optimizer_state_dict" in checkpoint:
-        optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-    if scaler is not None and "scaler_state_dict" in checkpoint and scaler.is_enabled():
-        scaler.load_state_dict(checkpoint["scaler_state_dict"])
+    if optimizer is not None:
+        if "optimizer_state_dict" in checkpoint:
+            optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        else:
+            print("[WARN] No optimizer_state_dict in checkpoint; skipping optimizer state restore.")
+
+    if scaler is not None and scaler.is_enabled():
+        if "scaler_state_dict" in checkpoint:
+            scaler.load_state_dict(checkpoint["scaler_state_dict"])
+        else:
+            print("[WARN] No scaler_state_dict in checkpoint; skipping scaler restore.")
+
+    if ema is not None:
+        if "ema_state_dict" in checkpoint and checkpoint["ema_state_dict"] is not None:
+            ema.load_state_dict(checkpoint["ema_state_dict"])
+            print("[INFO] Restored EMA state from checkpoint.")
+        else:
+            print("[WARN] No ema_state_dict found in checkpoint; fallback: EMA initialized from restored online model.")
+            if hasattr(ema, "ema_model"):
+                ema.ema_model.load_state_dict(model.state_dict())
+
+    if scheduler is not None:
+        if "scheduler_state_dict" in checkpoint and checkpoint["scheduler_state_dict"] is not None:
+            scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
+            print("[INFO] Restored scheduler state from checkpoint.")
+        else:
+            print("[WARN] No scheduler_state_dict found in checkpoint; fallback: keeping existing scheduler state.")
+
     return checkpoint
 
 
@@ -113,11 +148,29 @@ def train_steps(
     scaler: Optional[torch.amp.GradScaler] = None,
     start_step: int = 0,
     initial_best_val_psnr: Optional[float] = None,
+    initial_best_val_step: Optional[int] = None,
     manifest_checksum: Optional[str] = None,
+    ema: Optional[ModelEMA] = None,
+    scheduler: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Execute step-based training loop with validation and best checkpoint tracking."""
+    """Execute step-based training loop with validation, EMA, and best checkpoint tracking."""
     model.to(device)
     model.train()
+
+    if checkpoint_dir is not None:
+        checkpoint_dir = Path(checkpoint_dir)
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        jsonl_path = checkpoint_dir / "train_metrics.jsonl"
+        if start_step > 0:
+            resume_record = {
+                "event": "resume",
+                "resumed_from_step": start_step,
+                "best_val_psnr": round(float(initial_best_val_psnr), 4) if initial_best_val_psnr is not None else None,
+                "best_val_step": initial_best_val_step,
+                "timestamp": round(float(time.time()), 2),
+            }
+            with open(jsonl_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(resume_record) + "\n")
 
     start_time = time.time()
     step = start_step
@@ -125,7 +178,7 @@ def train_steps(
     losses: list[float] = []
     data_iter = iter(train_loader)
     best_val_psnr = initial_best_val_psnr if initial_best_val_psnr is not None else float("-inf")
-    best_val_step: Optional[int] = None
+    best_val_step: Optional[int] = initial_best_val_step
     last_val_psnr: Optional[float] = None
     last_val_step: Optional[int] = None
 
@@ -139,7 +192,7 @@ def train_steps(
         lr = batch["lr"].to(device, non_blocking=True)
         hr = batch["hr"].to(device, non_blocking=True)
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
         if amp_enabled:
             with torch.autocast(device_type=device.type, dtype=amp_dtype):
                 sr = model(lr)
@@ -160,15 +213,28 @@ def train_steps(
         loss_val = loss.item()
         losses.append(loss_val)
 
+        if scheduler is not None:
+            scheduler.step()
+
+        if ema is not None:
+            ema.update(model)
+
         # Validation: Aggregate per-image PSNR across the val split (no augmentation)
         if val_loader is not None and (step % val_interval == 0 or step == total_steps):
-            model.eval()
+            use_ema_val = bool(
+                ema is not None
+                and (config or {}).get("train", {}).get("ema", {}).get("use_for_validation", False)
+            )
+            val_model = ema.ema_model if use_ema_val else model
+            val_weights_label = "ema" if use_ema_val else "raw"
+
+            val_model.eval()
             all_per_image_psnrs: list[float] = []
             with torch.no_grad():
                 for v_batch in val_loader:
                     v_lr = v_batch["lr"].to(device)
                     v_hr = v_batch["hr"].to(device)
-                    v_sr = model(v_lr)
+                    v_sr = val_model(v_lr)
                     _, per_img = calculate_psnr(v_sr, v_hr, crop_border=4)
                     all_per_image_psnrs.extend(per_img)
 
@@ -182,7 +248,10 @@ def train_steps(
             last_val_psnr = avg_val_psnr
             last_val_step = step
             best_display = f"{best_val_psnr:.2f} dB" if best_val_psnr != float("-inf") else "None"
-            print(f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - Val PSNR: {avg_val_psnr:.2f} dB (best so far: {best_display})")
+            print(
+                f"Step [{step}/{total_steps}] - Train Loss: {loss_val:.5f} - "
+                f"Val PSNR ({val_weights_label}): {avg_val_psnr:.2f} dB (best so far: {best_display})"
+            )
 
             # Check and save best checkpoint based on validation PSNR
             if avg_val_psnr > best_val_psnr:
@@ -206,8 +275,32 @@ def train_steps(
                         manifest_checksum=manifest_checksum,
                         scaler=scaler,
                         train_time_seconds=time.time() - start_time,
+                        ema=ema,
+                        scheduler=scheduler,
                     )
                     print(f"--> Saved new best checkpoint to {best_ckpt_path} (Val PSNR: {best_val_psnr:.2f} dB)")
+
+            # Record metrics to JSONL structured log
+            if checkpoint_dir is not None:
+                jsonl_path = checkpoint_dir / "train_metrics.jsonl"
+                peak_gpu_mem = None
+                if device.type == "cuda" and torch.cuda.is_available():
+                    peak_gpu_mem = round(torch.cuda.max_memory_allocated(device) / (1024 * 1024), 2)
+                curr_lr = scheduler.get_lr_at_step(step) if scheduler is not None else optimizer.param_groups[0]["lr"]
+                log_record = {
+                    "step": step,
+                    "train_loss": round(float(loss_val), 6),
+                    "learning_rate": float(curr_lr),
+                    "val_psnr": round(float(avg_val_psnr), 4),
+                    "best_val_psnr": round(float(best_val_psnr), 4),
+                    "best_val_step": best_val_step,
+                    "validation_weights": val_weights_label,
+                    "elapsed_train_seconds": round(float(time.time() - start_time), 2),
+                    "peak_gpu_memory_mb": peak_gpu_mem,
+                }
+                with open(jsonl_path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(log_record) + "\n")
+
             model.train()
 
         # Periodic checkpointing
@@ -232,6 +325,8 @@ def train_steps(
                 manifest_checksum=manifest_checksum,
                 scaler=scaler,
                 train_time_seconds=time.time() - start_time,
+                ema=ema,
+                scheduler=scheduler,
             )
 
     # Save final checkpoint as last.pt
@@ -256,6 +351,8 @@ def train_steps(
             manifest_checksum=manifest_checksum,
             scaler=scaler,
             train_time_seconds=time.time() - start_time,
+            ema=ema,
+            scheduler=scheduler,
         )
         print(f"--> Saved final checkpoint to {last_ckpt_path}")
 
@@ -307,17 +404,29 @@ def main():
     print(f"Using device: {device}")
 
     model = build_model(cfg).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg["train"]["lr"])
+    optimizer = build_optimizer(model, cfg["train"])
+    scheduler = build_scheduler(optimizer, cfg["train"])
+    ema_cfg = cfg["train"].get("ema", {})
+    ema = ModelEMA(model, decay=float(ema_cfg.get("decay", 0.999)), device=device) if ema_cfg.get("enabled", False) else None
     criterion = L1Loss()
     amp_enabled, amp_dtype, scaler = setup_amp(cfg["train"].get("amp", "bf16_auto"), device)
 
     start_step = 0
     resumed_best_val_psnr = None
+    resumed_best_val_step = None
     if args.resume:
         print(f"Resuming from checkpoint: {args.resume}")
-        ckpt = load_checkpoint(args.resume, model=model, optimizer=optimizer, scaler=scaler)
+        ckpt = load_checkpoint(
+            args.resume,
+            model=model,
+            optimizer=optimizer,
+            scaler=scaler,
+            ema=ema,
+            scheduler=scheduler,
+        )
         start_step = ckpt.get("step", 0)
         resumed_best_val_psnr = ckpt.get("best_val_psnr")
+        resumed_best_val_step = ckpt.get("best_val_step")
         print(f"Restored model and optimizer at step {start_step} (Resumed Best Val PSNR: {resumed_best_val_psnr})")
 
     manifest_checksum = None
@@ -367,13 +476,19 @@ def main():
         raise ValueError("Validation dataset has 0 samples. Validation split must not be empty.")
 
     batch_size = cfg["train"]["batch_size"]
+    num_workers = int(cfg["train"].get("num_workers", 0))
+    pin_memory = bool(cfg["train"].get("pin_memory", True) and device.type == "cuda")
+    persistent_workers = bool(cfg["train"].get("persistent_workers", False) and num_workers > 0)
+
     loader_generator = torch.Generator()
     loader_generator.manual_seed(seed)
     train_loader = DataLoader(
         train_dataset,
         batch_size=max(1, min(batch_size, len(train_dataset))),
         shuffle=True,
-        num_workers=cfg["train"].get("num_workers", 0),
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        persistent_workers=persistent_workers,
         generator=loader_generator,
         worker_init_fn=seed_worker,
     )
@@ -381,7 +496,9 @@ def main():
         val_dataset,
         batch_size=max(1, min(batch_size, len(val_dataset))),
         shuffle=False,
-        num_workers=cfg["train"].get("num_workers", 0),
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        persistent_workers=persistent_workers,
     )
 
     print(f"Train samples: {len(train_dataset)}, Validation samples: {len(val_dataset)}")
@@ -402,7 +519,10 @@ def main():
         scaler=scaler,
         start_step=start_step,
         initial_best_val_psnr=resumed_best_val_psnr,
+        initial_best_val_step=resumed_best_val_step,
         manifest_checksum=manifest_checksum,
+        ema=ema,
+        scheduler=scheduler,
     )
 
 
