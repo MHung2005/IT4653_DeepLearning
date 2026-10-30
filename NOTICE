@@ -1,20 +1,20 @@
 Face-SR: Lightweight Spatial-Attention Network & Swin Transformer for Face Super-Resolution
 Copyright (c) 2026 Face-SR Course Project Team
 
-This project includes software developed by third parties:
+This project includes software adapted and derived from third-party open-source projects:
 
 1. SwinIR
    Copyright (c) 2021 Jingyun Liang
-   Licensed under the Apache License, Version 2.0 (the "License");
    Reference: "SwinIR: Image Restoration Using Swin Transformer" (ICCVW 2021)
    Repository: https://github.com/JingyunLiang/SwinIR
+   Source file: models/network_swinir.py
+   License: Apache License, Version 2.0 (see third_party_licenses/Apache-2.0.txt)
 
 2. Swin Transformer
    Copyright (c) 2021 Microsoft Corporation
-   Licensed under the Apache License, Version 2.0 (the "License");
    Reference: "Swin Transformer: Hierarchical Vision Transformer using Shifted Windows" (ICCV 2021)
    Repository: https://github.com/microsoft/Swin-Transformer
+   License: Apache License, Version 2.0 (see third_party_licenses/Apache-2.0.txt)
 
-Licensed under the Apache License, Version 2.0.
-You may obtain a copy of the License at:
-    http://www.apache.org/licenses/LICENSE-2.0
+The complete text of the Apache License, Version 2.0 is provided in:
+    third_party_licenses/Apache-2.0.txt

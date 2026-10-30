@@ -8,14 +8,17 @@ Verifies:
 5. PixelShuffle upsampling and global bicubic skip shapes and values.
 6. Strict checkpoint save / reload equivalence.
 7. Model registry and config factory integration.
-8. Production config parameter count verification.
+8. Production config parameter count verification (exact 11,900,199 params).
 9. Automatic reflection padding / cropping for inputs not divisible by window_size.
-10. Non-regression for legacy models (residual_small, face_attn_sr).
+10. Global patch embedding LayerNorm behavior (patch_norm=True vs False) and RSTB normlessness.
+11. Preservation of patch_norm through config and checkpoint reload.
+12. Non-regression for legacy models (residual_small, face_attn_sr).
 """
 
 from pathlib import Path
 import pytest
 import torch
+import torch.nn as nn
 import torchvision.transforms.functional as TF
 from torchvision.transforms import InterpolationMode
 
@@ -78,6 +81,45 @@ def test_shifted_window_attention_mask_shape():
     assert block_no_shift.attn_mask is None
 
 
+def test_patch_norm_behavior_and_layer_presence():
+    """Verify global patch embedding norm_layer behavior and RSTB norm absence."""
+    embed_dim = 24
+    # 1. Global PatchEmbed with patch_norm=True
+    model_norm = FaceSwinIR(
+        input_size=64,
+        upscale=4,
+        embed_dim=embed_dim,
+        depths=[1, 1],
+        num_heads=[3, 3],
+        patch_norm=True,
+    )
+    assert model_norm.patch_embed.norm is not None
+    assert isinstance(model_norm.patch_embed.norm, nn.LayerNorm)
+    assert model_norm.patch_embed.norm.normalized_shape == (embed_dim,)
+    assert hasattr(model_norm, "pos_drop")
+    assert isinstance(model_norm.pos_drop, nn.Dropout)
+
+    # Verify that inside RSTBs, patch_embed does NOT use norm (matching canonical SwinIR)
+    for layer in model_norm.layers:
+        assert layer.patch_embed.norm is None
+
+    # 2. Global PatchEmbed with patch_norm=False
+    model_no_norm = FaceSwinIR(
+        input_size=64,
+        upscale=4,
+        embed_dim=embed_dim,
+        depths=[1, 1],
+        num_heads=[3, 3],
+        patch_norm=False,
+    )
+    assert model_no_norm.patch_embed.norm is None
+
+    # Parameter delta must be exactly 2 * embed_dim (weight + bias of LayerNorm)
+    params_norm = count_trainable_parameters(model_norm)
+    params_no_norm = count_trainable_parameters(model_no_norm)
+    assert params_norm - params_no_norm == 2 * embed_dim
+
+
 def test_tiny_swinir_forward_shape():
     """Verify forward shape: (B, 3, 64, 64) -> (B, 3, 256, 256)."""
     model = FaceSwinIR(
@@ -89,6 +131,7 @@ def test_tiny_swinir_forward_shape():
         num_heads=[3, 3],
         window_size=8,
         mlp_ratio=2.0,
+        patch_norm=True,
         num_feat=24,
         global_bicubic_skip=True,
     )
@@ -110,6 +153,7 @@ def test_swinir_backward_finite_gradients():
         num_heads=[3, 3],
         window_size=8,
         mlp_ratio=2.0,
+        patch_norm=True,
         num_feat=24,
         global_bicubic_skip=True,
     )
@@ -148,6 +192,7 @@ def test_pixelshuffle_and_bicubic_skip_shapes():
         embed_dim=24,
         depths=[1, 1],
         num_heads=[3, 3],
+        patch_norm=True,
         global_bicubic_skip=True,
         num_feat=24,
     )
@@ -157,6 +202,7 @@ def test_pixelshuffle_and_bicubic_skip_shapes():
         embed_dim=24,
         depths=[1, 1],
         num_heads=[3, 3],
+        patch_norm=True,
         global_bicubic_skip=False,
         num_feat=24,
     )
@@ -183,6 +229,7 @@ def test_swinir_save_and_strict_reload(tmp_path: Path):
         embed_dim=24,
         depths=[1, 1],
         num_heads=[3, 3],
+        patch_norm=True,
         global_bicubic_skip=True,
         num_feat=24,
     )
@@ -201,6 +248,7 @@ def test_swinir_save_and_strict_reload(tmp_path: Path):
                 "embed_dim": 24,
                 "depths": [1, 1],
                 "num_heads": [3, 3],
+                "patch_norm": True,
                 "global_bicubic_skip": True,
                 "num_feat": 24,
             }
@@ -220,6 +268,37 @@ def test_swinir_save_and_strict_reload(tmp_path: Path):
     assert torch.allclose(out_orig, out_reloaded, atol=1e-7)
 
 
+def test_patch_norm_config_and_checkpoint_preservation(tmp_path: Path):
+    """Verify that patch_norm=True and patch_norm=False are preserved through checkpoints."""
+    for patch_norm in [True, False]:
+        cfg = {
+            "model": {
+                "name": "face_swinir",
+                "input_size": 64,
+                "upscale": 4,
+                "embed_dim": 24,
+                "depths": [1, 1],
+                "num_heads": [3, 3],
+                "patch_norm": patch_norm,
+                "num_feat": 24,
+            }
+        }
+        model = build_model(cfg)
+        assert model.patch_norm is patch_norm
+        if patch_norm:
+            assert model.patch_embed.norm is not None
+        else:
+            assert model.patch_embed.norm is None
+
+        ckpt_path = tmp_path / f"ckpt_norm_{patch_norm}.pt"
+        torch.save({"config": cfg, "model_state_dict": model.state_dict()}, ckpt_path)
+
+        loaded = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        reloaded = build_model(loaded["config"])
+        reloaded.load_state_dict(loaded["model_state_dict"], strict=True)
+        assert reloaded.patch_norm is patch_norm
+
+
 def test_registry_and_config_build():
     """Verify build_model builds FaceSwinIR from configuration files and dicts."""
     # From config file
@@ -228,6 +307,7 @@ def test_registry_and_config_build():
     assert isinstance(m1, FaceSwinIR)
     assert m1.embed_dim == 24
     assert m1.depths == [1, 1]
+    assert m1.patch_norm is True
 
     # From direct dict
     m2 = build_model({
@@ -238,23 +318,26 @@ def test_registry_and_config_build():
             "embed_dim": 36,
             "depths": [2, 2],
             "num_heads": [3, 3],
+            "patch_norm": False,
         }
     })
     assert isinstance(m2, FaceSwinIR)
     assert m2.embed_dim == 36
     assert m2.depths == [2, 2]
+    assert m2.patch_norm is False
 
 
 def test_production_config_parameters():
-    """Verify that production FaceSwinIR builds and reports ~11.90M parameters."""
+    """Verify that production FaceSwinIR builds and reports exact 11,900,199 parameters."""
     prod_cfg = load_config("configs/face_swinir.yaml")
     model = build_model(prod_cfg)
     assert isinstance(model, FaceSwinIR)
+    assert model.patch_norm is True
+    assert model.patch_embed.norm is not None
 
     num_params = count_trainable_parameters(model)
-    # Expected production param count: 11,899,839
-    assert 11_800_000 <= num_params <= 12_000_000
-    assert num_params == 11_899_839
+    # Canonical SwinIR with patch_norm=True has exactly 11,900,199 parameters
+    assert num_params == 11_900_199
     print(f"\n[OK] FaceSwinIR Production Parameters: {num_params:,}")
 
 
@@ -267,6 +350,7 @@ def test_non_divisible_input_size_padding_and_cropping():
         depths=[1, 1],
         num_heads=[3, 3],
         window_size=8,
+        patch_norm=True,
         num_feat=24,
     )
     model.eval()

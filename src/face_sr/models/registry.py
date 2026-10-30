@@ -43,6 +43,7 @@ def build_model(config: Dict[str, Any]) -> nn.Module:
         drop_rate = model_cfg.get("drop_rate", 0.0)
         attn_drop_rate = model_cfg.get("attn_drop_rate", 0.0)
         drop_path_rate = model_cfg.get("drop_path_rate", 0.1)
+        patch_norm = model_cfg.get("patch_norm", True)
         resi_connection = model_cfg.get("resi_connection", "1conv")
         upsampler = model_cfg.get("upsampler", "pixelshuffle")
         global_bicubic_skip = model_cfg.get("global_bicubic_skip", True)
@@ -62,6 +63,7 @@ def build_model(config: Dict[str, Any]) -> nn.Module:
             drop_rate=drop_rate,
             attn_drop_rate=attn_drop_rate,
             drop_path_rate=drop_path_rate,
+            patch_norm=patch_norm,
             resi_connection=resi_connection,
             upsampler=upsampler,
             global_bicubic_skip=global_bicubic_skip,

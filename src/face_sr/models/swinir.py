@@ -1,20 +1,26 @@
 """FaceSwinIR: Swin Transformer for Face Super-Resolution.
 
-This module implements FaceSwinIR, an adaptation of the SwinIR architecture:
+This module implements FaceSwinIR, adapted and derived from the official SwinIR architecture:
 "SwinIR: Image Restoration Using Swin Transformer" (Jingyun Liang et al., ICCVW 2021)
-https://github.com/JingyunLiang/SwinIR
+Source repository: https://github.com/JingyunLiang/SwinIR (models/network_swinir.py)
 
 Based on Swin Transformer:
 "Swin Transformer: Hierarchical Vision Transformer using Shifted Windows" (Ze Liu et al., ICCV 2021)
-https://github.com/microsoft/Swin-Transformer
+Source repository: https://github.com/microsoft/Swin-Transformer
 
 License & Attribution:
 - Original SwinIR code is licensed under the Apache License, Version 2.0.
   Copyright (c) 2021 Jingyun Liang.
 - Swin Transformer is licensed under the Apache License, Version 2.0.
   Copyright (c) 2021 Microsoft Corporation.
-- Adapted for standalone Face-SR with PyTorch native operations (no timm / BasicSR dependency),
-  configurable global bicubic skip, and strict validation.
+- Full license text is available at: third_party_licenses/Apache-2.0.txt
+
+Design Note on RGB Normalization:
+- Canonical SwinIR uses dataset-specific fixed RGB mean subtraction (e.g. DIV2K mean).
+- FaceSwinIR intentionally omits RGB mean normalization because the model operates directly
+  on [0, 1] normalized RGB face images with an explicit global bicubic residual skip
+  (y = y_net + y_bicubic). This intentional divergence preserves face color fidelity and ensures
+  pipeline compatibility with our Face-SR framework.
 """
 
 import collections.abc
@@ -402,13 +408,20 @@ class BasicLayer(nn.Module):
 class PatchEmbed(nn.Module):
     """Image to token embedding (flatten spatial dimensions to sequence)."""
 
-    def __init__(self, embed_dim: int = 180):
+    def __init__(self, embed_dim: int = 180, norm_layer: Optional[type] = None):
         super().__init__()
         self.embed_dim = embed_dim
+        if norm_layer is not None:
+            self.norm = norm_layer(embed_dim)
+        else:
+            self.norm = None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # B, C, H, W -> B, H*W, C
-        return x.flatten(2).transpose(1, 2)
+        x = x.flatten(2).transpose(1, 2)
+        if self.norm is not None:
+            x = self.norm(x)
+        return x
 
 
 class PatchUnEmbed(nn.Module):
@@ -475,7 +488,7 @@ class RSTB(nn.Module):
         else:
             raise ValueError(f"Unsupported resi_connection: {resi_connection}. Choose '1conv' or '3conv'.")
 
-        self.patch_embed = PatchEmbed(embed_dim=dim)
+        self.patch_embed = PatchEmbed(embed_dim=dim, norm_layer=None)
         self.patch_unembed = PatchUnEmbed(embed_dim=dim)
 
     def forward(self, x: torch.Tensor, x_size: Tuple[int, int]) -> torch.Tensor:
@@ -540,6 +553,7 @@ class FaceSwinIR(nn.Module):
         drop_rate: float = 0.0,
         attn_drop_rate: float = 0.0,
         drop_path_rate: float = 0.1,
+        patch_norm: bool = True,
         resi_connection: str = "1conv",
         upsampler: str = "pixelshuffle",
         global_bicubic_skip: bool = True,
@@ -556,6 +570,7 @@ class FaceSwinIR(nn.Module):
         self.num_heads = list(num_heads)
         self.window_size = window_size
         self.mlp_ratio = mlp_ratio
+        self.patch_norm = patch_norm
         self.resi_connection = resi_connection
         self.upsampler = upsampler
         self.global_bicubic_skip = global_bicubic_skip
@@ -567,8 +582,10 @@ class FaceSwinIR(nn.Module):
         self.conv_first = nn.Conv2d(self.in_channels, embed_dim, 3, 1, 1)
 
         # 2. Deep feature extraction
-        self.patch_embed = PatchEmbed(embed_dim=embed_dim)
+        norm_layer = nn.LayerNorm if patch_norm else None
+        self.patch_embed = PatchEmbed(embed_dim=embed_dim, norm_layer=norm_layer)
         self.patch_unembed = PatchUnEmbed(embed_dim=embed_dim)
+        self.pos_drop = nn.Dropout(drop_rate)
 
         # Stochastic depth decay rule
         dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(self.depths))]
@@ -642,6 +659,7 @@ class FaceSwinIR(nn.Module):
         """Deep feature extraction via chained RSTBs and LayerNorm."""
         x_size = (x.shape[2], x.shape[3])
         x = self.patch_embed(x)
+        x = self.pos_drop(x)
 
         for layer in self.layers:
             x = layer(x, x_size)
