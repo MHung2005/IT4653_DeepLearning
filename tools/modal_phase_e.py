@@ -422,7 +422,7 @@ def stage3_resume_profile_fn(git_commit: str) -> Dict[str, Any]:
 # -----------------------------------------------------------------------------
 # Function 5: Stage 4 Pilot Training (5,000 Optimizer Steps)
 # -----------------------------------------------------------------------------
-@app.function(image=image, gpu="A100-80GB", cpu=8.0, volumes=VOLUME_MOUNTS, timeout=7200)
+@app.function(image=image, gpu="A100-80GB", cpu=8.0, volumes=VOLUME_MOUNTS, timeout=18000)
 def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
     """Execute Stage 4: Pilot training from scratch (step 0 -> 5,000, batch_size=32)."""
     os.environ["FACE_SR_GIT_COMMIT"] = git_commit
@@ -446,8 +446,8 @@ def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
     cfg["train"]["steps"] = 5000
     cfg["train"]["batch_size"] = 32
     cfg["train"]["val_interval"] = 1000
-    cfg["train"]["checkpoint_interval"] = 2500
-    cfg["train"]["log_interval"] = 50
+    cfg["train"]["checkpoint_interval"] = 1000
+    cfg["train"]["log_interval"] = 100
     validate_config(cfg)
 
     seed = cfg.get("seed", 42)
@@ -575,7 +575,11 @@ def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
     report_path = out_dir / "pilot_report.json"
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
-    print(f"[OK] Saved pilot report: {report_path}")
+    # Also save to parent runs/phase_e2b/pilot_report.json for root access
+    alt_report_path = out_dir.parent / "pilot_report.json"
+    with open(alt_report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    print(f"[OK] Saved pilot report: {report_path} and {alt_report_path}")
 
     runs_volume.commit()
     return report
@@ -590,6 +594,8 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
     os.environ["FACE_SR_GIT_COMMIT"] = git_commit
     out_dir = Path("/workspace/face_sr/runs/phase_e2b/val_examples")
     out_dir.mkdir(parents=True, exist_ok=True)
+    alt_out_dir = Path("/workspace/face_sr/runs/phase_e2b/pilot_5k_b32/val_examples")
+    alt_out_dir.mkdir(parents=True, exist_ok=True)
 
     pilot_dir = Path("/workspace/face_sr/runs/phase_e2b/pilot_5k_b32")
     swin_ckpt_path = pilot_dir / "best.pt"
@@ -723,8 +729,11 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
             "gain_over_baseline_db": round(float(swin_p - base_p), 2),
         })
 
-        # Concatenate 4 panels: Bicubic | ResidualSmall | FaceSwinIR | Ground Truth
+        lr_nearest_tensor = torch.nn.functional.interpolate(lr_tensor, scale_factor=4, mode="nearest")
+
+        # Concatenate 5 panels: LR Nearest | Bicubic | ResidualSmall | FaceSwinIR | Ground Truth
         panels = torch.cat([
+            lr_nearest_tensor[0].cpu(),
             bicubic_tensor[0].cpu(),
             base_sr_tensor[0].cpu(),
             swin_sr_tensor[0].cpu(),
@@ -734,15 +743,16 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
 
         # Draw banner
         banner_h = 36
-        canvas = Image.new("RGB", (1024, 256 + banner_h), color=(25, 25, 25))
+        canvas = Image.new("RGB", (1280, 256 + banner_h), color=(25, 25, 25))
         canvas.paste(img, (0, banner_h))
         draw = ImageDraw.Draw(canvas)
 
         labels = [
-            f"1. Bicubic ({bic_p:.2f}dB / {bic_s:.4f})",
-            f"2. ResidualSmall ({base_p:.2f}dB / {base_s:.4f})",
-            f"3. FaceSwinIR ({swin_p:.2f}dB / {swin_s:.4f})",
-            f"4. Target HR [ID: {s_id} ({category})]",
+            "1. LR Nearest",
+            f"2. Bicubic ({bic_p:.2f}dB / {bic_s:.4f})",
+            f"3. ResidualSmall ({base_p:.2f}dB / {base_s:.4f})",
+            f"4. FaceSwinIR EMA ({swin_p:.2f}dB / {swin_s:.4f})",
+            f"5. Target HR [ID: {s_id} ({category})]",
         ]
         for col_idx, lbl in enumerate(labels):
             x = col_idx * 256 + 8
@@ -751,6 +761,8 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
 
         out_img_path = out_dir / f"val_compare_id_{s_id}.png"
         canvas.save(out_img_path)
+        alt_img_path = alt_out_dir / f"val_compare_id_{s_id}.png"
+        canvas.save(alt_img_path)
         panel_images.append(canvas)
         print(f"Saved comparison panel: {out_img_path}")
 
@@ -764,7 +776,9 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
             master_grid.paste(p_img, (0, r_idx * row_h))
         grid_path = out_dir / "val_comparison_grid.png"
         master_grid.save(grid_path)
-        print(f"[OK] Saved master comparison grid to: {grid_path}")
+        alt_grid_path = alt_out_dir / "val_comparison_grid.png"
+        master_grid.save(alt_grid_path)
+        print(f"[OK] Saved master comparison grid to: {grid_path} and {alt_grid_path}")
 
     report = {
         "status": "PASS",
@@ -774,6 +788,9 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
     }
     report_path = out_dir / "visuals_report.json"
     with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    alt_report_path = alt_out_dir / "visuals_report.json"
+    with open(alt_report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
     runs_volume.commit()
