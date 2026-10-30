@@ -422,7 +422,7 @@ def stage3_resume_profile_fn(git_commit: str) -> Dict[str, Any]:
 # -----------------------------------------------------------------------------
 # Function 5: Stage 4 Pilot Training (5,000 Optimizer Steps)
 # -----------------------------------------------------------------------------
-@app.function(image=image, gpu="A100-80GB", volumes=VOLUME_MOUNTS, timeout=7200)
+@app.function(image=image, gpu="A100-80GB", cpu=8.0, volumes=VOLUME_MOUNTS, timeout=7200)
 def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
     """Execute Stage 4: Pilot training from scratch (step 0 -> 5,000, batch_size=32)."""
     os.environ["FACE_SR_GIT_COMMIT"] = git_commit
@@ -584,7 +584,7 @@ def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
 # -----------------------------------------------------------------------------
 # Function 6: Stage 5 Visual Inspection on Fixed Validation Samples
 # -----------------------------------------------------------------------------
-@app.function(image=image, gpu="A100-80GB", volumes=VOLUME_MOUNTS, timeout=1800)
+@app.function(image=image, gpu="A100-80GB", cpu=8.0, volumes=VOLUME_MOUNTS, timeout=1800)
 def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
     """Execute Stage 5: Visual Inspection on 6 fixed validation samples."""
     os.environ["FACE_SR_GIT_COMMIT"] = git_commit

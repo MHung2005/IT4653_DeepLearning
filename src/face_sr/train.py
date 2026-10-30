@@ -266,19 +266,34 @@ def train_steps(
             )
             val_weights_label = "ema" if use_ema_val else "raw"
 
-            # 1. Raw model evaluation
             model.eval()
+            if ema is not None:
+                ema.ema_model.eval()
+
             raw_psnrs: list[float] = []
             raw_ssims: list[float] = []
+            ema_psnrs: list[float] = []
+            ema_ssims: list[float] = []
+
             with torch.no_grad():
                 for v_batch in val_loader:
-                    v_lr = v_batch["lr"].to(device)
-                    v_hr = v_batch["hr"].to(device)
-                    v_sr = model(v_lr)
-                    _, per_img_p = calculate_psnr(v_sr, v_hr, crop_border=4)
-                    _, per_img_s = calculate_ssim(v_sr, v_hr, crop_border=4)
+                    v_lr = v_batch["lr"].to(device, non_blocking=True)
+                    v_hr = v_batch["hr"].to(device, non_blocking=True)
+
+                    # 1. Raw model evaluation
+                    v_sr_raw = model(v_lr)
+                    _, per_img_p = calculate_psnr(v_sr_raw, v_hr, crop_border=4)
+                    _, per_img_s = calculate_ssim(v_sr_raw, v_hr, crop_border=4)
                     raw_psnrs.extend(per_img_p)
                     raw_ssims.extend(per_img_s)
+
+                    # 2. EMA model evaluation if present
+                    if ema is not None:
+                        v_sr_ema = ema.ema_model(v_lr)
+                        _, per_img_ep = calculate_psnr(v_sr_ema, v_hr, crop_border=4)
+                        _, per_img_es = calculate_ssim(v_sr_ema, v_hr, crop_border=4)
+                        ema_psnrs.extend(per_img_ep)
+                        ema_ssims.extend(per_img_es)
 
             if len(raw_psnrs) == 0:
                 raise ValueError(
@@ -288,25 +303,8 @@ def train_steps(
 
             avg_raw_psnr = sum(raw_psnrs) / len(raw_psnrs)
             avg_raw_ssim = sum(raw_ssims) / len(raw_ssims)
-
-            # 2. EMA model evaluation if present
-            avg_ema_psnr = None
-            avg_ema_ssim = None
-            if ema is not None:
-                ema.ema_model.eval()
-                ema_psnrs: list[float] = []
-                ema_ssims: list[float] = []
-                with torch.no_grad():
-                    for v_batch in val_loader:
-                        v_lr = v_batch["lr"].to(device)
-                        v_hr = v_batch["hr"].to(device)
-                        v_sr = ema.ema_model(v_lr)
-                        _, per_img_p = calculate_psnr(v_sr, v_hr, crop_border=4)
-                        _, per_img_s = calculate_ssim(v_sr, v_hr, crop_border=4)
-                        ema_psnrs.extend(per_img_p)
-                        ema_ssims.extend(per_img_s)
-                avg_ema_psnr = sum(ema_psnrs) / len(ema_psnrs)
-                avg_ema_ssim = sum(ema_ssims) / len(ema_ssims)
+            avg_ema_psnr = (sum(ema_psnrs) / len(ema_psnrs)) if ema is not None else None
+            avg_ema_ssim = (sum(ema_ssims) / len(ema_ssims)) if ema is not None else None
 
             avg_val_psnr = avg_ema_psnr if (use_ema_val and avg_ema_psnr is not None) else avg_raw_psnr
             last_val_psnr = avg_val_psnr
