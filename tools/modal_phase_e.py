@@ -429,6 +429,12 @@ def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
     out_dir = Path("/workspace/face_sr/runs/phase_e2b/pilot_5k_b32")
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    # Ensure clean scratch directory
+    for fname in ["train_metrics.jsonl", "best.pt", "last.pt", "pilot_report.json"]:
+        fpath = out_dir / fname
+        if fpath.exists():
+            fpath.unlink()
+
     print("=== Phase E2b Stage 4: Pilot Training (5,000 steps, batch_size=32, A100-80GB) ===")
     assert torch.cuda.is_available(), "CUDA device is not available!"
 
@@ -484,6 +490,7 @@ def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
         num_workers=8,
         pin_memory=True,
         persistent_workers=True,
+        prefetch_factor=2,
         generator=loader_generator,
         worker_init_fn=seed_worker,
     )
@@ -494,6 +501,7 @@ def stage4_pilot_5k_fn(git_commit: str) -> Dict[str, Any]:
         num_workers=8,
         pin_memory=True,
         persistent_workers=True,
+        prefetch_factor=2,
     )
 
     print(f"Train samples: {len(train_dataset)}, Val samples: {len(val_dataset)}")
@@ -842,13 +850,13 @@ def main(stage: str = "all", git_commit: str = ""):
         print(f"Stage 3 Result: {res_res['status']} | LR step 120: {res_res['learning_rate_step_120']:.8f}")
 
     # 5. Stage 4: Pilot training (5,000 steps)
-    if stage in ("pilot", "all"):
+    if stage in ("pilot", "pilot_full", "all"):
         print("\n>>> Running Stage 4: Pilot Training (5,000 steps, batch_size=32)...")
         pilot_res = stage4_pilot_5k_fn.remote(git_commit)
         print(f"Stage 4 Result: {pilot_res['status']} | Best Val PSNR: {pilot_res['best_val_psnr']:.2f} dB")
 
     # 6. Stage 5: Visual inspection on validation samples
-    if stage in ("visuals", "all"):
+    if stage in ("visuals", "pilot_full", "all"):
         print("\n>>> Running Stage 5: Visual Inspection on 6 Validation Samples...")
         vis_res = stage5_validation_visuals_fn.remote(git_commit)
         print(f"Stage 5 Result: {vis_res['status']} | Processed {len(vis_res['selected_samples'])} samples")
