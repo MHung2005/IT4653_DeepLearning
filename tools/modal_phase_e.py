@@ -702,7 +702,7 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
     sample_metrics_list = []
 
     # Map image_id to index in val_dataset
-    id_to_idx = {int(row["image_id"]): idx for idx, row in val_dataset.manifest.iterrows()}
+    id_to_idx = {int(row.image_id): idx for idx, row in enumerate(val_dataset.samples)}
 
     for category, s_info in selected:
         s_id = s_info["image_id"]
