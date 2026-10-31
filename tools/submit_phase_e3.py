@@ -82,6 +82,7 @@ def main():
     print(f" Git Commit:         {git_commit}")
     print(f" Checkpoint Source:  {target_ckpt}")
     print(f" Checkpoint SHA-256: {ckpt_sha256}")
+    print(f" Estimated Duration: ~4–5 hours (observed throughput: 1.446 steps/s)")
     print(f" Timeout:            86400s (24 hours)")
 
     if args.dry_run:

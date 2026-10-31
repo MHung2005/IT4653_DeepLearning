@@ -318,3 +318,40 @@ def test_checkpoint_discovery_and_corrupted_fallback(tmp_path):
     # Still safely falls back to 7500
     found_path, _ = find_latest_valid_checkpoint([primary_dir, pilot_dir])
     assert found_path == ckpt_7500
+
+    # 5. Manifest checksum validation: missing or mismatching checksum must mark checkpoint invalid
+    is_valid, _, reason = validate_checkpoint_file(ckpt_7500, expected_manifest_checksum="expected_sha256_hash")
+    assert not is_valid
+    assert "missing 'manifest_checksum'" in reason
+
+    # Save with wrong checksum
+    ckpt_wrong_chk = primary_dir / "checkpoint_step_15000.pt"
+    scheduler.last_step = 15000
+    save_checkpoint(
+        model=model,
+        optimizer=optimizer,
+        step=15000,
+        config={"seed": 42},
+        save_path=ckpt_wrong_chk,
+        scheduler=scheduler,
+        manifest_checksum="wrong_sha256",
+    )
+    is_valid, _, reason = validate_checkpoint_file(ckpt_wrong_chk, expected_manifest_checksum="expected_sha256_hash")
+    assert not is_valid
+    assert "Manifest checksum mismatch" in reason
+
+    # Save with matching checksum
+    ckpt_valid_chk = primary_dir / "checkpoint_step_17500.pt"
+    scheduler.last_step = 17500
+    save_checkpoint(
+        model=model,
+        optimizer=optimizer,
+        step=17500,
+        config={"seed": 42},
+        save_path=ckpt_valid_chk,
+        scheduler=scheduler,
+        manifest_checksum="expected_sha256_hash",
+    )
+    is_valid, _, reason = validate_checkpoint_file(ckpt_valid_chk, expected_manifest_checksum="expected_sha256_hash")
+    assert is_valid
+    assert reason == "OK"

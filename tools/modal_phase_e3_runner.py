@@ -4,7 +4,15 @@ Key architectural features:
   - Exact pinned dependencies matching checkpoint environment:
     PyTorch 2.15.0, torchvision 0.29.2, Pillow 13.0.0.
   - Deployed Modal Function with automatic retries (max_retries=3).
-  - Concurrency limit: max_containers=1 to strictly prevent accidental duplicate runs.
+  - Concurrency model:
+    max_containers=1 enforces strict sequential execution by the Modal scheduler.
+    Any duplicate/concurrent calls are queued sequentially rather than running in parallel.
+    Modal Volumes do not provide distributed file locks (concurrent writes use last-write-wins);
+    runs_volume.reload() is called before inspecting or writing any files.
+  - Runtime estimate:
+    Observed end-to-end throughput in Phase E2b: 1.446 steps/s (including validation overhead).
+    Estimated remaining duration for 25k steps (5k -> 30k): ~4–5 hours.
+    Timeout: 86,400s (24 hours), providing an abundant ~5x safety margin.
   - Comprehensive checkpoint discovery:
     Scans phase_e3_30k (last.pt, periodic checkpoints sorted descending by step)
     and falls back to phase_e2b/pilot_5k_b32. Validates keys, types, steps,
@@ -74,45 +82,33 @@ image = (
     volumes=VOLUME_MOUNTS,
     timeout=86400,  # 24 hours max execution (full headroom for retries/syncs)
     retries=modal.Retries(max_retries=3, backoff_coefficient=2.0),
-    max_containers=1,  # Strictly prevent accidental concurrent duplicate executions
+    max_containers=1,  # Strictly serialize execution: duplicate calls queue sequentially
 )
 def train_30k_fn(git_commit: str = "", force: bool = False) -> Dict[str, Any]:
     """Execute Phase E3 training: resume from step 5,000 to total_steps=30,000."""
     if git_commit:
         os.environ["FACE_SR_GIT_COMMIT"] = git_commit
 
+    # Concurrency and Volume consistency:
+    # Modal Volumes do not provide distributed file locks (concurrent writes use last-write-wins).
+    # Sequential execution is guaranteed by max_containers=1 in the function configuration.
+    # We reload runs_volume immediately before inspecting or writing any files.
+    print("[Volume Sync] Reloading runs volume to refresh latest files...")
+    runs_volume.reload()
+
     out_dir = Path("/workspace/face_sr/runs/phase_e3_30k")
     out_dir.mkdir(parents=True, exist_ok=True)
-    lock_file = out_dir / "training.lock"
 
-    if lock_file.exists() and not force:
-        try:
-            lock_info = json.loads(lock_file.read_text(encoding="utf-8"))
-            print(f"[WARN] Active training lock detected: {lock_info}")
-        except Exception:
-            pass
-
-    # Record lock
-    lock_data = {
-        "pid": os.getpid(),
-        "start_time": time.time(),
-        "git_commit": git_commit,
-    }
-    lock_file.write_text(json.dumps(lock_data), encoding="utf-8")
-
-    try:
-        return _run_training_e3(out_dir=out_dir, git_commit=git_commit)
-    finally:
-        if lock_file.exists():
-            try:
-                lock_file.unlink()
-            except Exception:
-                pass
+    return _run_training_e3(out_dir=out_dir, git_commit=git_commit)
 
 
 def _run_training_e3(out_dir: Path, git_commit: str) -> Dict[str, Any]:
     print("==================================================================")
     print("      Modal Phase E3: FaceSwinIR 5k -> 30k Resilient Training      ")
+    print("==================================================================")
+    print(" Throughput baseline: 1.446 steps/s (Phase E2b observed with validation)")
+    print(" Estimated duration:  ~4–5 hours for 25k steps (5,000 -> 30,000)")
+    print(" Timeout headroom:    86,400s (24 hours)")
     print("==================================================================")
     assert torch.cuda.is_available(), "CUDA device is not available!"
     device = torch.device("cuda")
@@ -133,11 +129,7 @@ def _run_training_e3(out_dir: Path, git_commit: str) -> Dict[str, Any]:
         train_steps,
     )
 
-    # 1. Reload volumes to capture any checkpoint written by previous runs/attempts
-    print("[Volume Sync] Reloading runs volume to refresh latest files...")
-    runs_volume.reload()
-
-    # 2. Load Configuration and Setup Architecture
+    # 1. Load Configuration and Setup Architecture
     cfg = load_config("configs/face_swinir.yaml")
     cfg["train"]["steps"] = 30000
     cfg["train"]["batch_size"] = 32

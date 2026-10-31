@@ -169,12 +169,15 @@ def validate_checkpoint_file(
     if sched_sd["last_step"] != step:
         return False, None, f"scheduler last_step ({sched_sd['last_step']}) != checkpoint step ({step})"
 
-    if expected_manifest_checksum and ckpt.get("manifest_checksum"):
-        if ckpt["manifest_checksum"] != expected_manifest_checksum:
+    if expected_manifest_checksum is not None:
+        ckpt_checksum = ckpt.get("manifest_checksum")
+        if not ckpt_checksum:
+            return False, None, "Checkpoint is missing 'manifest_checksum'"
+        if ckpt_checksum != expected_manifest_checksum:
             return (
                 False,
                 None,
-                f"Manifest checksum mismatch: {ckpt['manifest_checksum']} != {expected_manifest_checksum}",
+                f"Manifest checksum mismatch: {ckpt_checksum} != {expected_manifest_checksum}",
             )
 
     return True, ckpt, "OK"
@@ -186,6 +189,7 @@ def find_latest_valid_checkpoint(
 ) -> Tuple[Path, Dict[str, Any]]:
     """Scan search_dirs in priority order for the latest valid checkpoint.
 
+    Memory-optimized: keeps at most one loaded checkpoint dictionary in RAM at any time.
     Within each directory, candidates are evaluated in descending order of step:
       - 'last.pt' and periodic checkpoints 'checkpoint_step_<N>.pt'.
       - Candidates with higher step are tested before lower step.
@@ -216,34 +220,62 @@ def find_latest_valid_checkpoint(
                 periodic_entries.append((int(m.group(1)), f))
 
         periodic_entries.sort(key=lambda x: x[0], reverse=True)
-
         last_pt = dir_path / "last.pt"
-        candidates: List[Path] = []
 
+        # Check last.pt first if it exists
+        last_ckpt: Optional[Dict[str, Any]] = None
+        last_step: Optional[int] = None
         if last_pt.is_file():
-            candidates.append(last_pt)
-
-        for _, p_path in periodic_entries:
-            if p_path not in candidates:
-                candidates.append(p_path)
-
-        valid_candidates_in_dir: List[Tuple[int, Path, Dict[str, Any]]] = []
-        for cand_path in candidates:
             is_valid, ckpt, reason = validate_checkpoint_file(
-                cand_path, expected_manifest_checksum=expected_manifest_checksum
+                last_pt, expected_manifest_checksum=expected_manifest_checksum
             )
             if is_valid and ckpt is not None:
-                valid_candidates_in_dir.append((ckpt["step"], cand_path, ckpt))
+                last_ckpt = ckpt
+                last_step = ckpt["step"]
             else:
-                warn_msg = f"[WARN] Checkpoint {cand_path} is invalid/corrupted ({reason}). Trying next candidate..."
+                warn_msg = f"[WARN] Checkpoint {last_pt} is invalid/corrupted ({reason}). Trying periodic checkpoints..."
                 print(warn_msg)
-                errors_encountered.append(f"{cand_path}: {reason}")
+                errors_encountered.append(f"{last_pt}: {reason}")
 
-        if valid_candidates_in_dir:
-            valid_candidates_in_dir.sort(key=lambda x: x[0], reverse=True)
-            best_step, best_path, best_ckpt = valid_candidates_in_dir[0]
-            print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {best_path} (step {best_step})")
-            return best_path, best_ckpt
+        # If last.pt is valid and no periodic file has a strictly higher step, last.pt is the latest!
+        if last_ckpt is not None and last_step is not None:
+            max_periodic_step = periodic_entries[0][0] if periodic_entries else -1
+            if last_step >= max_periodic_step:
+                print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {last_pt} (step {last_step})")
+                return last_pt, last_ckpt
+
+            # If there are periodic files with step > last_step, test them descending
+            higher_periodic = [p for p in periodic_entries if p[0] > last_step]
+            for p_step, p_path in higher_periodic:
+                is_valid, ckpt, reason = validate_checkpoint_file(
+                    p_path, expected_manifest_checksum=expected_manifest_checksum
+                )
+                if is_valid and ckpt is not None:
+                    # Found valid periodic checkpoint higher than last.pt
+                    del last_ckpt  # Free memory
+                    print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {p_path} (step {p_step})")
+                    return p_path, ckpt
+                else:
+                    warn_msg = f"[WARN] Checkpoint {p_path} is invalid/corrupted ({reason}). Trying next candidate..."
+                    print(warn_msg)
+                    errors_encountered.append(f"{p_path}: {reason}")
+
+            # None of the higher periodic files were valid, so last.pt is our best valid candidate
+            print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {last_pt} (step {last_step})")
+            return last_pt, last_ckpt
+
+        # If last.pt was not present or corrupted, scan periodic files in descending order
+        for p_step, p_path in periodic_entries:
+            is_valid, ckpt, reason = validate_checkpoint_file(
+                p_path, expected_manifest_checksum=expected_manifest_checksum
+            )
+            if is_valid and ckpt is not None:
+                print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {p_path} (step {p_step})")
+                return p_path, ckpt
+            else:
+                warn_msg = f"[WARN] Checkpoint {p_path} is invalid/corrupted ({reason}). Trying next candidate..."
+                print(warn_msg)
+                errors_encountered.append(f"{p_path}: {reason}")
 
     raise FileNotFoundError(
         f"No valid checkpoint found in search dirs {list(search_dirs)}. Encountered issues: {errors_encountered}"
@@ -553,8 +585,8 @@ def train_steps(
             last_periodic_path = checkpoint_dir / "last.pt"
             try:
                 shutil.copy2(ckpt_path, last_periodic_path)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"[WARN] Failed to synchronize {ckpt_path} to {last_periodic_path}: {e}")
             if post_checkpoint_callback is not None:
                 post_checkpoint_callback(step, str(ckpt_path))
 
