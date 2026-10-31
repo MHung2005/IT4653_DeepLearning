@@ -630,7 +630,7 @@ def stage5_validation_visuals_fn(git_commit: str) -> Dict[str, Any]:
     swin_cfg = load_config("configs/face_swinir.yaml")
     swin_model = build_model(swin_cfg).to(device)
     swin_ckpt = torch.load(swin_ckpt_path, map_location="cpu", weights_only=False)
-    swin_weights, swin_source = select_checkpoint_weights(swin_ckpt, weights="auto")
+    swin_weights, swin_source = select_checkpoint_weights(swin_ckpt, weights_mode="auto")
     swin_model.load_state_dict(swin_weights)
     swin_model.eval()
     print(f"Loaded FaceSwinIR weights using source: '{swin_source}'")
