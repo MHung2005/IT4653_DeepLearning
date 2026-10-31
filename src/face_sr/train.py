@@ -1,11 +1,14 @@
 """Training pipeline and checkpointing for Face Super-Resolution."""
 
 import argparse
+import collections.abc
 import json
 from pathlib import Path
 import random
+import re
+import shutil
 import time
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -109,6 +112,142 @@ def load_checkpoint(
             print("[WARN] No scheduler_state_dict found in checkpoint; fallback: keeping existing scheduler state.")
 
     return checkpoint
+
+
+def validate_checkpoint_file(
+    checkpoint_path: str | Path,
+    expected_manifest_checksum: Optional[str] = None,
+) -> Tuple[bool, Optional[Dict[str, Any]], str]:
+    """Validate that a checkpoint file exists, is non-empty, and has all required states.
+
+    Checks:
+      1. File exists and is non-empty (>0 bytes).
+      2. File unpickles cleanly via torch.load.
+      3. Content is a dictionary.
+      4. Contains required keys: 'step', 'model_state_dict', 'optimizer_state_dict', 'scheduler_state_dict'.
+      5. 'step' is a positive integer.
+      6. 'scheduler_state_dict' has 'last_step' matching 'step'.
+      7. If expected_manifest_checksum is provided and checkpoint has 'manifest_checksum', they match.
+
+    Returns:
+        (is_valid, checkpoint_dict_or_None, reason_str)
+    """
+    path = Path(checkpoint_path)
+    if not path.is_file():
+        return False, None, f"File not found: {path}"
+    if path.stat().st_size == 0:
+        return False, None, f"File is empty (0 bytes): {path}"
+
+    try:
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+    except Exception as e:
+        return False, None, f"Unpickling failed ({e.__class__.__name__}: {e})"
+
+    if not isinstance(ckpt, dict):
+        return False, None, f"Expected dict, got {type(ckpt).__name__}"
+
+    required_keys = ["step", "model_state_dict", "optimizer_state_dict", "scheduler_state_dict"]
+    missing = [k for k in required_keys if k not in ckpt]
+    if missing:
+        return False, None, f"Missing required keys: {missing}"
+
+    step = ckpt.get("step")
+    if not isinstance(step, int) or step <= 0:
+        return False, None, f"Invalid step: {step} (expected positive int)"
+
+    model_sd = ckpt.get("model_state_dict")
+    if not isinstance(model_sd, (dict, collections.abc.Mapping)) or len(model_sd) == 0:
+        return False, None, "model_state_dict is empty or invalid"
+
+    opt_sd = ckpt.get("optimizer_state_dict")
+    if not isinstance(opt_sd, dict) or "param_groups" not in opt_sd:
+        return False, None, "optimizer_state_dict missing param_groups"
+
+    sched_sd = ckpt.get("scheduler_state_dict")
+    if not isinstance(sched_sd, dict) or "last_step" not in sched_sd:
+        return False, None, "scheduler_state_dict missing last_step"
+    if sched_sd["last_step"] != step:
+        return False, None, f"scheduler last_step ({sched_sd['last_step']}) != checkpoint step ({step})"
+
+    if expected_manifest_checksum and ckpt.get("manifest_checksum"):
+        if ckpt["manifest_checksum"] != expected_manifest_checksum:
+            return (
+                False,
+                None,
+                f"Manifest checksum mismatch: {ckpt['manifest_checksum']} != {expected_manifest_checksum}",
+            )
+
+    return True, ckpt, "OK"
+
+
+def find_latest_valid_checkpoint(
+    search_dirs: Sequence[str | Path],
+    expected_manifest_checksum: Optional[str] = None,
+) -> Tuple[Path, Dict[str, Any]]:
+    """Scan search_dirs in priority order for the latest valid checkpoint.
+
+    Within each directory, candidates are evaluated in descending order of step:
+      - 'last.pt' and periodic checkpoints 'checkpoint_step_<N>.pt'.
+      - Candidates with higher step are tested before lower step.
+      - If a candidate is corrupted or invalid, a warning is logged and the next
+        highest candidate is tested.
+
+    If no valid checkpoint is found in the current directory, falls back to the next directory
+    in search_dirs.
+
+    Returns:
+        (valid_checkpoint_path, loaded_checkpoint_dict)
+
+    Raises:
+        FileNotFoundError: If no valid checkpoint is found across all search_dirs.
+    """
+    re_step = re.compile(r"^checkpoint_step_(\d+)\.pt$")
+    errors_encountered: List[str] = []
+
+    for s_dir in search_dirs:
+        dir_path = Path(s_dir)
+        if not dir_path.is_dir():
+            continue
+
+        periodic_entries: List[Tuple[int, Path]] = []
+        for f in dir_path.iterdir():
+            m = re_step.match(f.name)
+            if m:
+                periodic_entries.append((int(m.group(1)), f))
+
+        periodic_entries.sort(key=lambda x: x[0], reverse=True)
+
+        last_pt = dir_path / "last.pt"
+        candidates: List[Path] = []
+
+        if last_pt.is_file():
+            candidates.append(last_pt)
+
+        for _, p_path in periodic_entries:
+            if p_path not in candidates:
+                candidates.append(p_path)
+
+        valid_candidates_in_dir: List[Tuple[int, Path, Dict[str, Any]]] = []
+        for cand_path in candidates:
+            is_valid, ckpt, reason = validate_checkpoint_file(
+                cand_path, expected_manifest_checksum=expected_manifest_checksum
+            )
+            if is_valid and ckpt is not None:
+                valid_candidates_in_dir.append((ckpt["step"], cand_path, ckpt))
+            else:
+                warn_msg = f"[WARN] Checkpoint {cand_path} is invalid/corrupted ({reason}). Trying next candidate..."
+                print(warn_msg)
+                errors_encountered.append(f"{cand_path}: {reason}")
+
+        if valid_candidates_in_dir:
+            valid_candidates_in_dir.sort(key=lambda x: x[0], reverse=True)
+            best_step, best_path, best_ckpt = valid_candidates_in_dir[0]
+            print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {best_path} (step {best_step})")
+            return best_path, best_ckpt
+
+    raise FileNotFoundError(
+        f"No valid checkpoint found in search dirs {list(search_dirs)}. Encountered issues: {errors_encountered}"
+    )
 
 
 def setup_amp(amp_mode: str, device: torch.device) -> Tuple[bool, torch.dtype, Optional[torch.amp.GradScaler]]:
@@ -410,6 +549,12 @@ def train_steps(
                 ema=ema,
                 scheduler=scheduler,
             )
+            # Synchronize last.pt with latest periodic checkpoint
+            last_periodic_path = checkpoint_dir / "last.pt"
+            try:
+                shutil.copy2(ckpt_path, last_periodic_path)
+            except Exception:
+                pass
             if post_checkpoint_callback is not None:
                 post_checkpoint_callback(step, str(ckpt_path))
 
@@ -450,6 +595,7 @@ def train_steps(
         "initial_loss": sum(losses[:min(5, len(losses))]) / min(5, len(losses)) if losses else 0.0,
         "final_loss": sum(losses[-min(5, len(losses)):]) / min(5, len(losses)) if losses else 0.0,
         "best_val_psnr": best_val_psnr if best_val_psnr != float("-inf") else None,
+        "best_val_step": best_val_step,
         "train_time_seconds": round(total_time, 2),
     }
 

@@ -162,3 +162,159 @@ def test_checkpoint_scaler_none_in_bf16():
         assert amp_enabled
         assert amp_dtype == torch.bfloat16
         assert scaler is None
+
+
+def test_resume_preserves_global_best_and_does_not_overwrite_with_lower_validation(tmp_path):
+    """Verify that train_steps preserves initial_best_val_psnr=31.2564 across resume and lower validation."""
+    from torch.utils.data import DataLoader, Dataset
+    from face_sr.train import train_steps, save_checkpoint
+    import json
+
+    class DummyDataset(Dataset):
+        def __len__(self):
+            return 8
+
+        def __getitem__(self, idx):
+            return {
+                "lr": torch.zeros(3, 16, 16),
+                "hr": torch.ones(3, 64, 64),
+                "image_id": idx,
+            }
+
+    model = nn.Sequential(nn.Conv2d(3, 3, 3, padding=1), nn.Upsample(scale_factor=4))
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
+    criterion = nn.L1Loss()
+    scheduler = WarmupCosineScheduler(optimizer, base_lr=1e-4, total_steps=6000, last_step=5000)
+
+    train_loader = DataLoader(DummyDataset(), batch_size=2)
+    val_loader = DataLoader(DummyDataset(), batch_size=2)
+
+    # Pre-seed a best.pt representing the pilot at step 5000 with 31.2564 dB
+    best_file = tmp_path / "best.pt"
+    save_checkpoint(
+        model=model,
+        optimizer=optimizer,
+        step=5000,
+        config={"seed": 42},
+        save_path=best_file,
+        val_psnr=31.2564,
+        val_step=5000,
+        best_val_psnr=31.2564,
+        best_val_step=5000,
+        scheduler=scheduler,
+    )
+
+    # Resume from step 5000 to 5002, validating at 5002.
+    # The dummy output (all zeros) vs target (all ones) will produce very low PSNR (~5 dB)
+    train_res = train_steps(
+        model=model,
+        train_loader=train_loader,
+        optimizer=optimizer,
+        criterion=criterion,
+        total_steps=5002,
+        device=torch.device("cpu"),
+        val_loader=val_loader,
+        val_interval=2,
+        checkpoint_interval=2,
+        checkpoint_dir=tmp_path,
+        start_step=5000,
+        initial_best_val_psnr=31.2564,
+        initial_best_val_step=5000,
+        scheduler=scheduler,
+        log_interval=1,
+    )
+
+    # The returned best metric must remain the carried-over 31.2564 dB at step 5000
+    assert math.isclose(train_res["best_val_psnr"], 31.2564, abs_tol=1e-4)
+    assert train_res["best_val_step"] == 5000
+
+    # Verify best.pt was NOT overwritten by the lower validation at step 5002
+    loaded_best = torch.load(best_file, map_location="cpu", weights_only=False)
+    assert loaded_best["step"] == 5000
+    assert math.isclose(loaded_best["best_val_psnr"], 31.2564, abs_tol=1e-4)
+
+    # Verify train_metrics.jsonl recorded resume with correct best_val_psnr
+    jsonl_path = tmp_path / "train_metrics.jsonl"
+    assert jsonl_path.is_file()
+    lines = [json.loads(l) for l in jsonl_path.read_text(encoding="utf-8").strip().split("\n")]
+    resume_records = [r for r in lines if r.get("event") == "resume"]
+    assert len(resume_records) == 1
+    assert math.isclose(resume_records[0]["best_val_psnr"], 31.2564, abs_tol=1e-4)
+    assert resume_records[0]["best_val_step"] == 5000
+
+
+def test_checkpoint_discovery_and_corrupted_fallback(tmp_path):
+    """Verify discovery order, deep content validation, and graceful fallback on corrupted files."""
+    from face_sr.train import find_latest_valid_checkpoint, validate_checkpoint_file, save_checkpoint
+
+    primary_dir = tmp_path / "phase_e3_30k"
+    pilot_dir = tmp_path / "pilot_5k"
+    primary_dir.mkdir()
+    pilot_dir.mkdir()
+
+    model = nn.Linear(4, 4)
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    scheduler = WarmupCosineScheduler(optimizer, base_lr=1e-3, total_steps=10000, last_step=5000)
+
+    # 1. Pilot has valid last.pt (step 5000)
+    pilot_last = pilot_dir / "last.pt"
+    save_checkpoint(
+        model=model,
+        optimizer=optimizer,
+        step=5000,
+        config={"seed": 42},
+        save_path=pilot_last,
+        scheduler=scheduler,
+    )
+
+    # When primary is empty, fallback finds pilot last.pt
+    found_path, found_ckpt = find_latest_valid_checkpoint([primary_dir, pilot_dir])
+    assert found_path == pilot_last
+    assert found_ckpt["step"] == 5000
+
+    # 2. Primary has a valid intermediate checkpoint at step 7500
+    scheduler.last_step = 7500
+    ckpt_7500 = primary_dir / "checkpoint_step_7500.pt"
+    save_checkpoint(
+        model=model,
+        optimizer=optimizer,
+        step=7500,
+        config={"seed": 42},
+        save_path=ckpt_7500,
+        scheduler=scheduler,
+    )
+    found_path, found_ckpt = find_latest_valid_checkpoint([primary_dir, pilot_dir])
+    assert found_path == ckpt_7500
+    assert found_ckpt["step"] == 7500
+
+    # 3. Primary has a corrupted checkpoint at step 10000 (truncated byte file)
+    ckpt_10000 = primary_dir / "checkpoint_step_10000.pt"
+    ckpt_10000.write_bytes(b"CORRUPTED_TRUNCATED_PICKLE_DATA")
+
+    # Primary also has an empty last.pt (0 bytes)
+    empty_last = primary_dir / "last.pt"
+    empty_last.write_bytes(b"")
+
+    # Discovery must reject empty last.pt and corrupted 10000, falling back to 7500
+    found_path, found_ckpt = find_latest_valid_checkpoint([primary_dir, pilot_dir])
+    assert found_path == ckpt_7500
+    assert found_ckpt["step"] == 7500
+
+    # 4. Primary has a checkpoint with scheduler step mismatch (e.g. step=12500, scheduler step=5000)
+    scheduler.last_step = 5000
+    ckpt_12500 = primary_dir / "checkpoint_step_12500.pt"
+    save_checkpoint(
+        model=model,
+        optimizer=optimizer,
+        step=12500,
+        config={"seed": 42},
+        save_path=ckpt_12500,
+        scheduler=scheduler,  # step 5000 mismatch!
+    )
+    is_valid, _, reason = validate_checkpoint_file(ckpt_12500)
+    assert not is_valid
+    assert "scheduler last_step" in reason
+
+    # Still safely falls back to 7500
+    found_path, _ = find_latest_valid_checkpoint([primary_dir, pilot_dir])
+    assert found_path == ckpt_7500

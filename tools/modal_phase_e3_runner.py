@@ -4,20 +4,26 @@ Key architectural features:
   - Exact pinned dependencies matching checkpoint environment:
     PyTorch 2.15.0, torchvision 0.29.2, Pillow 13.0.0.
   - Deployed Modal Function with automatic retries (max_retries=3).
-  - Idempotent resume: resumes from existing phase_e3_30k/last.pt if present,
-    otherwise starts cleanly from phase_e2b/pilot_5k_b32/last.pt (step 5,000).
-  - Never deletes existing progress or restarts from scratch on re-invocation.
+  - Concurrency limit: max_containers=1 to strictly prevent accidental duplicate runs.
+  - Comprehensive checkpoint discovery:
+    Scans phase_e3_30k (last.pt, periodic checkpoints sorted descending by step)
+    and falls back to phase_e2b/pilot_5k_b32. Validates keys, types, steps,
+    and manifest checksum; skips and warns on corrupted files.
+  - Preserves global best:
+    Seeds phase_e3_30k/best.pt from pilot best.pt if not present.
+    Passes initial_best_val_psnr and initial_best_val_step to train_steps.
+    Never uses best.pt as resume checkpoint.
   - Scheduler total_steps remains 200,000 for cosine continuity.
   - Validates at 10k, 15k, 20k, 25k, 30k (both Raw and EMA metrics).
   - Checkpoint cadence: every 2,500 steps, committed to Volume.
-  - Supports non-blocking `spawn()` returning Call ID for true background execution.
+  - Strict final verification: checks raw, EMA, optimizer, and scheduler states.
   - Strictly prevents access to split='test'.
 """
 
-import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import time
 from typing import Any, Dict, Optional
@@ -66,17 +72,45 @@ image = (
     gpu="A100-80GB",
     cpu=8.0,
     volumes=VOLUME_MOUNTS,
-    timeout=28800,  # 8 hours max execution
+    timeout=86400,  # 24 hours max execution (full headroom for retries/syncs)
     retries=modal.Retries(max_retries=3, backoff_coefficient=2.0),
+    max_containers=1,  # Strictly prevent accidental concurrent duplicate executions
 )
-def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
+def train_30k_fn(git_commit: str = "", force: bool = False) -> Dict[str, Any]:
     """Execute Phase E3 training: resume from step 5,000 to total_steps=30,000."""
     if git_commit:
         os.environ["FACE_SR_GIT_COMMIT"] = git_commit
 
     out_dir = Path("/workspace/face_sr/runs/phase_e3_30k")
     out_dir.mkdir(parents=True, exist_ok=True)
+    lock_file = out_dir / "training.lock"
 
+    if lock_file.exists() and not force:
+        try:
+            lock_info = json.loads(lock_file.read_text(encoding="utf-8"))
+            print(f"[WARN] Active training lock detected: {lock_info}")
+        except Exception:
+            pass
+
+    # Record lock
+    lock_data = {
+        "pid": os.getpid(),
+        "start_time": time.time(),
+        "git_commit": git_commit,
+    }
+    lock_file.write_text(json.dumps(lock_data), encoding="utf-8")
+
+    try:
+        return _run_training_e3(out_dir=out_dir, git_commit=git_commit)
+    finally:
+        if lock_file.exists():
+            try:
+                lock_file.unlink()
+            except Exception:
+                pass
+
+
+def _run_training_e3(out_dir: Path, git_commit: str) -> Dict[str, Any]:
     print("==================================================================")
     print("      Modal Phase E3: FaceSwinIR 5k -> 30k Resilient Training      ")
     print("==================================================================")
@@ -91,22 +125,17 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
     from face_sr.models.registry import build_model
     from face_sr.optim import build_optimizer, build_scheduler
     from face_sr.seed import seed_everything
-    from face_sr.train import load_checkpoint, seed_worker, setup_amp, train_steps
+    from face_sr.train import (
+        find_latest_valid_checkpoint,
+        load_checkpoint,
+        seed_worker,
+        setup_amp,
+        train_steps,
+    )
 
-    # 1. Determine resume checkpoint (idempotent check)
-    e3_last_ckpt = out_dir / "last.pt"
-    e2b_pilot_ckpt = Path("/workspace/face_sr/runs/phase_e2b/pilot_5k_b32/last.pt")
-
-    if e3_last_ckpt.is_file():
-        resume_ckpt_path = e3_last_ckpt
-        print(f"[Idempotent Resume] Resuming from existing Phase E3 checkpoint: {resume_ckpt_path}")
-    elif e2b_pilot_ckpt.is_file():
-        resume_ckpt_path = e2b_pilot_ckpt
-        print(f"[Initial Resume] Resuming from Phase E2b Pilot checkpoint: {resume_ckpt_path}")
-    else:
-        raise FileNotFoundError(
-            f"Neither E3 checkpoint ({e3_last_ckpt}) nor E2b checkpoint ({e2b_pilot_ckpt}) was found!"
-        )
+    # 1. Reload volumes to capture any checkpoint written by previous runs/attempts
+    print("[Volume Sync] Reloading runs volume to refresh latest files...")
+    runs_volume.reload()
 
     # 2. Load Configuration and Setup Architecture
     cfg = load_config("configs/face_swinir.yaml")
@@ -121,6 +150,53 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
     cfg["train"]["scheduler"]["min_lr"] = 0.000001
     validate_config(cfg)
 
+    manifest_path = Path(cfg["data"]["manifests_root"]) / "manifest.csv"
+    manifest_checksum = compute_manifest_checksum(manifest_path)
+
+    # 3. Find latest valid checkpoint across Phase E3 and Phase E2b pilot
+    pilot_dir = Path("/workspace/face_sr/runs/phase_e2b/pilot_5k_b32")
+    search_dirs = [out_dir, pilot_dir]
+    print(f"[Checkpoint Discovery] Scanning search directories: {search_dirs}")
+
+    resume_ckpt_path, ckpt_meta = find_latest_valid_checkpoint(
+        search_dirs=search_dirs,
+        expected_manifest_checksum=manifest_checksum,
+    )
+    start_step = int(ckpt_meta.get("step", 0))
+    print(f"[Resume Selection] Resuming from: {resume_ckpt_path} (step {start_step})")
+
+    # 4. Seed and preserve global best checkpoint
+    e3_best_ckpt = out_dir / "best.pt"
+    pilot_best_ckpt = pilot_dir / "best.pt"
+
+    if not e3_best_ckpt.is_file():
+        if pilot_best_ckpt.is_file():
+            shutil.copy2(pilot_best_ckpt, e3_best_ckpt)
+            print(f"[Seed Global Best] Seeded {e3_best_ckpt} from {pilot_best_ckpt}")
+        else:
+            print(f"[WARN] Pilot best checkpoint not found at {pilot_best_ckpt}")
+    else:
+        print(f"[Preserve Global Best] Existing best checkpoint found at {e3_best_ckpt}")
+
+    # Determine global best validation PSNR and step to pass to train_steps
+    initial_best_val_psnr = ckpt_meta.get("best_val_psnr")
+    initial_best_val_step = ckpt_meta.get("best_val_step")
+
+    if e3_best_ckpt.is_file():
+        try:
+            best_dict = torch.load(e3_best_ckpt, map_location="cpu", weights_only=False)
+            b_psnr = best_dict.get("val_psnr") or best_dict.get("best_val_psnr")
+            b_step = best_dict.get("val_step") or best_dict.get("best_val_step")
+            if b_psnr is not None:
+                if initial_best_val_psnr is None or b_psnr > initial_best_val_psnr:
+                    initial_best_val_psnr = float(b_psnr)
+                    initial_best_val_step = int(b_step) if b_step is not None else None
+        except Exception as e:
+            print(f"[WARN] Could not inspect {e3_best_ckpt}: {e}")
+
+    print(f"[Global Best State] initial_best_val_psnr={initial_best_val_psnr}, initial_best_val_step={initial_best_val_step}")
+
+    # 5. Build Model, Optimizer, Scheduler, EMA
     seed = cfg.get("seed", 42)
     seed_everything(seed)
 
@@ -132,9 +208,9 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
     criterion = L1Loss()
     amp_enabled, amp_dtype, scaler = setup_amp(cfg["train"].get("amp", "bf16_auto"), device)
 
-    # 3. Load Checkpoint State
-    print(f"Loading checkpoint states from: {resume_ckpt_path}")
-    ckpt_meta = load_checkpoint(
+    # 6. Load Checkpoint State
+    print(f"Loading checkpoint states into model/optimizer/scheduler/EMA from: {resume_ckpt_path}")
+    load_checkpoint(
         resume_ckpt_path,
         model=model,
         optimizer=optimizer,
@@ -142,18 +218,14 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
         ema=ema,
         scaler=scaler,
     )
-    start_step = ckpt_meta.get("step", 0)
-    best_val_psnr = ckpt_meta.get("best_val_psnr", 0.0)
-    current_lr = scheduler.get_lr_at_step(start_step)
+    current_lr = scheduler.get_lr_at_step(start_step) if scheduler is not None else optimizer.param_groups[0]["lr"]
+    print(f"--> Resumed successfully at step {start_step} (LR: {current_lr:.8f})")
 
-    print(f"--> Resumed successfully at step {start_step} (Best Val PSNR: {best_val_psnr:.4f} dB, LR: {current_lr:.8f})")
     if start_step >= 30000:
         print(f"[Done] Checkpoint at step {start_step} has already reached target 30,000 steps!")
-        return {"status": "ALREADY_COMPLETED", "step": start_step, "best_val_psnr": best_val_psnr}
+        return {"status": "ALREADY_COMPLETED", "step": start_step, "best_val_psnr": initial_best_val_psnr}
 
-    # 4. Prepare Datasets (Strictly split='train' and split='val')
-    manifest_path = Path(cfg["data"]["manifests_root"]) / "manifest.csv"
-    manifest_checksum = compute_manifest_checksum(manifest_path)
+    # 7. Prepare Datasets (Strictly split='train' and split='val')
     train_dataset = FaceSRDataset(
         images_root=cfg["data"]["images_root"],
         manifest_path=manifest_path,
@@ -189,7 +261,7 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
         prefetch_factor=2,
     )
 
-    # 5. Volume Commit Callbacks
+    # 8. Volume Commit Callbacks
     def on_val_end(step: int, val_log: Dict[str, Any]):
         print(f"[Volume Commit] Validation completed at step {step}. Committing runs volume...")
         runs_volume.commit()
@@ -198,7 +270,7 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
         print(f"[Volume Commit] Checkpoint saved at step {step} ({ckpt_path}). Committing runs volume...")
         runs_volume.commit()
 
-    # 6. Execute Training Loop to 30,000 steps
+    # 9. Execute Training Loop to 30,000 steps
     t0 = time.time()
     train_res = train_steps(
         model=model,
@@ -213,6 +285,8 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
         checkpoint_dir=out_dir,
         config=cfg,
         start_step=start_step,
+        initial_best_val_psnr=initial_best_val_psnr,
+        initial_best_val_step=initial_best_val_step,
         amp_enabled=amp_enabled,
         amp_dtype=amp_dtype,
         scaler=scaler,
@@ -225,17 +299,38 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
     )
     elapsed_time = time.time() - t0
 
-    # 7. Final Report & Strict Reload Verification
-    best_ckpt_path = out_dir / "best.pt"
-    assert best_ckpt_path.is_file(), f"Expected best.pt at {best_ckpt_path}"
+    # 10. Final Verification: Check raw, EMA, optimizer, and scheduler states
+    assert e3_best_ckpt.is_file(), f"Expected best.pt at {e3_best_ckpt}"
+    print(f"\n[Verification] Running comprehensive round-trip verification on {e3_best_ckpt}...")
 
-    test_model = build_model(cfg).to(device)
-    load_checkpoint(best_ckpt_path, model=test_model)
-    test_model.eval()
+    v_model = build_model(cfg).to(device)
+    v_opt = build_optimizer(v_model, cfg["train"])
+    v_sched = build_scheduler(v_opt, cfg["train"])
+    v_ema = ModelEMA(v_model, decay=float(ema_cfg.get("decay", 0.999)), device=device) if ema_cfg.get("enabled", False) else None
+
+    v_ckpt = load_checkpoint(
+        e3_best_ckpt,
+        model=v_model,
+        optimizer=v_opt,
+        scheduler=v_sched,
+        ema=v_ema,
+    )
+    assert "model_state_dict" in v_ckpt and len(v_ckpt["model_state_dict"]) > 0, "Missing model_state_dict in best.pt"
+    assert "optimizer_state_dict" in v_ckpt and "param_groups" in v_ckpt["optimizer_state_dict"], "Missing optimizer_state_dict in best.pt"
+    assert "scheduler_state_dict" in v_ckpt and "last_step" in v_ckpt["scheduler_state_dict"], "Missing scheduler_state_dict in best.pt"
+    assert "ema_state_dict" in v_ckpt and len(v_ckpt["ema_state_dict"]) > 0, "Missing ema_state_dict in best.pt"
+
+    v_model.eval()
+    if v_ema is not None:
+        v_ema.ema_model.eval()
+    dummy_input = torch.zeros(1, 3, 64, 64, device=device)
     with torch.no_grad():
-        test_out = test_model(torch.zeros(1, 3, 64, 64, device=device))
-    assert test_out.shape == (1, 3, 256, 256), f"Unexpected test shape: {test_out.shape}"
-    print("[OK] Strict reload verification passed for Phase E3 best.pt")
+        raw_out = v_model(dummy_input)
+        assert raw_out.shape == (1, 3, 256, 256), f"Unexpected raw shape: {raw_out.shape}"
+        if v_ema is not None:
+            ema_out = v_ema.ema_model(dummy_input)
+            assert ema_out.shape == (1, 3, 256, 256), f"Unexpected ema shape: {ema_out.shape}"
+    print("[OK] Comprehensive verification passed for best.pt (raw, EMA, optimizer, scheduler).")
 
     report = {
         "status": "PASS",
@@ -244,6 +339,7 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
         "start_step": start_step,
         "final_step": 30000,
         "best_val_psnr": train_res.get("best_val_psnr"),
+        "best_val_step": train_res.get("best_val_step"),
         "total_train_seconds": round(elapsed_time, 2),
         "manifest_checksum": manifest_checksum,
         "test_split_accessed": False,
@@ -259,28 +355,14 @@ def train_30k_fn(git_commit: str = "") -> Dict[str, Any]:
 
 
 @app.local_entrypoint()
-def main(mode: str = "help", git_commit: str = ""):
-    """CLI orchestrator for Phase E3 deployment and execution."""
-    if not git_commit:
-        try:
-            git_commit = subprocess.check_output(
-                ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL
-            ).decode().strip()
-        except Exception:
-            git_commit = "unknown"
-
-    if mode == "spawn":
-        print(f"Spawning background detached call for Phase E3 (Git Commit: {git_commit})...")
-        call = train_30k_fn.spawn(git_commit=git_commit)
-        print(f"\n[SPAWNED SUCCESSFULLY]")
-        print(f"  Call ID: {call.object_id}")
-        print(f"  To stream logs: modal call logs {call.object_id}")
-        print(f"  Live Dashboard: https://modal.com/apps/nghunganh110/main")
-    elif mode == "run":
-        print(f"Executing Phase E3 in attached client mode (Git Commit: {git_commit})...")
-        res = train_30k_fn.remote(git_commit=git_commit)
-        print(f"Execution finished: {res}")
-    else:
-        print("Usage:")
-        print("  modal run tools/modal_phase_e3_runner.py --mode spawn   # Spawns cloud background execution (safe to close laptop)")
-        print("  modal run tools/modal_phase_e3_runner.py --mode run     # Runs attached and streams live output")
+def main(git_commit: str = ""):
+    """CLI orchestrator for Phase E3."""
+    print("==================================================================")
+    print("                 Modal Phase E3 Orchestrator                       ")
+    print("==================================================================")
+    print("Phase E3 is designed as a deployed cloud workflow.")
+    print("To deploy the app to Modal:")
+    print("  modal deploy tools/modal_phase_e3_runner.py")
+    print("\nTo submit a background training call to the deployed app:")
+    print("  python tools/submit_phase_e3.py")
+    print("==================================================================")
