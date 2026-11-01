@@ -21,6 +21,17 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "bicubic_upsample": "torchvision_tensor_bicubic_antialias",
         "augment_horizontal_flip": True,
         "augment_rotate_90": False,
+        "train_degradation": "track_a",
+        "track_a_probability": 0.2,
+        "sparnet_hd": {
+            "gaussian_blur_radius": [0.3, 2.0],
+            "box_blur_radius": [0.5, 2.0],
+            "median_blur_sizes": [3, 5],
+            "motion_blur_sizes": [3, 5],
+            "intermediate_size_range": [32, 64],
+            "noise_sigma_range": [0.0, 6.0],
+            "jpeg_quality_range": [50, 95],
+        },
         "track_b": {
             "recipe_version": "v1_locked_final_only",
             "blur_sigma": 1.2,
@@ -97,6 +108,45 @@ def validate_config(config: Dict[str, Any]) -> None:
     assert config["input_size"] == 64, f"input_size must be 64, got {config['input_size']}"
     assert config["output_size"] == 256, f"output_size must be 256, got {config['output_size']}"
     assert config["data"]["augment_rotate_90"] is False, "augment_rotate_90 must be false for aligned faces"
+    if config["data"].get("train_degradation", "track_a") not in ("track_a", "sparnet_hd"):
+        raise ValueError("data.train_degradation must be 'track_a' or 'sparnet_hd'")
+    probability = float(config["data"].get("track_a_probability", 0.2))
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError("data.track_a_probability must be in [0, 1]")
+
+    if config["data"].get("train_degradation") == "sparnet_hd" or "sparnet_hd" in config["data"]:
+        sp_cfg = config["data"].get("sparnet_hd", {})
+        if not isinstance(sp_cfg, dict):
+            raise ValueError("data.sparnet_hd must be a dictionary")
+
+        g_rad = sp_cfg.get("gaussian_blur_radius", [0.3, 2.0])
+        if not (isinstance(g_rad, (list, tuple)) and len(g_rad) == 2 and 0.0 <= g_rad[0] <= g_rad[1]):
+            raise ValueError("data.sparnet_hd.gaussian_blur_radius must be [min, max] with 0 <= min <= max")
+
+        b_rad = sp_cfg.get("box_blur_radius", [0.5, 2.0])
+        if not (isinstance(b_rad, (list, tuple)) and len(b_rad) == 2 and 0.0 <= b_rad[0] <= b_rad[1]):
+            raise ValueError("data.sparnet_hd.box_blur_radius must be [min, max] with 0 <= min <= max")
+
+        m_sizes = sp_cfg.get("median_blur_sizes", [3, 5])
+        if not (isinstance(m_sizes, (list, tuple)) and len(m_sizes) > 0 and all(isinstance(s, int) and s >= 3 and s % 2 == 1 for s in m_sizes)):
+            raise ValueError("data.sparnet_hd.median_blur_sizes must be a sequence of odd integers >= 3")
+
+        mot_sizes = sp_cfg.get("motion_blur_sizes", [3, 5])
+        if not (isinstance(mot_sizes, (list, tuple)) and len(mot_sizes) > 0 and all(isinstance(s, int) and s >= 3 and s % 2 == 1 for s in mot_sizes)):
+            raise ValueError("data.sparnet_hd.motion_blur_sizes must be a sequence of odd integers >= 3")
+
+        lr_size = int(config.get("input_size", 64))
+        i_range = sp_cfg.get("intermediate_size_range", [32, 64])
+        if not (isinstance(i_range, (list, tuple)) and len(i_range) == 2 and 8 <= i_range[0] <= i_range[1] <= lr_size):
+            raise ValueError(f"data.sparnet_hd.intermediate_size_range must be [min, max] with 8 <= min <= max <= {lr_size}")
+
+        n_range = sp_cfg.get("noise_sigma_range", [0.0, 6.0])
+        if not (isinstance(n_range, (list, tuple)) and len(n_range) == 2 and 0.0 <= n_range[0] <= n_range[1] <= 255.0):
+            raise ValueError("data.sparnet_hd.noise_sigma_range must be [min, max] with 0 <= min <= max <= 255")
+
+        j_range = sp_cfg.get("jpeg_quality_range", [50, 95])
+        if not (isinstance(j_range, (list, tuple)) and len(j_range) == 2 and 1 <= j_range[0] <= j_range[1] <= 100):
+            raise ValueError("data.sparnet_hd.jpeg_quality_range must be [min, max] with 1 <= min <= max <= 100")
     assert config["model"]["name"] in ["residual_small", "residual_matched", "face_attn_sr", "face_swinir"], (
         f"Unknown model name: {config['model']['name']}"
     )

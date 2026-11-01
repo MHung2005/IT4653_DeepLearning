@@ -1,0 +1,61 @@
+project_name: face_swinir_sparnethd_style_finetune
+seed: 42
+
+data:
+  images_root: data/CelebAMask-HQ/CelebA-HQ-img
+  manifests_root: data/splits
+  train_degradation: sparnet_hd
+  track_a_probability: 0.2
+  sparnet_hd:
+    gaussian_blur_radius: [0.3, 2.0]
+    box_blur_radius: [0.5, 2.0]
+    median_blur_sizes: [3, 5]
+    motion_blur_sizes: [3, 5]
+    intermediate_size_range: [32, 64]
+    noise_sigma_range: [0.0, 6.0]
+    jpeg_quality_range: [50, 95]
+
+model:
+  name: face_swinir
+  input_size: 64
+  upscale: 4
+  in_channels: 3
+  embed_dim: 180
+  depths: [6, 6, 6, 6, 6, 6]
+  num_heads: [6, 6, 6, 6, 6, 6]
+  window_size: 8
+  mlp_ratio: 2.0
+  qkv_bias: true
+  drop_rate: 0.0
+  attn_drop_rate: 0.0
+  drop_path_rate: 0.1
+  patch_norm: true
+  resi_connection: 1conv
+  upsampler: pixelshuffle
+  global_bicubic_skip: true
+  target_max_trainable_parameters: 12000000
+
+train:
+  steps: 5000
+  batch_size: 16
+  optimizer:
+    name: adam
+    betas: [0.9, 0.99]
+    weight_decay: 0.0
+  lr: 0.00002
+  scheduler:
+    name: warmup_cosine
+    total_steps: 5000
+    warmup_steps: 100
+    min_lr: 0.000001
+  ema:
+    enabled: true
+    decay: 0.999
+    use_for_validation: true
+  amp: bf16_auto
+  val_interval: 1000
+  checkpoint_interval: 1000
+  log_interval: 100
+  num_workers: 8
+  pin_memory: true
+  persistent_workers: true

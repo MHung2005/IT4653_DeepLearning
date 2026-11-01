@@ -1,11 +1,12 @@
 """Dataset implementation for Face SR."""
 
+import random
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 import torch
 from torch.utils.data import Dataset
 
-from face_sr.data.degrade import apply_train_augmentation, load_hr_image, track_a_degrade
+from face_sr.data.degrade import apply_train_augmentation, load_hr_image, sparnethd_style_degrade, track_a_degrade
 from face_sr.data.fixtures import get_all_fixture_images
 from face_sr.data.manifest import ManifestRow, load_manifest
 
@@ -24,6 +25,9 @@ class FaceSRDataset(Dataset):
         synthetic_split: bool = False,
         hr_size: int = 256,
         lr_size: int = 64,
+        train_degradation: str = "track_a",
+        track_a_probability: float = 0.2,
+        sparnet_hd_config: Optional[Dict[str, Any]] = None,
     ):
         super().__init__()
         self.images_root = Path(images_root) if images_root else None
@@ -32,6 +36,13 @@ class FaceSRDataset(Dataset):
         self.synthetic = synthetic
         self.hr_size = hr_size
         self.lr_size = lr_size
+        if train_degradation not in ("track_a", "sparnet_hd"):
+            raise ValueError(f"Unknown training degradation: {train_degradation}")
+        if not 0.0 <= track_a_probability <= 1.0:
+            raise ValueError("track_a_probability must be in [0, 1]")
+        self.train_degradation = train_degradation if split == "train" else "track_a"
+        self.track_a_probability = track_a_probability
+        self.sparnet_hd_config = sparnet_hd_config
 
         if synthetic:
             fixtures = get_all_fixture_images(size=hr_size)[:synthetic_num_images]
@@ -69,7 +80,10 @@ class FaceSRDataset(Dataset):
         if self.augment:
             hr = apply_train_augmentation(hr, p_flip=0.5)
 
-        lr = track_a_degrade(hr, lr_size=self.lr_size)
+        if self.train_degradation == "sparnet_hd" and random.random() >= self.track_a_probability:
+            lr = sparnethd_style_degrade(hr, lr_size=self.lr_size, config=self.sparnet_hd_config)
+        else:
+            lr = track_a_degrade(hr, lr_size=self.lr_size)
 
         res = {
             "image_id": image_id,

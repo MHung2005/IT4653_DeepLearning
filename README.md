@@ -252,6 +252,40 @@ Local CPU run: all 30 samples yielded `256×256` outputs for all five methods. M
 
 The 64×64 set is a **stress test** with many severely blurred or occluded faces, not a representative application sample. A follow-up used ten native `128×128` crops chosen from more legible input scenes before inference; the fully convolutional models returned `512×512` outputs. FaceSwinIR still looked close to Bicubic in this exploratory run, while Real-ESRGAN looked sharper with unverified fine details. The current Gradio entrypoint accepts only `64×64` LR, so these larger crops were evaluated directly through the models. See the [128×128 follow-up report](runs/real_lr_e4c/native128_practical/REPORT.md) and [comparison pages](runs/real_lr_e4c/native128_practical/five_methods_page_1.png). No HR reference or PSNR exists for this follow-up either.
 
+## Experimental SPARNetHD-style fine-tuning
+
+SPARNetHD trains on high-quality faces and synthesizes varied LR inputs with blur, scale changes, noise, and JPEG compression. The optional `sparnet_hd` mode here adapts that *data synthesis strategy* to the fixed `64×64` LR input of FaceSwinIR. It is not an exact reproduction of SPARNetHD. The default Track A data path and the frozen E3 checkpoint remain unchanged.
+
+`configs/face_swinir_sparnethd_finetune.yaml` configures this mode for the **training** split only:
+- `data.train_degradation: sparnet_hd`
+- `data.track_a_probability: 0.2` (on average 20% clean Track A samples, 80% randomly degraded samples)
+- `data.sparnet_hd`: configurable ranges for Gaussian blur, box blur, median filter, motion blur, intermediate downsampling sizes (`[32, 64]`), sensor noise (`[0.0, 6.0]` on 0–255 scale), and JPEG quality (`[50, 95]`).
+- **Validation remains strictly on standard Track A clean bicubic downsampling.**
+
+> [!IMPORTANT]
+> **Synthetic LR Disclaimer:** The generated LR inputs are strictly synthetic augmentations based on SPARNetHD heuristics, **not** genuine camera paired captures. This pilot recipe is exploratory and does **not** constitute demonstrated proof of improvement on real-world photo captures. Real-world evaluation must rely on visual inspection of facial geometry on native LR crops, not clean synthetic validation PSNR alone.
+
+### Running Fine-Tuning vs Resuming
+
+1. **Start a new pilot from frozen E3 EMA weights** (step 0, fresh Adam optimizer and cosine scheduler, recording source checkpoint SHA-256 provenance):
+```bash
+python -m face_sr.train \
+  --config configs/face_swinir_sparnethd_finetune.yaml \
+  --init-ema runs/phase_e3_30k/best.pt \
+  --checkpoint-dir runs/sparnethd_style_finetune
+```
+
+2. **Resume an interrupted fine-tuning run** (restores optimizer, scheduler, step count, and preserves source EMA provenance):
+```bash
+python -m face_sr.train \
+  --config configs/face_swinir_sparnethd_finetune.yaml \
+  --resume runs/sparnethd_style_finetune/last.pt \
+  --checkpoint-dir runs/sparnethd_style_finetune
+```
+`--init-ema` and `--resume` are mutually exclusive. Attempting to resume a Track A checkpoint into SPARNetHD mode without `--init-ema` will fail with an error.
+
+This is a 5,000-step **pilot recipe**, not a demonstrated improvement. Before a longer training run, compare the frozen E3 model and fine-tuned model on the same clean validation images, a fixed-seed degradation holdout, and native LR face crops. Do not use the test split for tuning.
+
 ## Dataset Instructions (Real Data Execution)
 CelebAMask-HQ dataset images and masks are non-commercial and must not be committed to Git. See [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md) for data acquisition and setup details.
 

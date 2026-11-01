@@ -2,6 +2,7 @@
 
 import argparse
 import collections.abc
+import hashlib
 import json
 from pathlib import Path
 import random
@@ -112,6 +113,152 @@ def load_checkpoint(
             print("[WARN] No scheduler_state_dict found in checkpoint; fallback: keeping existing scheduler state.")
 
     return checkpoint
+
+
+def initialize_from_ema_checkpoint(model: nn.Module, checkpoint_path: str | Path) -> Dict[str, Any]:
+    """Initialize a fresh training run strictly from EMA weights, without old optimizer state."""
+    path = Path(checkpoint_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"EMA initialization checkpoint not found: {path}")
+    checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+    state = checkpoint.get("ema_state_dict")
+    if state is None:
+        raise ValueError(f"Checkpoint has no ema_state_dict: {path}")
+    model.load_state_dict(state, strict=True)
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return {"path": str(path), "sha256": digest.hexdigest(), "source_step": checkpoint.get("step")}
+
+
+def apply_ema_initialization(
+    model: nn.Module,
+    cfg: Dict[str, Any],
+    checkpoint_path: str | Path,
+) -> Dict[str, Any]:
+    """Initialize model weights strictly from checkpoint EMA for a new training run.
+
+    This begins a fresh run: optimizer, scheduler, and step count start from 0.
+    Stores source checkpoint metadata in cfg['train']['initialization'].
+    """
+    source = initialize_from_ema_checkpoint(model, checkpoint_path)
+    cfg["train"]["initialization"] = {"weights": "ema", **source}
+    print(f"[Init-EMA] Initialized model strictly from EMA at step {source['source_step']} (SHA-256: {source['sha256']})")
+    return source
+
+
+def resume_training_checkpoint(
+    checkpoint_path: str | Path,
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    cfg: Dict[str, Any],
+    scaler: Optional[torch.amp.GradScaler] = None,
+    ema: Optional[Any] = None,
+    scheduler: Optional[Any] = None,
+) -> Tuple[int, Optional[float], Optional[int]]:
+    """Resume an existing training run from checkpoint, preserving optimizer/scheduler and source provenance.
+
+    Returns:
+        (start_step, resumed_best_val_psnr, resumed_best_val_step)
+    """
+    print(f"Resuming from checkpoint: {checkpoint_path}")
+    ckpt = load_checkpoint(
+        checkpoint_path,
+        model=model,
+        optimizer=optimizer,
+        scaler=scaler,
+        ema=ema,
+        scheduler=scheduler,
+    )
+
+    if cfg["data"].get("train_degradation") == "sparnet_hd":
+        previous = ckpt.get("config") or {}
+        previous_mode = previous.get("data", {}).get("train_degradation", "track_a")
+        if previous_mode != "sparnet_hd":
+            raise ValueError("Cannot resume a Track A checkpoint as SPARNetHD-style fine-tuning; use --init-ema")
+
+    # Preserve provenance of the source initialization if present
+    previous_init = (ckpt.get("config") or {}).get("train", {}).get("initialization")
+    if previous_init is not None:
+        cfg["train"]["initialization"] = previous_init
+
+    start_step = ckpt.get("step", 0)
+    resumed_best_val_psnr = ckpt.get("best_val_psnr")
+    resumed_best_val_step = ckpt.get("best_val_step")
+    print(f"Restored model and optimizer at step {start_step} (Resumed Best Val PSNR: {resumed_best_val_psnr})")
+    return start_step, resumed_best_val_psnr, resumed_best_val_step
+
+
+def build_train_val_datasets(
+    cfg: Dict[str, Any],
+    synthetic: bool = False,
+) -> Tuple[FaceSRDataset, FaceSRDataset, Optional[str]]:
+    """Build train and validation datasets from config.
+
+    Validation dataset always uses standard Track A degradation.
+    Training dataset uses cfg['data']['train_degradation'] ('track_a' or 'sparnet_hd').
+
+    Returns:
+        (train_dataset, val_dataset, manifest_checksum)
+    """
+    data_cfg = cfg["data"]
+    train_deg = data_cfg.get("train_degradation", "track_a")
+    track_a_prob = float(data_cfg.get("track_a_probability", 0.2))
+    sparnet_cfg = data_cfg.get("sparnet_hd")
+
+    if synthetic:
+        print("[INFO] Synthetic fixture mode explicitly enabled.")
+        train_dataset = FaceSRDataset(
+            synthetic=True,
+            synthetic_num_images=8,
+            synthetic_split=True,
+            split="train",
+            train_degradation=train_deg,
+            track_a_probability=track_a_prob,
+            sparnet_hd_config=sparnet_cfg,
+        )
+        val_dataset = FaceSRDataset(
+            synthetic=True,
+            synthetic_num_images=8,
+            synthetic_split=True,
+            split="val",
+        )
+        manifest_checksum = None
+    else:
+        images_root = data_cfg.get("images_root")
+        if not images_root or not Path(images_root).is_dir():
+            raise ValueError(
+                f"Missing or invalid data.images_root: '{images_root}'. "
+                "Specify a valid images_root in the config or pass --synthetic for test fixture mode."
+            )
+        manifest_path = Path(data_cfg["manifests_root"]) / "manifest.csv"
+        if not manifest_path.is_file():
+            raise FileNotFoundError(
+                f"Manifest file not found at {manifest_path}. Run tools/prepare_manifest.py first."
+            )
+        manifest_checksum = compute_manifest_checksum(manifest_path)
+        print(f"[INFO] Manifest SHA-256: {manifest_checksum}")
+        train_dataset = FaceSRDataset(
+            images_root=images_root,
+            manifest_path=manifest_path,
+            split="train",
+            train_degradation=train_deg,
+            track_a_probability=track_a_prob,
+            sparnet_hd_config=sparnet_cfg,
+        )
+        val_dataset = FaceSRDataset(
+            images_root=images_root,
+            manifest_path=manifest_path,
+            split="val",
+        )
+
+    if len(train_dataset) == 0:
+        raise ValueError("Training dataset has 0 samples. Training cannot proceed.")
+    if len(val_dataset) == 0:
+        raise ValueError("Validation dataset has 0 samples. Validation split must not be empty.")
+
+    return train_dataset, val_dataset, manifest_checksum
 
 
 def validate_checkpoint_file(
@@ -644,12 +791,15 @@ def main():
     parser.add_argument("--checkpoint-dir", type=str, default="runs/train")
     parser.add_argument("--synthetic", action="store_true", help="Explicitly enable synthetic fixtures mode")
     parser.add_argument("--resume", type=str, default=None, help="Path to checkpoint to resume training from")
+    parser.add_argument("--init-ema", type=str, default=None, help="Start a fresh run from EMA weights in this checkpoint")
     parser.add_argument("--steps", type=int, default=None, help="Override training steps count")
     parser.add_argument("--batch-size", type=int, default=None, help="Override batch size")
     parser.add_argument("--val-interval", type=int, default=None, help="Override validation interval")
     parser.add_argument("--checkpoint-interval", type=int, default=None, help="Override checkpoint interval")
     parser.add_argument("--log-interval", type=int, default=None, help="Override log interval")
     args = parser.parse_args()
+    if args.resume and args.init_ema:
+        parser.error("--resume and --init-ema cannot be used together")
 
     cfg = load_config(args.config)
     if args.steps is not None:
@@ -671,6 +821,9 @@ def main():
     print(f"Using device: {device}")
 
     model = build_model(cfg).to(device)
+    if args.init_ema:
+        apply_ema_initialization(model, cfg, args.init_ema)
+
     optimizer = build_optimizer(model, cfg["train"])
     scheduler = build_scheduler(optimizer, cfg["train"])
     ema_cfg = cfg["train"].get("ema", {})
@@ -682,65 +835,20 @@ def main():
     resumed_best_val_psnr = None
     resumed_best_val_step = None
     if args.resume:
-        print(f"Resuming from checkpoint: {args.resume}")
-        ckpt = load_checkpoint(
-            args.resume,
+        start_step, resumed_best_val_psnr, resumed_best_val_step = resume_training_checkpoint(
+            checkpoint_path=args.resume,
             model=model,
             optimizer=optimizer,
+            cfg=cfg,
             scaler=scaler,
             ema=ema,
             scheduler=scheduler,
         )
-        start_step = ckpt.get("step", 0)
-        resumed_best_val_psnr = ckpt.get("best_val_psnr")
-        resumed_best_val_step = ckpt.get("best_val_step")
-        print(f"Restored model and optimizer at step {start_step} (Resumed Best Val PSNR: {resumed_best_val_psnr})")
 
-    manifest_checksum = None
-    if args.synthetic:
-        print("[INFO] Synthetic fixture mode explicitly enabled.")
-        train_dataset = FaceSRDataset(
-            synthetic=True,
-            synthetic_num_images=8,
-            synthetic_split=True,
-            split="train",
-        )
-        val_dataset = FaceSRDataset(
-            synthetic=True,
-            synthetic_num_images=8,
-            synthetic_split=True,
-            split="val",
-        )
-    else:
-        images_root = cfg["data"].get("images_root")
-        if not images_root or not Path(images_root).is_dir():
-            raise ValueError(
-                f"Missing or invalid data.images_root: '{images_root}'. "
-                "Specify a valid images_root in the config or pass --synthetic for test fixture mode."
-            )
-        manifest_path = Path(cfg["data"]["manifests_root"]) / "manifest.csv"
-        if not manifest_path.is_file():
-            raise FileNotFoundError(
-                f"Manifest file not found at {manifest_path}. Run tools/prepare_manifest.py first."
-            )
-        manifest_checksum = compute_manifest_checksum(manifest_path)
-        print(f"[INFO] Manifest SHA-256: {manifest_checksum}")
-        train_dataset = FaceSRDataset(
-            images_root=images_root,
-            manifest_path=manifest_path,
-            split="train",
-        )
-        val_dataset = FaceSRDataset(
-            images_root=images_root,
-            manifest_path=manifest_path,
-            split="val",
-        )
-
-    # Fail loudly if dataset splits are empty
-    if len(train_dataset) == 0:
-        raise ValueError("Training dataset has 0 samples. Training cannot proceed.")
-    if len(val_dataset) == 0:
-        raise ValueError("Validation dataset has 0 samples. Validation split must not be empty.")
+    train_dataset, val_dataset, manifest_checksum = build_train_val_datasets(
+        cfg=cfg,
+        synthetic=args.synthetic,
+    )
 
     batch_size = cfg["train"]["batch_size"]
     num_workers = int(cfg["train"].get("num_workers", 0))
