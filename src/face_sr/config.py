@@ -1,6 +1,7 @@
 """Configuration loading and validation."""
 
 from copy import deepcopy
+import math
 from pathlib import Path
 from typing import Any, Dict, Optional
 import yaml
@@ -104,6 +105,13 @@ def load_config(config_path: Optional[str | Path] = None) -> Dict[str, Any]:
 
 def validate_config(config: Dict[str, Any]) -> None:
     """Validate core configuration assumptions."""
+    def numeric_pair(value: Any) -> bool:
+        return (
+            isinstance(value, (list, tuple))
+            and len(value) == 2
+            and all(type(item) in (int, float) and math.isfinite(item) for item in value)
+        )
+
     assert config["scale"] == 4, f"Scale must be 4, got {config['scale']}"
     assert config["input_size"] == 64, f"input_size must be 64, got {config['input_size']}"
     assert config["output_size"] == 256, f"output_size must be 256, got {config['output_size']}"
@@ -120,32 +128,32 @@ def validate_config(config: Dict[str, Any]) -> None:
             raise ValueError("data.sparnet_hd must be a dictionary")
 
         g_rad = sp_cfg.get("gaussian_blur_radius", [0.3, 2.0])
-        if not (isinstance(g_rad, (list, tuple)) and len(g_rad) == 2 and 0.0 <= g_rad[0] <= g_rad[1]):
+        if not (numeric_pair(g_rad) and 0.0 <= g_rad[0] <= g_rad[1]):
             raise ValueError("data.sparnet_hd.gaussian_blur_radius must be [min, max] with 0 <= min <= max")
 
         b_rad = sp_cfg.get("box_blur_radius", [0.5, 2.0])
-        if not (isinstance(b_rad, (list, tuple)) and len(b_rad) == 2 and 0.0 <= b_rad[0] <= b_rad[1]):
+        if not (numeric_pair(b_rad) and 0.0 <= b_rad[0] <= b_rad[1]):
             raise ValueError("data.sparnet_hd.box_blur_radius must be [min, max] with 0 <= min <= max")
 
         m_sizes = sp_cfg.get("median_blur_sizes", [3, 5])
-        if not (isinstance(m_sizes, (list, tuple)) and len(m_sizes) > 0 and all(isinstance(s, int) and s >= 3 and s % 2 == 1 for s in m_sizes)):
+        if not (isinstance(m_sizes, (list, tuple)) and len(m_sizes) > 0 and all(type(s) is int and s >= 3 and s % 2 == 1 for s in m_sizes)):
             raise ValueError("data.sparnet_hd.median_blur_sizes must be a sequence of odd integers >= 3")
 
         mot_sizes = sp_cfg.get("motion_blur_sizes", [3, 5])
-        if not (isinstance(mot_sizes, (list, tuple)) and len(mot_sizes) > 0 and all(isinstance(s, int) and s >= 3 and s % 2 == 1 for s in mot_sizes)):
-            raise ValueError("data.sparnet_hd.motion_blur_sizes must be a sequence of odd integers >= 3")
+        if not (isinstance(mot_sizes, (list, tuple)) and len(mot_sizes) > 0 and all(type(s) is int and s in (3, 5) for s in mot_sizes)):
+            raise ValueError("data.sparnet_hd.motion_blur_sizes must contain only 3 or 5 (Pillow Kernel limit)")
 
         lr_size = int(config.get("input_size", 64))
         i_range = sp_cfg.get("intermediate_size_range", [32, 64])
-        if not (isinstance(i_range, (list, tuple)) and len(i_range) == 2 and 8 <= i_range[0] <= i_range[1] <= lr_size):
+        if not (isinstance(i_range, (list, tuple)) and len(i_range) == 2 and all(type(s) is int for s in i_range) and 8 <= i_range[0] <= i_range[1] <= lr_size):
             raise ValueError(f"data.sparnet_hd.intermediate_size_range must be [min, max] with 8 <= min <= max <= {lr_size}")
 
         n_range = sp_cfg.get("noise_sigma_range", [0.0, 6.0])
-        if not (isinstance(n_range, (list, tuple)) and len(n_range) == 2 and 0.0 <= n_range[0] <= n_range[1] <= 255.0):
+        if not (numeric_pair(n_range) and 0.0 <= n_range[0] <= n_range[1] <= 255.0):
             raise ValueError("data.sparnet_hd.noise_sigma_range must be [min, max] with 0 <= min <= max <= 255")
 
         j_range = sp_cfg.get("jpeg_quality_range", [50, 95])
-        if not (isinstance(j_range, (list, tuple)) and len(j_range) == 2 and 1 <= j_range[0] <= j_range[1] <= 100):
+        if not (isinstance(j_range, (list, tuple)) and len(j_range) == 2 and all(type(q) is int for q in j_range) and 1 <= j_range[0] <= j_range[1] <= 100):
             raise ValueError("data.sparnet_hd.jpeg_quality_range must be [min, max] with 1 <= min <= max <= 100")
     assert config["model"]["name"] in ["residual_small", "residual_matched", "face_attn_sr", "face_swinir"], (
         f"Unknown model name: {config['model']['name']}"

@@ -165,3 +165,18 @@ def test_config_validation_for_sparnethd():
     with pytest.raises(ValueError, match="intermediate_size_range"):
         validate_config(bad_size)
 
+    bad_motion = load_config("configs/face_swinir_sparnethd_finetune.yaml")
+    bad_motion["data"]["sparnet_hd"]["motion_blur_sizes"] = [7]
+    with pytest.raises(ValueError, match="motion_blur_sizes"):
+        validate_config(bad_motion)
+
+    bad_jpeg = load_config("configs/face_swinir_sparnethd_finetune.yaml")
+    bad_jpeg["data"]["sparnet_hd"]["jpeg_quality_range"] = [50.5, 95]
+    with pytest.raises(ValueError, match="jpeg_quality_range"):
+        validate_config(bad_jpeg)
+
+    bad_gaussian = load_config("configs/face_swinir_sparnethd_finetune.yaml")
+    bad_gaussian["data"]["sparnet_hd"]["gaussian_blur_radius"] = ["invalid", 2.0]
+    with pytest.raises(ValueError, match="gaussian_blur_radius"):
+        validate_config(bad_gaussian)
+
