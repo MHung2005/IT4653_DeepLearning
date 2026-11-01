@@ -50,6 +50,7 @@ def run_same_split_validation(
     num_workers: int = 4,
     device: Optional[torch.device] = None,
     seed: int = 42,
+    mirror_to_pilot: bool = True,
 ) -> Dict[str, Any]:
     """Execute same-split validation and produce rigorous statistical comparison."""
     if device is None:
@@ -368,12 +369,12 @@ def run_same_split_validation(
     with open(visuals_report_path, "w", encoding="utf-8") as f:
         json.dump(visuals_report, f, indent=2)
 
-    # Mirror to pilot_5k_b32/val_examples
-    pilot_val_examples = Path("runs/phase_e2b/pilot_5k_b32/val_examples")
-    if pilot_val_examples.exists():
-        for f in val_examples_dir.glob("*.png"):
-            shutil.copy2(f, pilot_val_examples / f.name)
-        shutil.copy2(visuals_report_path, pilot_val_examples / "visuals_report.json")
+    if mirror_to_pilot:
+        pilot_val_examples = Path("runs/phase_e2b/pilot_5k_b32/val_examples")
+        if pilot_val_examples.exists():
+            for f in val_examples_dir.glob("*.png"):
+                shutil.copy2(f, pilot_val_examples / f.name)
+            shutil.copy2(visuals_report_path, pilot_val_examples / "visuals_report.json")
 
     return summary
 
