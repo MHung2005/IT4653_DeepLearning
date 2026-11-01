@@ -250,6 +250,8 @@ Results and reviewer sheets are in `runs/real_lr_e4c/`. Share only the `blind_re
 
 Local CPU run: all 30 samples yielded `256×256` outputs for all five methods. Mean time per crop was 0.723 s for both project models together, 0.458 s for Real-ESRGAN, and 1.708 s for the GFPGAN probe (four CPU threads). In manual inspection, FaceSwinIR often remained close to Bicubic on these real crops; Real-ESRGAN produced much sharper but sometimes invented details, while the unaligned GFPGAN probe could markedly alter facial features. These are observations, not blinded reviewer scores. See the [native-LR contact sheet](runs/real_lr_e4c/native_lr_contact_sheet.png), [six named comparisons](runs/real_lr_e4c/named_overview_6.png), and [blind review sheets](runs/real_lr_e4c/blind_review/).
 
+The 64×64 set is a **stress test** with many severely blurred or occluded faces, not a representative application sample. A follow-up used ten native `128×128` crops chosen from more legible input scenes before inference; the fully convolutional models returned `512×512` outputs. FaceSwinIR still looked close to Bicubic in this exploratory run, while Real-ESRGAN looked sharper with unverified fine details. The current Gradio entrypoint accepts only `64×64` LR, so these larger crops were evaluated directly through the models. See the [128×128 follow-up report](runs/real_lr_e4c/native128_practical/REPORT.md) and [comparison pages](runs/real_lr_e4c/native128_practical/five_methods_page_1.png). No HR reference or PSNR exists for this follow-up either.
+
 ## Dataset Instructions (Real Data Execution)
 CelebAMask-HQ dataset images and masks are non-commercial and must not be committed to Git. See [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md) for data acquisition and setup details.
 
