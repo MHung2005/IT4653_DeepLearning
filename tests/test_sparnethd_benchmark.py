@@ -99,3 +99,92 @@ def test_benchmark_evaluation_metric_protocol():
     assert psnr > 0.0
     assert len(per_img_psnr) == 1
     assert len(per_img_ssim) == 1
+
+
+def test_frozen_benchmark_strict_validation(tmp_path):
+    import json
+    from face_sr.eval.benchmark import load_and_validate_frozen_benchmark
+
+    manifest_path = Path("data/splits/manifest.csv")
+    benchmark_json_path = Path("data/benchmarks/val_sparnethd_256.json")
+    if not manifest_path.is_file() or not benchmark_json_path.is_file():
+        pytest.skip("Manifest or benchmark json not present locally")
+
+    # 1. Valid frozen benchmark passes cleanly
+    ids, meta = load_and_validate_frozen_benchmark(
+        benchmark_json_path=benchmark_json_path,
+        manifest_path=manifest_path,
+        expected_seed=42,
+        expected_num_samples=256,
+        expected_split="val",
+    )
+    assert len(ids) == 256
+
+    # 2. Missing file raises FileNotFoundError
+    with pytest.raises(FileNotFoundError):
+        load_and_validate_frozen_benchmark(
+            benchmark_json_path=tmp_path / "non_existent.json",
+            manifest_path=manifest_path,
+        )
+
+    # 3. Tampered sample count raises ValueError
+    tampered_json = tmp_path / "tampered_count.json"
+    with open(benchmark_json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    bad_data = dict(data)
+    bad_data["selected_ids"] = bad_data["selected_ids"][:100]
+    bad_data["num_selected"] = 100
+    with open(tampered_json, "w", encoding="utf-8") as f:
+        json.dump(bad_data, f)
+
+    with pytest.raises(ValueError, match="sample count mismatch"):
+        load_and_validate_frozen_benchmark(
+            benchmark_json_path=tampered_json,
+            manifest_path=manifest_path,
+            expected_num_samples=256,
+        )
+
+    # 4. Tampered manifest checksum raises ValueError
+    bad_checksum_json = tmp_path / "tampered_checksum.json"
+    bad_ck_data = dict(data)
+    bad_ck_data["manifest_checksum"] = "bad" * 16
+    with open(bad_checksum_json, "w", encoding="utf-8") as f:
+        json.dump(bad_ck_data, f)
+
+    with pytest.raises(ValueError, match="Manifest checksum mismatch"):
+        load_and_validate_frozen_benchmark(
+            benchmark_json_path=bad_checksum_json,
+            manifest_path=manifest_path,
+        )
+
+    # 5. Non-val ID in benchmark raises ValueError
+    rows = load_manifest(manifest_path)
+    test_id = next(int(r.image_id) for r in rows if r.split == "test")
+    bad_id_json = tmp_path / "bad_id.json"
+    bad_id_data = dict(data)
+    bad_id_data["selected_ids"] = list(bad_id_data["selected_ids"])
+    bad_id_data["selected_ids"][0] = test_id
+    with open(bad_id_json, "w", encoding="utf-8") as f:
+        json.dump(bad_id_data, f)
+
+    with pytest.raises(ValueError, match="belongs to split 'test'"):
+        load_and_validate_frozen_benchmark(
+            benchmark_json_path=bad_id_json,
+            manifest_path=manifest_path,
+        )
+
+
+def test_comparison_strip_rendering():
+    from PIL import Image
+    from tools.evaluate_sparnethd_benchmark import render_comparison_strip
+
+    img = Image.new("RGB", (64, 64), color="blue")
+    panels = [
+        ("HR", img, "256x256"),
+        ("LR", img, "mild (64x64)"),
+        ("Bicubic", img, "28.5dB / 0.85"),
+        ("Model", img, "31.2dB / 0.88"),
+    ]
+    strip = render_comparison_strip(panels)
+    assert strip.size[0] == 64 * 4
+    assert strip.size[1] > 64

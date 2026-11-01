@@ -369,18 +369,29 @@ def _run_profile_100(out_dir: Path, git_commit: str) -> Dict[str, Any]:
     assert saved_dict["manifest_checksum"] == manifest_checksum
     assert "optimizer_state_dict" in saved_dict
     assert "scheduler_state_dict" in saved_dict
-    print("  [Verification] Checkpoint step 100 loaded strictly and verified resume-ready.")
+    print("  [Verification] Checkpoint step 100 model_state_dict and ema_state_dict reloaded strictly.")
 
-    # 8. Compute Estimates (A10G Pricing: $1.10/hour = $0.0003056/sec)
+    # Save actual run config alongside artifacts
+    import yaml
+    run_cfg_path = out_dir / "actual_run_config.yaml"
+    with open(run_cfg_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(cfg, f, default_flow_style=False)
+
+    # 8. Compute Estimates (A10G Pricing: $1.10/hour = $0.000305556/sec)
     a10_hourly_rate = 1.10
     a10_rate_per_sec = a10_hourly_rate / 3600.0
 
-    seconds_per_1000_steps = 1000.0 / post_warmup_steps_per_sec
-    cost_per_1000_steps = seconds_per_1000_steps * a10_rate_per_sec
+    # Training throughput time
+    train_seconds_per_1000 = 1000.0 / post_warmup_steps_per_sec
+    # Total time per 1,000 steps including 1 full validation pass (2,993 images)
+    total_seconds_per_1000 = train_seconds_per_1000 + val_duration
+    cost_per_1000_steps = total_seconds_per_1000 * a10_rate_per_sec
 
-    # Estimates for 5,000 steps
-    seconds_for_5000_steps = 5000.0 / post_warmup_steps_per_sec
-    cost_for_5000_steps = seconds_for_5000_steps * a10_rate_per_sec
+    # Estimates for 5,000 steps: 5,000 training steps + 5 validation passes (val_interval=1000)
+    train_seconds_5000 = 5000.0 / post_warmup_steps_per_sec
+    val_seconds_5000 = 5.0 * val_duration
+    total_seconds_5000 = train_seconds_5000 + val_seconds_5000
+    cost_for_5000_steps = total_seconds_5000 * a10_rate_per_sec
 
     report = {
         "benchmark_profile": {
@@ -395,6 +406,7 @@ def _run_profile_100(out_dir: Path, git_commit: str) -> Dict[str, Any]:
             "manifest_checksum": manifest_checksum,
             "source_checkpoint": str(source_ckpt),
             "source_checkpoint_sha256": ckpt_sha,
+            "actual_run_config": str(run_cfg_path),
         },
         "timing_and_throughput": {
             "warmup_steps_1_to_10_seconds": round(warmup_duration, 3),
@@ -406,10 +418,12 @@ def _run_profile_100(out_dir: Path, git_commit: str) -> Dict[str, Any]:
         },
         "cost_and_time_estimates": {
             "gpu_hourly_cost_usd": a10_hourly_rate,
-            "seconds_per_1000_steps": round(seconds_per_1000_steps, 2),
-            "cost_per_1000_steps_usd": round(cost_per_1000_steps, 4),
-            "estimated_5000_steps_duration_hours": round(seconds_for_5000_steps / 3600.0, 2),
-            "estimated_5000_steps_cost_usd": round(cost_for_5000_steps, 3),
+            "train_only_seconds_per_1000_steps": round(train_seconds_per_1000, 2),
+            "validation_seconds_per_pass": round(val_duration, 2),
+            "total_seconds_per_1000_steps_with_val": round(total_seconds_per_1000, 2),
+            "cost_per_1000_steps_usd_with_val": round(cost_per_1000_steps, 4),
+            "estimated_5000_steps_duration_hours_with_5_vals": round(total_seconds_5000 / 3600.0, 2),
+            "estimated_5000_steps_cost_usd_with_5_vals": round(cost_for_5000_steps, 3),
         },
         "validation_metrics_step_100": {
             "raw_psnr": round(val_raw_psnr, 4),
@@ -423,6 +437,11 @@ def _run_profile_100(out_dir: Path, git_commit: str) -> Dict[str, Any]:
             "min_loss": round(min(losses), 5),
             "max_loss": round(max(losses), 5),
             "all_losses_finite": all(torch.isfinite(torch.tensor(losses)).tolist()),
+        },
+        "checkpoint_verification": {
+            "strict_reload_verified": True,
+            "resume_execution_tested": False,
+            "note": "Strict state_dict reload of model and EMA confirmed; multi-step resume continuation was not run during 100-step profile.",
         },
         "checkpoint_artifacts": {
             "step_100_checkpoint": str(step_ckpt_path),

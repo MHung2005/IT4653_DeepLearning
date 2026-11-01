@@ -86,25 +86,111 @@ def generate_benchmark_input(
         torch.set_rng_state(torch_state)
 
 
+def load_and_validate_frozen_benchmark(
+    benchmark_json_path: str | Path,
+    manifest_path: Optional[str | Path] = None,
+    expected_seed: int = 42,
+    expected_num_samples: int = 256,
+    expected_split: str = "val",
+    expected_presets: Optional[List[str]] = None,
+) -> Tuple[List[int], Dict[str, Any]]:
+    """Strictly validate frozen benchmark definition file against manifest and expected parameters.
+
+    Raises:
+        FileNotFoundError: If benchmark JSON is not found.
+        ValueError: If sample count, seed, split, manifest checksum, presets, or ID membership mismatch.
+                    Strictly halts execution; NEVER silently regenerates an alternate list.
+    """
+    import json
+    from face_sr.data.manifest import compute_manifest_checksum, load_manifest
+
+    p = Path(benchmark_json_path)
+    if not p.is_file():
+        raise FileNotFoundError(
+            f"Frozen benchmark definition file not found: {benchmark_json_path}. "
+            "Benchmark definitions must be preserved and committed to git; auto-regeneration is forbidden."
+        )
+
+    with open(p, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    selected_ids = data.get("selected_ids", [])
+    if len(selected_ids) != expected_num_samples:
+        raise ValueError(
+            f"Frozen benchmark sample count mismatch! Expected {expected_num_samples}, found {len(selected_ids)} in {p}"
+        )
+    if data.get("num_selected") != expected_num_samples:
+        raise ValueError(
+            f"Frozen benchmark metadata 'num_selected' mismatch! Expected {expected_num_samples}, found {data.get('num_selected')}"
+        )
+
+    if data.get("seed") != expected_seed:
+        raise ValueError(f"Frozen benchmark seed mismatch! Expected {expected_seed}, found {data.get('seed')}")
+
+    if data.get("split") != expected_split:
+        raise ValueError(f"Frozen benchmark split mismatch! Expected '{expected_split}', found '{data.get('split')}'")
+
+    exp_presets = expected_presets or list(SPARNETHD_BENCHMARK_PRESETS.keys())
+    if data.get("benchmark_presets") != exp_presets:
+        raise ValueError(
+            f"Frozen benchmark presets mismatch! Expected {exp_presets}, found {data.get('benchmark_presets')}"
+        )
+
+    if manifest_path is not None:
+        m_path = Path(manifest_path)
+        if not m_path.is_file():
+            raise FileNotFoundError(f"Manifest file not found: {m_path}")
+        current_checksum = compute_manifest_checksum(m_path)
+        stored_checksum = data.get("manifest_checksum")
+        if stored_checksum != current_checksum:
+            raise ValueError(
+                f"Manifest checksum mismatch in frozen benchmark! File {p} specifies {stored_checksum}, "
+                f"but {m_path} has {current_checksum}. Halting without regeneration."
+            )
+
+        manifest_rows = load_manifest(m_path)
+        split_by_id = {int(r.image_id): r.split for r in manifest_rows}
+
+        for img_id in selected_ids:
+            if img_id not in split_by_id:
+                raise ValueError(f"Benchmark image_id {img_id} does not exist in manifest {m_path}!")
+            id_split = split_by_id[img_id]
+            if id_split != expected_split:
+                raise ValueError(
+                    f"CRITICAL: Benchmark image_id {img_id} belongs to split '{id_split}', expected '{expected_split}'! "
+                    "Benchmark must strictly contain validation samples only."
+                )
+
+    return selected_ids, data
+
+
+validate_frozen_benchmark = load_and_validate_frozen_benchmark
+
+
 def get_or_create_benchmark_ids(
     manifest_path: str | Path,
     benchmark_json_path: Optional[str | Path] = None,
     seed: int = 42,
     num_samples: int = 256,
+    create_if_missing: bool = False,
 ) -> Tuple[List[int], Dict[str, Any]]:
     """Retrieve or generate the frozen deterministic benchmark validation IDs.
 
-    Selection is strictly model-agnostic, derived from:
-      SHA-256(manifest_checksum + seed + image_id) ranking over validation split.
+    When `benchmark_json_path` is specified and `create_if_missing` is False (default),
+    this strictly validates the frozen definition and raises an error on any discrepancy.
     """
     import json
 
     if benchmark_json_path is not None:
         p = Path(benchmark_json_path)
-        if p.is_file():
-            with open(p, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            return data["selected_ids"], data
+        if p.is_file() or not create_if_missing:
+            return load_and_validate_frozen_benchmark(
+                benchmark_json_path=p,
+                manifest_path=manifest_path,
+                expected_seed=seed,
+                expected_num_samples=num_samples,
+                expected_split="val",
+            )
 
     selected_ids, metadata = select_deterministic_validation_ids(
         manifest_path=manifest_path,
