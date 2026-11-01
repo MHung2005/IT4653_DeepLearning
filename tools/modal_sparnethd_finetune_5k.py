@@ -468,14 +468,15 @@ def _run_finetune_5k(out_dir: Path, git_commit: str) -> Dict[str, Any]:
 
     torch.cuda.synchronize()
     train_end_time = time.time()
-    total_train_duration = train_end_time - train_start_time
+    loop_wallclock_duration = train_end_time - train_start_time
+    pure_train_duration = max(1e-6, loop_wallclock_duration - total_val_wallclock)
 
     if post_warmup_start is not None:
-        post_warmup_duration = train_end_time - post_warmup_start
+        pure_post_warmup_duration = max(1e-6, (train_end_time - post_warmup_start) - total_val_wallclock)
         post_warmup_steps = target_steps - (start_step + 10)
-        post_warmup_steps_per_sec = post_warmup_steps / max(1e-6, post_warmup_duration)
+        post_warmup_steps_per_sec = post_warmup_steps / pure_post_warmup_duration
     else:
-        post_warmup_steps_per_sec = (target_steps - start_step) / max(1e-6, total_train_duration)
+        post_warmup_steps_per_sec = (target_steps - start_step) / pure_train_duration
 
     peak_vram_mb = torch.cuda.max_memory_allocated(device) / (1024 * 1024)
 
@@ -493,10 +494,10 @@ def _run_finetune_5k(out_dir: Path, git_commit: str) -> Dict[str, Any]:
     assert saved_dict["manifest_checksum"] == manifest_checksum
     print("  [Verification] Checkpoint step 5000 reloaded strictly (model and EMA).")
 
-    # 7. Compute Estimates and Summary Report
+    # 7. Compute Estimates and Summary Report (Single loop wall time, no double-counting)
     a10_hourly_rate = 1.10
     a10_rate_per_sec = a10_hourly_rate / 3600.0
-    total_wallclock_seconds = total_train_duration + total_val_wallclock
+    total_wallclock_seconds = loop_wallclock_duration
     estimated_job_cost_usd = total_wallclock_seconds * a10_rate_per_sec
 
     report: Dict[str, Any] = {
@@ -521,11 +522,12 @@ def _run_finetune_5k(out_dir: Path, git_commit: str) -> Dict[str, Any]:
             "start_step": start_step,
             "final_step": target_steps,
             "total_train_steps": target_steps - start_step,
-            "post_warmup_throughput_steps_per_sec": round(post_warmup_steps_per_sec, 3),
-            "total_train_wallclock_seconds": round(total_train_duration, 2),
+            "pure_train_wallclock_seconds": round(pure_train_duration, 2),
             "total_validation_wallclock_seconds": round(total_val_wallclock, 2),
+            "loop_wallclock_seconds": round(loop_wallclock_duration, 2),
             "total_job_wallclock_seconds": round(total_wallclock_seconds, 2),
             "total_job_duration_minutes": round(total_wallclock_seconds / 60.0, 2),
+            "post_warmup_throughput_steps_per_sec": round(post_warmup_steps_per_sec, 3),
             "estimated_gpu_cost_usd": round(estimated_job_cost_usd, 4),
         },
         "validation_milestones": val_milestones,
@@ -562,9 +564,9 @@ def _run_finetune_5k(out_dir: Path, git_commit: str) -> Dict[str, Any]:
     print("==================================================================")
     print(f" Peak VRAM:       {report['finetune_metadata']['peak_vram_mb']} MB")
     print(f" Throughput:      {report['training_summary']['post_warmup_throughput_steps_per_sec']} steps/s")
-    print(f" Train Duration:  {report['training_summary']['total_train_wallclock_seconds']} s")
+    print(f" Pure Train Time: {report['training_summary']['pure_train_wallclock_seconds']} s")
     print(f" Val Duration:    {report['training_summary']['total_validation_wallclock_seconds']} s")
-    print(f" Total Duration:  {report['training_summary']['total_job_duration_minutes']} min")
+    print(f" Loop Wall Time:  {report['training_summary']['loop_wallclock_seconds']} s ({report['training_summary']['total_job_duration_minutes']} min)")
     print(f" Est. GPU Cost:   ${report['training_summary']['estimated_gpu_cost_usd']}")
     print(f" Best Step:       {report['checkpoint_artifacts']['best_val_step']} ({report['checkpoint_artifacts']['best_val_psnr']} dB)")
     print(f" Report Saved To: {report_path}")
