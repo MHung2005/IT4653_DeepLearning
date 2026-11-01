@@ -1,0 +1,790 @@
+{
+  "dataset": "WIDER FACE calibration subset on OVT-NPU/Widerface_small",
+  "dataset_card": "https://huggingface.co/datasets/OVT-NPU/Widerface_small",
+  "license": "CC BY-NC-ND 4.0; local noncommercial evaluation only; do not publish modified image assets",
+  "selection": "Detector YuNet bbox + manual rejection of false detections/duplicates before model inference, 8 tiny / 11 small / 11 medium, max 2 crops per source image",
+  "input": "Exact 64x64 native pixel crop from downloaded scene JPEG; no resize or synthetic degradation by this project",
+  "no_hr_reference": true,
+  "items": [
+    {
+      "id": "real_01",
+      "tier": "tiny",
+      "source_file": "0_Parade_Parade_0_145.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/0_Parade_Parade_0_145.jpg",
+      "source_sha256": "95f46d68886198264eb8151c0010f133f95685b8650dafef2d9b3a63b0c9f87a",
+      "source_dimensions": [
+        1024,
+        682
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        622.89,
+        456.86,
+        17.32,
+        22.95
+      ],
+      "detector_score": 0.8214,
+      "crop_xyxy": [
+        600,
+        436,
+        664,
+        500
+      ],
+      "crop_rgb_sha256": "24033f73a5281401cefbea1d1e74d13df30990ed619b0434aa2f8129fff96464"
+    },
+    {
+      "id": "real_02",
+      "tier": "tiny",
+      "source_file": "13_Interview_Interview_2_People_Visible_13_136.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/13_Interview_Interview_2_People_Visible_13_136.jpg",
+      "source_sha256": "9bf432389699b796adc2344688ce508610a7a3ff143924ec65e08a573b21c0ff",
+      "source_dimensions": [
+        1024,
+        716
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        461.41,
+        17.64,
+        19.25,
+        24.58
+      ],
+      "detector_score": 0.9048,
+      "crop_xyxy": [
+        439,
+        0,
+        503,
+        64
+      ],
+      "crop_rgb_sha256": "572077806eb8a8e136447980a874c68625b9c81b603e4466f1f14616e757ea86"
+    },
+    {
+      "id": "real_03",
+      "tier": "tiny",
+      "source_file": "20_Family_Group_Family_Group_20_35.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/20_Family_Group_Family_Group_20_35.jpg",
+      "source_sha256": "5a8d6eb747849b28fc2dd56884137afc94dd611cb660072d0e926579d0bce56e",
+      "source_dimensions": [
+        1024,
+        669
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        790.6,
+        140.54,
+        21.82,
+        25.66
+      ],
+      "detector_score": 0.9006,
+      "crop_xyxy": [
+        770,
+        121,
+        834,
+        185
+      ],
+      "crop_rgb_sha256": "cfd31c78c2194bc92ca47e3c3dd001312c5e87f9304baae1aee781fc74370598"
+    },
+    {
+      "id": "real_04",
+      "tier": "tiny",
+      "source_file": "2_Demonstration_Political_Rally_2_667.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/2_Demonstration_Political_Rally_2_667.jpg",
+      "source_sha256": "171f1989a0a747d048937490357b6e4b32b219728db86bc17571d5331f47c792",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        293.21,
+        8.92,
+        20.95,
+        26.37
+      ],
+      "detector_score": 0.8493,
+      "crop_xyxy": [
+        272,
+        0,
+        336,
+        64
+      ],
+      "crop_rgb_sha256": "2b404560a683948198a0e63c061ad7dce4ff61140ec04a8a0ba35ab9677e9adf"
+    },
+    {
+      "id": "real_05",
+      "tier": "tiny",
+      "source_file": "35_Basketball_basketballgame_ball_35_394.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/35_Basketball_basketballgame_ball_35_394.jpg",
+      "source_sha256": "4224a336e2b66104bb0dcf85346058ce1b5a9d44c7214fbc053c59f558259253",
+      "source_dimensions": [
+        1024,
+        820
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        850.16,
+        436.65,
+        21.03,
+        26.17
+      ],
+      "detector_score": 0.8894,
+      "crop_xyxy": [
+        829,
+        418,
+        893,
+        482
+      ],
+      "crop_rgb_sha256": "c54d8b6efa2fff7a8b307bce23fb8bf51cea2b4c68e864a7b5a5e89b9aa8766e"
+    },
+    {
+      "id": "real_06",
+      "tier": "tiny",
+      "source_file": "37_Soccer_soccer_ball_37_425.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/37_Soccer_soccer_ball_37_425.jpg",
+      "source_sha256": "57e7fbfdabc412d9ee880115d00b84e612ad00718aab921d4e20ac2f39fe76e6",
+      "source_dimensions": [
+        1024,
+        576
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        39.93,
+        319.35,
+        20.44,
+        25.53
+      ],
+      "detector_score": 0.8935,
+      "crop_xyxy": [
+        18,
+        300,
+        82,
+        364
+      ],
+      "crop_rgb_sha256": "0c6a0254bb69973e79bad1b1959055f50b997edf1d8e34dba7b1192e94c61720"
+    },
+    {
+      "id": "real_07",
+      "tier": "tiny",
+      "source_file": "50_Celebration_Or_Party_houseparty_50_79.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/50_Celebration_Or_Party_houseparty_50_79.jpg",
+      "source_sha256": "ccf68aee30a729f7c4051c91a6e9fa30cd8ecec6afb986919c1492f923eefb2f",
+      "source_dimensions": [
+        1024,
+        683
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        442.85,
+        318.19,
+        19.63,
+        25.88
+      ],
+      "detector_score": 0.8737,
+      "crop_xyxy": [
+        421,
+        299,
+        485,
+        363
+      ],
+      "crop_rgb_sha256": "ca74ca896674157f4ed69c0ff2866fbc214545415ea6efd732d608e07948b147"
+    },
+    {
+      "id": "real_08",
+      "tier": "tiny",
+      "source_file": "54_Rescue_rescuepeople_54_141.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/54_Rescue_rescuepeople_54_141.jpg",
+      "source_sha256": "50914c26c2feb803d190b0b0ea9d6598ed92cc3d5d9d6da167c040607c3a71c4",
+      "source_dimensions": [
+        1024,
+        1392
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        468.23,
+        76.99,
+        20.21,
+        25.27
+      ],
+      "detector_score": 0.9136,
+      "crop_xyxy": [
+        446,
+        58,
+        510,
+        122
+      ],
+      "crop_rgb_sha256": "46a84a1e9034fa95a07968b460a9d28e08eba96252a16820d7f46acdd7ff3199"
+    },
+    {
+      "id": "real_09",
+      "tier": "small",
+      "source_file": "50_Celebration_Or_Party_houseparty_50_79.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/50_Celebration_Or_Party_houseparty_50_79.jpg",
+      "source_sha256": "ccf68aee30a729f7c4051c91a6e9fa30cd8ecec6afb986919c1492f923eefb2f",
+      "source_dimensions": [
+        1024,
+        683
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        700.87,
+        395.54,
+        31.69,
+        41.1
+      ],
+      "detector_score": 0.8803,
+      "crop_xyxy": [
+        685,
+        384,
+        749,
+        448
+      ],
+      "crop_rgb_sha256": "c6d02430ebbd4227cc96cdd25016b598558ef6076618cb7cfc3782f577423991"
+    },
+    {
+      "id": "real_10",
+      "tier": "small",
+      "source_file": "20_Family_Group_Family_Group_20_752.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/20_Family_Group_Family_Group_20_752.jpg",
+      "source_sha256": "5ecb481a9e069d2b08087137fee8f8c8a25e5878c1e65a2251d1513033b8fafe",
+      "source_dimensions": [
+        1024,
+        605
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        208.18,
+        192.09,
+        27.24,
+        34.25
+      ],
+      "detector_score": 0.9076,
+      "crop_xyxy": [
+        190,
+        177,
+        254,
+        241
+      ],
+      "crop_rgb_sha256": "441dfc6912db5cd7d97a54379ca6fc43669d6fa173c3918464927d452776a1ea"
+    },
+    {
+      "id": "real_11",
+      "tier": "small",
+      "source_file": "20_Family_Group_Family_Group_20_752.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/20_Family_Group_Family_Group_20_752.jpg",
+      "source_sha256": "5ecb481a9e069d2b08087137fee8f8c8a25e5878c1e65a2251d1513033b8fafe",
+      "source_dimensions": [
+        1024,
+        605
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        313.88,
+        186.59,
+        31.79,
+        38.36
+      ],
+      "detector_score": 0.9232,
+      "crop_xyxy": [
+        298,
+        174,
+        362,
+        238
+      ],
+      "crop_rgb_sha256": "5a0b06ad84cedf23d4f10ff9290a819e0e1deedde676ebc66bd9327bd37d53c9"
+    },
+    {
+      "id": "real_12",
+      "tier": "small",
+      "source_file": "51_Dresses_wearingdress_51_323.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/51_Dresses_wearingdress_51_323.jpg",
+      "source_sha256": "d4626968eaff9d42a9c4af5d292a8239df6cdf540ded58229592d021820805ef",
+      "source_dimensions": [
+        1024,
+        885
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        761.59,
+        219.35,
+        25.54,
+        33.96
+      ],
+      "detector_score": 0.8793,
+      "crop_xyxy": [
+        742,
+        204,
+        806,
+        268
+      ],
+      "crop_rgb_sha256": "ff313fedc80a125e3d14d53ae7a02ba1a963606ab035f1dee5cce33c1f9ce050"
+    },
+    {
+      "id": "real_13",
+      "tier": "small",
+      "source_file": "20_Family_Group_Family_Group_20_35.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/20_Family_Group_Family_Group_20_35.jpg",
+      "source_sha256": "5a8d6eb747849b28fc2dd56884137afc94dd611cb660072d0e926579d0bce56e",
+      "source_dimensions": [
+        1024,
+        669
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        126.32,
+        228.01,
+        34.6,
+        42.65
+      ],
+      "detector_score": 0.9358,
+      "crop_xyxy": [
+        112,
+        217,
+        176,
+        281
+      ],
+      "crop_rgb_sha256": "227b6479ac22aef1c3af630c251f99bbbc40f734a4576f6cc01be203f7e65fee"
+    },
+    {
+      "id": "real_14",
+      "tier": "small",
+      "source_file": "51_Dresses_wearingdress_51_323.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/51_Dresses_wearingdress_51_323.jpg",
+      "source_sha256": "d4626968eaff9d42a9c4af5d292a8239df6cdf540ded58229592d021820805ef",
+      "source_dimensions": [
+        1024,
+        885
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        732.72,
+        204.84,
+        29.08,
+        39.38
+      ],
+      "detector_score": 0.7533,
+      "crop_xyxy": [
+        715,
+        193,
+        779,
+        257
+      ],
+      "crop_rgb_sha256": "f43e1c35cc0a54e75173b85807e9939da9974ed90cb34bd11157e0bdf46c5d23"
+    },
+    {
+      "id": "real_15",
+      "tier": "small",
+      "source_file": "36_Football_americanfootball_ball_36_807.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/36_Football_americanfootball_ball_36_807.jpg",
+      "source_sha256": "8c3e6f9b47bc4a062e326a68dbc38128bd5752dfe1274fe3293792ada2031260",
+      "source_dimensions": [
+        1024,
+        741
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        533.36,
+        247.64,
+        32.07,
+        41.67
+      ],
+      "detector_score": 0.8954,
+      "crop_xyxy": [
+        517,
+        236,
+        581,
+        300
+      ],
+      "crop_rgb_sha256": "096e6c9944fab8cdd3f153f65f017dc8542b6c8ff94686f649a2f14ffcd75ebe"
+    },
+    {
+      "id": "real_16",
+      "tier": "small",
+      "source_file": "0_Parade_Parade_0_145.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/0_Parade_Parade_0_145.jpg",
+      "source_sha256": "95f46d68886198264eb8151c0010f133f95685b8650dafef2d9b3a63b0c9f87a",
+      "source_dimensions": [
+        1024,
+        682
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        211.24,
+        6.48,
+        34.71,
+        42.03
+      ],
+      "detector_score": 0.8978,
+      "crop_xyxy": [
+        197,
+        0,
+        261,
+        64
+      ],
+      "crop_rgb_sha256": "3ae3992918e1ded5efffcf95f622eebab5e50bfc0eb094981a480ef463870dbc"
+    },
+    {
+      "id": "real_17",
+      "tier": "small",
+      "source_file": "2_Demonstration_Political_Rally_2_667.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/2_Demonstration_Political_Rally_2_667.jpg",
+      "source_sha256": "171f1989a0a747d048937490357b6e4b32b219728db86bc17571d5331f47c792",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        133.66,
+        23.68,
+        24.11,
+        31.86
+      ],
+      "detector_score": 0.8926,
+      "crop_xyxy": [
+        114,
+        8,
+        178,
+        72
+      ],
+      "crop_rgb_sha256": "5781b17298115a8d69d95a46e72abe138742d496799254f285d1e1f38619178d"
+    },
+    {
+      "id": "real_18",
+      "tier": "small",
+      "source_file": "36_Football_americanfootball_ball_36_807.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/36_Football_americanfootball_ball_36_807.jpg",
+      "source_sha256": "8c3e6f9b47bc4a062e326a68dbc38128bd5752dfe1274fe3293792ada2031260",
+      "source_dimensions": [
+        1024,
+        741
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        456.93,
+        230.19,
+        34.28,
+        43.76
+      ],
+      "detector_score": 0.9008,
+      "crop_xyxy": [
+        442,
+        220,
+        506,
+        284
+      ],
+      "crop_rgb_sha256": "afb46a587509d50bfdeb62e23d2b7fc82ecb06e165f3739553d194a71053de69"
+    },
+    {
+      "id": "real_19",
+      "tier": "small",
+      "source_file": "50_Celebration_Or_Party_houseparty_50_133.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/50_Celebration_Or_Party_houseparty_50_133.jpg",
+      "source_sha256": "f28490b17cb8f4d0b8083c6f009afb8b93fa3d144b9726a53618974fc30058d7",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        470.3,
+        276.51,
+        30.3,
+        40.0
+      ],
+      "detector_score": 0.8862,
+      "crop_xyxy": [
+        453,
+        265,
+        517,
+        329
+      ],
+      "crop_rgb_sha256": "5ec341e3e121a5a0d3626fa2e9e154f45634a75bf8448310bee6d799c6b0ffda"
+    },
+    {
+      "id": "real_20",
+      "tier": "medium",
+      "source_file": "21_Festival_Festival_21_678.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/21_Festival_Festival_21_678.jpg",
+      "source_sha256": "30fb85cee7e7595498a926f8067b574ffa924f42be4e89c5da79bf7e9e0ff12e",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        813.33,
+        1.22,
+        44.97,
+        54.78
+      ],
+      "detector_score": 0.8917,
+      "crop_xyxy": [
+        804,
+        0,
+        868,
+        64
+      ],
+      "crop_rgb_sha256": "41ce5cd716eb55ce748ebe2d5db0ab2dfb8edb6d4866ff3bbee1d47927034751"
+    },
+    {
+      "id": "real_21",
+      "tier": "medium",
+      "source_file": "40_Gymnastics_Gymnastics_40_388.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/40_Gymnastics_Gymnastics_40_388.jpg",
+      "source_sha256": "984bd6656e3629f79b85281ce3221b859ea71857e9cac00c4bf24669c4b60ce1",
+      "source_dimensions": [
+        1024,
+        771
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        541.84,
+        126.86,
+        40.87,
+        54.71
+      ],
+      "detector_score": 0.9305,
+      "crop_xyxy": [
+        530,
+        122,
+        594,
+        186
+      ],
+      "crop_rgb_sha256": "f0b2ebb310782d6e60025b2ea80e779cff5117f3b69f05ae1d51ecff7429fc5a"
+    },
+    {
+      "id": "real_22",
+      "tier": "medium",
+      "source_file": "43_Row_Boat_Canoe_43_822.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/43_Row_Boat_Canoe_43_822.jpg",
+      "source_sha256": "d906c29595ab2c76214033305777810ed31aca6591fa53744f86883017291668",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        367.76,
+        82.07,
+        41.8,
+        54.51
+      ],
+      "detector_score": 0.8788,
+      "crop_xyxy": [
+        357,
+        77,
+        421,
+        141
+      ],
+      "crop_rgb_sha256": "a9b60f7cce20e53553aa3af1d12e4318c54c899991fd75edd839ed9181ed9a91"
+    },
+    {
+      "id": "real_23",
+      "tier": "medium",
+      "source_file": "43_Row_Boat_Canoe_43_822.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/43_Row_Boat_Canoe_43_822.jpg",
+      "source_sha256": "d906c29595ab2c76214033305777810ed31aca6591fa53744f86883017291668",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        363.58,
+        129.56,
+        39.87,
+        48.4
+      ],
+      "detector_score": 0.8741,
+      "crop_xyxy": [
+        352,
+        122,
+        416,
+        186
+      ],
+      "crop_rgb_sha256": "fc594fd287065bed1b402fad8af7c27634766a6ff54e5c5acdba20cab14cd935"
+    },
+    {
+      "id": "real_24",
+      "tier": "medium",
+      "source_file": "9_Press_Conference_Press_Conference_9_91.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/9_Press_Conference_Press_Conference_9_91.jpg",
+      "source_sha256": "1aad53d47e74c5658972a1f58c69a0a95ec5d975cab3361d62b25e48762d5493",
+      "source_dimensions": [
+        1024,
+        576
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        772.65,
+        155.84,
+        48.52,
+        60.28
+      ],
+      "detector_score": 0.9351,
+      "crop_xyxy": [
+        765,
+        154,
+        829,
+        218
+      ],
+      "crop_rgb_sha256": "8018b665e53811792b96ac332ec068d54ec9fd822437c12f02ef8a969be142d2"
+    },
+    {
+      "id": "real_25",
+      "tier": "medium",
+      "source_file": "2_Demonstration_Demonstrators_2_61.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/2_Demonstration_Demonstrators_2_61.jpg",
+      "source_sha256": "65a6511ace055c1cbcf4e0138461a16016d383c438b56930ca2a45df9bdcf61f",
+      "source_dimensions": [
+        1024,
+        676
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        395.86,
+        187.88,
+        36.6,
+        49.64
+      ],
+      "detector_score": 0.9194,
+      "crop_xyxy": [
+        382,
+        181,
+        446,
+        245
+      ],
+      "crop_rgb_sha256": "c3e39be0955f4b0a682eac2ab330bfc7986db8ee41ce643bcbd401be1aa4e9c0"
+    },
+    {
+      "id": "real_26",
+      "tier": "medium",
+      "source_file": "57_Angler_peoplefishing_57_303.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/57_Angler_peoplefishing_57_303.jpg",
+      "source_sha256": "161eb38c751f77b6a9acbd248fda3d79790e61cc31d2d98b18fedaf916450f4d",
+      "source_dimensions": [
+        1024,
+        576
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        279.03,
+        52.55,
+        38.61,
+        52.0
+      ],
+      "detector_score": 0.8072,
+      "crop_xyxy": [
+        266,
+        47,
+        330,
+        111
+      ],
+      "crop_rgb_sha256": "cf4670a979b6fc3b7740e3ef335d236bf2fb05681ee27817e3b3c84fce5edeff"
+    },
+    {
+      "id": "real_27",
+      "tier": "medium",
+      "source_file": "0_Parade_Parade_0_912.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/0_Parade_Parade_0_912.jpg",
+      "source_sha256": "10ea7837bdc880d600d2cb4e4a0687b8da5bc40f0b13473b80596cb6ec06fcb2",
+      "source_dimensions": [
+        1024,
+        681
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        636.76,
+        260.76,
+        34.18,
+        51.45
+      ],
+      "detector_score": 0.8861,
+      "crop_xyxy": [
+        622,
+        254,
+        686,
+        318
+      ],
+      "crop_rgb_sha256": "b592681af600c8053dd0d8909c3b75c6b44ec928f38dfa1e31a30ead8d9c2a8e"
+    },
+    {
+      "id": "real_28",
+      "tier": "medium",
+      "source_file": "21_Festival_Festival_21_678.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/21_Festival_Festival_21_678.jpg",
+      "source_sha256": "30fb85cee7e7595498a926f8067b574ffa924f42be4e89c5da79bf7e9e0ff12e",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        326.33,
+        204.98,
+        53.32,
+        62.66
+      ],
+      "detector_score": 0.8519,
+      "crop_xyxy": [
+        321,
+        204,
+        385,
+        268
+      ],
+      "crop_rgb_sha256": "2c89be3231ddae1c6e80053b8eda564d4967d7492eb63b50b6ebc11f35b1b959"
+    },
+    {
+      "id": "real_29",
+      "tier": "medium",
+      "source_file": "28_Sports_Fan_Sports_Fan_28_890.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/28_Sports_Fan_Sports_Fan_28_890.jpg",
+      "source_sha256": "6e4d35a3f2700091926cd242108c6d20de2af9bb69227dd106b63d6b78376f3f",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        984.03,
+        600.26,
+        37.4,
+        48.1
+      ],
+      "detector_score": 0.9038,
+      "crop_xyxy": [
+        960,
+        592,
+        1024,
+        656
+      ],
+      "crop_rgb_sha256": "277d2e46f07e0385fd8943e8238125d3ae89ff4b8a5c961e35935d873715cadb"
+    },
+    {
+      "id": "real_30",
+      "tier": "medium",
+      "source_file": "37_Soccer_soccer_ball_37_425.jpg",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/37_Soccer_soccer_ball_37_425.jpg",
+      "source_sha256": "57e7fbfdabc412d9ee880115d00b84e612ad00718aab921d4e20ac2f39fe76e6",
+      "source_dimensions": [
+        1024,
+        576
+      ],
+      "license": "CC BY-NC-ND 4.0",
+      "face_bbox_xywh": [
+        603.44,
+        91.35,
+        30.5,
+        49.72
+      ],
+      "detector_score": 0.8607,
+      "crop_xyxy": [
+        587,
+        84,
+        651,
+        148
+      ],
+      "crop_rgb_sha256": "a831d41ca92a2169822b735c9574080a1d1d1ce58abead8438fbe089e90d7e29"
+    }
+  ]
+}

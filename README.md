@@ -8,7 +8,7 @@ This repository implements a reproducible 4x Face Super-Resolution (Face SR) sys
 ### Scope and Constraints
 - **Core scope:** The MVP compares CNN architectures trained from scratch with PyTorch. Phase E adds a stronger FaceSwinIR model trained from scratch. No diffusion, GAN, Stable Diffusion, or LoRA.
 - **Task:** 4x aligned face SR: RGB LR 64×64 → RGB SR 256×256. Face detection and alignment are assumed upstream and outside core scope.
-- **Current Milestone:** Phase E4b completed. The MVP Milestone D artifacts remain available; FaceSwinIR EMA at step 30,000 has a separate final test comparison and a local Gradio demo.
+- **Current Milestone:** Phase E4c real-LR technical evaluation is prepared; blind human ratings are pending. The MVP Milestone D artifacts remain available; FaceSwinIR EMA at step 30,000 has a separate final test comparison and a local Gradio demo.
 
 ## Setup and Installation
 
@@ -222,6 +222,33 @@ The FaceSwinIR EMA checkpoint was selected on validation and frozen before this 
 FaceSwinIR EMA exceeds ResidualSmall by **0.5633 dB** PSNR (paired bootstrap 95% CI `[0.5528, 0.5737]`, 2,812/2,824 images higher) and FaceAttnSR by **0.5733 dB** (`[0.5629, 0.5839]`). These are test-set results for one training seed and the synthetic Track A degradation. FaceSwinIR has substantially more parameters and compute than either CNN, so this comparison does not isolate the effect of attention or establish a compute-matched architectural improvement.
 
 Local artifacts (downloaded from Modal, ignored by Git): [summary](runs/phase_e4b_test/summary.json), [per-image CSV](runs/phase_e4b_test/test_metrics.csv), [comparison grid](runs/phase_e4b_test/visual_comparison_grid.png), and [runtime](runs/phase_e4b_test/runtime.json). The guarded runner is `tools/modal_phase_e4b_test.py`; it refuses to evaluate again while the final summary exists on the volume.
+
+## Phase E4c: exploratory real-LR evaluation
+
+`tools/real_lr_e4c_manifest.json` freezes 30 native-pixel `64×64` face crops from 20 distinct scene images in the WIDER FACE **calibration subset** hosted by [OVT-NPU](https://huggingface.co/datasets/OVT-NPU/Widerface_small). Faces span approximately 15–63 pixels in the source scene. The crop is copied directly from the downloaded JPEG: this project does not resize or synthetically degrade it. These images are outside CelebAMask-HQ. There is no paired HR reference, so **PSNR/SSIM are not computed**. The mirror's CC BY-NC-ND 4.0 terms limit this to local, noncommercial evaluation; do not publish modified image assets from this set.
+
+```bash
+# Download the 20 source JPEGs, verify SHA-256, and recreate 30 crops outside Git.
+PYTHONPATH=src:. python tools/prepare_real_lr_e4c.py
+
+# Run Bicubic, ResidualSmall, and the frozen FaceSwinIR EMA checkpoint on CPU.
+PYTHONPATH=src:. python tools/evaluate_real_lr_e4c.py project
+
+# Optional: in an isolated Python 3.10 environment with BasicSR 1.4.2,
+# GFPGAN 1.3.8, facexlib 0.3.0, torch 2.0.1, and torchvision 0.15.2,
+# download the official reference weights, then run:
+mkdir -p runs/real_lr_e4c/models
+curl -L https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth -o runs/real_lr_e4c/models/RealESRGAN_x4plus.pth
+curl -L https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.3.pth -o runs/real_lr_e4c/models/GFPGANv1.3.pth
+PYTHONPATH=src:.:runs/real_lr_e4c/vendor python tools/evaluate_real_lr_e4c.py references
+
+# Shuffle five output methods into A–E panels for a human review.
+PYTHONPATH=src:. python tools/evaluate_real_lr_e4c.py blind
+```
+
+Results and reviewer sheets are in `runs/real_lr_e4c/`. Share only the `blind_review/` directory with reviewers; keep `runs/real_lr_e4c/answer_key.csv` separate until ratings are complete. Ask reviewers which output is clearest, most faithful to visible LR geometry, and has the fewest artifacts. GFPGAN receives the same `64×64` crop resized to its required `512×512` input, but the crop is **not landmark aligned**; its result is an exploratory stress test rather than a fair measure of fully configured GFPGAN. All image assets, third-party weights, and checkpoints remain ignored by Git. The current real-LR test measures visual usability, not quantitative restoration accuracy or identity preservation.
+
+Local CPU run: all 30 samples yielded `256×256` outputs for all five methods. Mean time per crop was 0.723 s for both project models together, 0.458 s for Real-ESRGAN, and 1.708 s for the GFPGAN probe (four CPU threads). In manual inspection, FaceSwinIR often remained close to Bicubic on these real crops; Real-ESRGAN produced much sharper but sometimes invented details, while the unaligned GFPGAN probe could markedly alter facial features. These are observations, not blinded reviewer scores. See the [native-LR contact sheet](runs/real_lr_e4c/native_lr_contact_sheet.png), [six named comparisons](runs/real_lr_e4c/named_overview_6.png), and [blind review sheets](runs/real_lr_e4c/blind_review/).
 
 ## Dataset Instructions (Real Data Execution)
 CelebAMask-HQ dataset images and masks are non-commercial and must not be committed to Git. See [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md) for data acquisition and setup details.
