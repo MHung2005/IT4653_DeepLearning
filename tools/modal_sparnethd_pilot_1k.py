@@ -218,7 +218,8 @@ def _run_pilot_1k(out_dir: Path, git_commit: str) -> Dict[str, Any]:
         init_mode = f"resumed_from_{resume_path.name}"
     else:
         print(f"[Fresh Initialization] Initializing model strictly from E3 EMA weights (step 0)...")
-        apply_ema_initialization(model, source_ckpt)
+        init_meta = apply_ema_initialization(model, cfg, source_ckpt)
+        assert init_meta["source_step"] == 30000, f"Expected step 30000, got {init_meta['source_step']}"
         # Update fresh EMA to mirror initialized weights
         ema.ema_model.load_state_dict(model.state_dict(), strict=True)
         start_step = 0
