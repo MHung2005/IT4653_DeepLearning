@@ -173,6 +173,51 @@ def test_frozen_benchmark_strict_validation(tmp_path):
             manifest_path=manifest_path,
         )
 
+    # 6. Duplicate ID raises ValueError
+    dup_id_json = tmp_path / "dup_id.json"
+    dup_id_data = dict(data)
+    dup_id_data["selected_ids"] = list(dup_id_data["selected_ids"])
+    dup_id_data["selected_ids"][1] = dup_id_data["selected_ids"][0]
+    with open(dup_id_json, "w", encoding="utf-8") as f:
+        json.dump(dup_id_data, f)
+
+    with pytest.raises(ValueError, match="Duplicate IDs detected"):
+        load_and_validate_frozen_benchmark(
+            benchmark_json_path=dup_id_json,
+            manifest_path=manifest_path,
+        )
+
+    # 7. Replacing one val ID with another val ID raises ValueError (breaks exact deterministic hash order)
+    val_ids_all = [int(r.image_id) for r in rows if r.split == "val"]
+    unselected_val_id = next(i for i in val_ids_all if i not in set(data["selected_ids"]))
+    subst_val_json = tmp_path / "subst_val.json"
+    subst_val_data = dict(data)
+    subst_val_data["selected_ids"] = list(subst_val_data["selected_ids"])
+    subst_val_data["selected_ids"][0] = unselected_val_id
+    with open(subst_val_json, "w", encoding="utf-8") as f:
+        json.dump(subst_val_data, f)
+
+    with pytest.raises(ValueError, match="do not match the exact deterministic hash ranking order"):
+        load_and_validate_frozen_benchmark(
+            benchmark_json_path=subst_val_json,
+            manifest_path=manifest_path,
+        )
+
+    # 8. Modifying a preset configuration in JSON raises ValueError
+    tampered_preset_json = tmp_path / "tampered_preset.json"
+    t_preset_data = dict(data)
+    import copy
+    t_preset_data["preset_configurations"] = copy.deepcopy(t_preset_data["preset_configurations"])
+    t_preset_data["preset_configurations"]["sparnethd_mild"]["noise_sigma_range"] = [0.0, 99.0]
+    with open(tampered_preset_json, "w", encoding="utf-8") as f:
+        json.dump(t_preset_data, f)
+
+    with pytest.raises(ValueError, match="preset_configurations mismatch"):
+        load_and_validate_frozen_benchmark(
+            benchmark_json_path=tampered_preset_json,
+            manifest_path=manifest_path,
+        )
+
 
 def test_comparison_strip_rendering():
     from PIL import Image

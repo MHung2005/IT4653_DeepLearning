@@ -440,6 +440,11 @@ def _run_pilot_1k(out_dir: Path, git_commit: str) -> Dict[str, Any]:
     assert saved_dict["manifest_checksum"] == manifest_checksum
     print("  [Verification] Checkpoint step 1000 reloaded strictly (model and EMA).")
 
+    # Read baseline metrics dynamically from source E3 checkpoint metadata
+    e3_ckpt_dict = torch.load(source_ckpt, map_location="cpu", weights_only=False)
+    e3_full_val_psnr = float(e3_ckpt_dict.get("val_psnr") or e3_ckpt_dict.get("best_val_psnr"))
+    e3_full_val_ssim = float(e3_ckpt_dict.get("val_ssim")) if e3_ckpt_dict.get("val_ssim") is not None else None
+
     # 8. Compute Estimates and Summary Report
     a10_hourly_rate = 1.10
     a10_rate_per_sec = a10_hourly_rate / 3600.0
@@ -479,8 +484,8 @@ def _run_pilot_1k(out_dir: Path, git_commit: str) -> Dict[str, Any]:
             "raw_ssim": round(val_raw_ssim, 4),
             "ema_psnr": round(val_ema_psnr, 4),
             "ema_ssim": round(val_ema_ssim, 4),
-            "e3_full_val_ema_psnr": 31.5413,
-            "delta_psnr_vs_e3_full_val": round(val_ema_psnr - 31.5413, 4),
+            "e3_full_val_ema_psnr": round(e3_full_val_psnr, 6),
+            "delta_psnr_vs_e3_full_val": round(val_ema_psnr - e3_full_val_psnr, 4),
         },
         "loss_summary": {
             "initial_loss_step_1": round(losses[0], 5),

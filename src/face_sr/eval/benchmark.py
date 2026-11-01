@@ -119,6 +119,10 @@ def load_and_validate_frozen_benchmark(
         raise ValueError(
             f"Frozen benchmark sample count mismatch! Expected {expected_num_samples}, found {len(selected_ids)} in {p}"
         )
+    if len(set(selected_ids)) != len(selected_ids):
+        raise ValueError(
+            f"Duplicate IDs detected in frozen benchmark! Found {len(selected_ids)} total but only {len(set(selected_ids))} unique in {p}"
+        )
     if data.get("num_selected") != expected_num_samples:
         raise ValueError(
             f"Frozen benchmark metadata 'num_selected' mismatch! Expected {expected_num_samples}, found {data.get('num_selected')}"
@@ -135,6 +139,13 @@ def load_and_validate_frozen_benchmark(
         raise ValueError(
             f"Frozen benchmark presets mismatch! Expected {exp_presets}, found {data.get('benchmark_presets')}"
         )
+
+    stored_preset_configs = data.get("preset_configurations")
+    if stored_preset_configs is not None:
+        if stored_preset_configs != SPARNETHD_BENCHMARK_PRESETS:
+            raise ValueError(
+                f"Frozen benchmark preset_configurations mismatch! Stored: {stored_preset_configs}, Expected: {SPARNETHD_BENCHMARK_PRESETS}"
+            )
 
     if manifest_path is not None:
         m_path = Path(manifest_path)
@@ -160,6 +171,18 @@ def load_and_validate_frozen_benchmark(
                     f"CRITICAL: Benchmark image_id {img_id} belongs to split '{id_split}', expected '{expected_split}'! "
                     "Benchmark must strictly contain validation samples only."
                 )
+
+        # Strictly verify exact ID list and ranking order from manifest + seed
+        expected_ids, _ = select_deterministic_validation_ids(
+            manifest_path=m_path,
+            seed=expected_seed,
+            num_samples=expected_num_samples,
+        )
+        if selected_ids != expected_ids:
+            raise ValueError(
+                f"Frozen benchmark IDs or ordering mismatch! The IDs in {p} do not match the exact "
+                f"deterministic hash ranking order computed from manifest + seed={expected_seed}."
+            )
 
     return selected_ids, data
 
