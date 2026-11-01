@@ -6,9 +6,9 @@ MVP Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (v2.0 source of truth
 This repository implements a reproducible 4x Face Super-Resolution (Face SR) system targeting aligned face images (RGB 64×64 → RGB 256×256).
 
 ### Scope and Constraints
-- **Core scope:** CNN architectures trained from scratch with PyTorch. No diffusion, GAN, Stable Diffusion, or LoRA.
+- **Core scope:** The MVP compares CNN architectures trained from scratch with PyTorch. Phase E adds a stronger FaceSwinIR model trained from scratch. No diffusion, GAN, Stable Diffusion, or LoRA.
 - **Task:** 4x aligned face SR: RGB LR 64×64 → RGB SR 256×256. Face detection and alignment are assumed upstream and outside core scope.
-- **Current Milestone:** Milestone D completed. Full 30,000-step training from scratch on CelebAMask-HQ, single-pass test-set evaluation (2,824 images), per-image CSV, summary metrics, and visual comparison grids are verified. Project MVP objectives are fully achieved.
+- **Current Milestone:** Phase E4b completed. The MVP Milestone D artifacts remain available; FaceSwinIR EMA at step 30,000 has a separate final test comparison and a local Gradio demo.
 
 ## Setup and Installation
 
@@ -207,6 +207,21 @@ python demo/phase_e_app.py --device cpu --port 7860
 ```
 
 If CUDA is available, omit `--device cpu` to use the GPU. When the real dataset and manifest are present, the UI lists six deterministic validation examples. To present without a live UI, open `runs/phase_e3_30k/val_examples/val_comparison_grid.png`. Dataset images, derived images, and checkpoints under `data/` and `runs/` must stay out of Git. SR may invent facial details and should be treated as a technical illustration.
+
+## Phase E4b: Frozen final test comparison
+
+The FaceSwinIR EMA checkpoint was selected on validation and frozen before this test run (step 30,000; SHA-256 `40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323`). Commit `b8a57cd` fixed the evaluator before the Modal run. The evaluation used the `test` split (2,824 unique image IDs), Track A bicubic antialias degradation, RGB PSNR/SSIM with `crop_border=4`, and one pass over all images. Six visual IDs were selected by a model-independent SHA-256 rank before inference. The run used an NVIDIA A10 on Modal and took 246.39 seconds total, with 1.469 GiB peak GPU memory reserved.
+
+| Method | Parameters | Test PSNR (dB) | Test SSIM |
+|---|---:|---:|---:|
+| Bicubic | 0 | 28.4880 | 0.8241 |
+| ResidualSmall | 439,109 | 31.2664 | 0.8786 |
+| FaceAttnSR | 441,707 | 31.2564 | 0.8785 |
+| **FaceSwinIR EMA** | **11,900,199** | **31.8298** | **0.8874** |
+
+FaceSwinIR EMA exceeds ResidualSmall by **0.5633 dB** PSNR (paired bootstrap 95% CI `[0.5528, 0.5737]`, 2,812/2,824 images higher) and FaceAttnSR by **0.5733 dB** (`[0.5629, 0.5839]`). These are test-set results for one training seed and the synthetic Track A degradation. FaceSwinIR has substantially more parameters and compute than either CNN, so this comparison does not isolate the effect of attention or establish a compute-matched architectural improvement.
+
+Local artifacts (downloaded from Modal, ignored by Git): [summary](runs/phase_e4b_test/summary.json), [per-image CSV](runs/phase_e4b_test/test_metrics.csv), [comparison grid](runs/phase_e4b_test/visual_comparison_grid.png), and [runtime](runs/phase_e4b_test/runtime.json). The guarded runner is `tools/modal_phase_e4b_test.py`; it refuses to evaluate again while the final summary exists on the volume.
 
 ## Dataset Instructions (Real Data Execution)
 CelebAMask-HQ dataset images and masks are non-commercial and must not be committed to Git. See [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md) for data acquisition and setup details.
