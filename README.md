@@ -187,8 +187,26 @@ python tools/evaluate_milestone_d.py \
    - Thư mục ảnh đối chứng đơn lẻ: [`runs/milestone_d/comparisons/`](runs/milestone_d/comparisons/)
 4. **Hạn chế nghiên cứu:** Toàn bộ kết quả đối chứng hiện chỉ được thực hiện trên một training seed duy nhất (seed 42). Cần huấn luyện lặp lại với nhiều random seeds khác nhau trong các nghiên cứu tiếp theo để có kết luận khái quát toàn diện.
 
+## Phase E4a: FaceSwinIR EMA demo
 
+The separate Gradio entrypoint `demo/phase_e_app.py` compares LR, Bicubic, ResidualSmall, and the validation-selected FaceSwinIR EMA checkpoint. The original Milestone C demo stays available. Use an aligned face crop: LR `64×64`, HR `256×256`, or a larger square HR image (resized to `256×256` before Track A degradation). This demo does not detect or align faces. HR and PSNR appear only when an HR input is supplied; PSNR is RGB with `crop_border=4`.
 
+Required local checkpoints:
+
+- `runs/final_baseline/best.pt`
+- `runs/phase_e3_30k/best.pt` (step 30,000, EMA, SHA-256 `40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323`)
+
+From the repository root in the installed environment:
+
+```bash
+# Verify the real checkpoints on CPU without opening a browser.
+python demo/phase_e_app.py --device cpu --headless-verify
+
+# Launch the demo locally; visit http://127.0.0.1:7860.
+python demo/phase_e_app.py --device cpu --port 7860
+```
+
+If CUDA is available, omit `--device cpu` to use the GPU. When the real dataset and manifest are present, the UI lists six deterministic validation examples. To present without a live UI, open `runs/phase_e3_30k/val_examples/val_comparison_grid.png`. Dataset images, derived images, and checkpoints under `data/` and `runs/` must stay out of Git. SR may invent facial details and should be treated as a technical illustration.
 
 ## Dataset Instructions (Real Data Execution)
 CelebAMask-HQ dataset images and masks are non-commercial and must not be committed to Git. See [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md) for data acquisition and setup details.
