@@ -424,7 +424,7 @@ def project(items: list[dict], root: Path, threads: int) -> None:
         sample_dir.mkdir(parents=True, exist_ok=True)
         with Image.open(root / "crops" / f"{item['id']}.png") as image:
             start = time.perf_counter()
-            lr_preview, bicubic, residual, swinir, hr, _ = engine.process_image(image)
+            lr_preview, bicubic, residual, swinir, _, hr, _ = engine.process_image(image)
             times.append(time.perf_counter() - start)
         if hr is not None:
             raise RuntimeError("Real LR must have no HR reference or PSNR")

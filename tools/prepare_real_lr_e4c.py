@@ -17,9 +17,13 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def prepare(manifest_path: Path, output_dir: Path, offline: bool = False) -> None:
+def prepare(
+    manifest_path: Path, output_dir: Path, offline: bool = False,
+    source_dir: Path | None = None,
+) -> None:
     manifest = json.loads(manifest_path.read_text())
-    sources = output_dir / "sources"
+    crop_size = manifest.get("crop_size", 64)
+    sources = source_dir or output_dir / "sources"
     crops = output_dir / "crops"
     sources.mkdir(parents=True, exist_ok=True)
     crops.mkdir(parents=True, exist_ok=True)
@@ -45,8 +49,8 @@ def prepare(manifest_path: Path, output_dir: Path, offline: bool = False) -> Non
             if list(image.size) != item["source_dimensions"]:
                 raise ValueError(f"Source dimensions changed: {source}")
             box = item["crop_xyxy"]
-            if box[2] - box[0] != 64 or box[3] - box[1] != 64:
-                raise ValueError(f"Expected native 64×64 crop: {item['id']}")
+            if box[2] - box[0] != crop_size or box[3] - box[1] != crop_size:
+                raise ValueError(f"Expected native {crop_size}×{crop_size} crop: {item['id']}")
             crop = image.convert("RGB").crop(tuple(box))
             if hashlib.sha256(crop.tobytes()).hexdigest() != item["crop_rgb_sha256"]:
                 raise ValueError(f"Native LR pixel checksum mismatch: {item['id']}")
@@ -59,9 +63,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=Path("tools/real_lr_e4c_manifest.json"))
     parser.add_argument("--out-dir", type=Path, default=Path("runs/real_lr_e4c"))
+    parser.add_argument("--source-dir", type=Path, help="Reuse already downloaded source images")
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
-    prepare(args.manifest, args.out_dir, args.offline)
+    prepare(args.manifest, args.out_dir, args.offline, args.source_dir)
 
 
 if __name__ == "__main__":

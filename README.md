@@ -187,14 +187,15 @@ python tools/evaluate_milestone_d.py \
    - Thư mục ảnh đối chứng đơn lẻ: [`runs/milestone_d/comparisons/`](runs/milestone_d/comparisons/)
 4. **Hạn chế nghiên cứu:** Toàn bộ kết quả đối chứng hiện chỉ được thực hiện trên một training seed duy nhất (seed 42). Cần huấn luyện lặp lại với nhiều random seeds khác nhau trong các nghiên cứu tiếp theo để có kết luận khái quát toàn diện.
 
-## Phase E4a: FaceSwinIR EMA demo
+## FaceSwinIR EMA demo: E3 and fine-tune 5k
 
-The separate Gradio entrypoint `demo/phase_e_app.py` compares LR, Bicubic, ResidualSmall, and the validation-selected FaceSwinIR EMA checkpoint. The original Milestone C demo stays available. Use an aligned face crop: LR `64×64`, HR `256×256`, or a larger square HR image (resized to `256×256` before Track A degradation). This demo does not detect or align faces. HR and PSNR appear only when an HR input is supplied; PSNR is RGB with `crop_border=4`.
+The separate Gradio entrypoint `demo/phase_e_app.py` compares LR, Bicubic, ResidualSmall, E3 EMA, and fine-tune 5k EMA. The original Milestone C demo stays available. For a native LR face crop, use `64×64` or `128×128`: the models return `256×256` or `512×512`, respectively. The UI presents fine-tune 5k as the main result for real LR, with E3 for comparison. An HR `256×256` image, or a larger square HR image resized to `256×256`, is degraded with Track A before either model sees it. The demo does not detect or align faces. HR and PSNR appear only when an HR input is supplied; PSNR is RGB with `crop_border=4`.
 
 Required local checkpoints:
 
 - `runs/final_baseline/best.pt`
 - `runs/phase_e3_30k/best.pt` (step 30,000, EMA, SHA-256 `40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323`)
+- `runs/phase_e4_finetune_5k/checkpoint_step_5000.pt` (step 5,000, EMA, SHA-256 `7b8ef3632ffc71337b7bd7c5763b41d32c970703af7968d039fb0bc1ab3a08da`)
 
 From the repository root in the installed environment:
 
@@ -206,7 +207,13 @@ python demo/phase_e_app.py --device cpu --headless-verify
 python demo/phase_e_app.py --device cpu --port 7860
 ```
 
-If CUDA is available, omit `--device cpu` to use the GPU. When the real dataset and manifest are present, the UI lists six deterministic validation examples. To present without a live UI, open `runs/phase_e3_30k/val_examples/val_comparison_grid.png`. Dataset images, derived images, and checkpoints under `data/` and `runs/` must stay out of Git. SR may invent facial details and should be treated as a technical illustration.
+If CUDA is available, omit `--device cpu` to use the GPU. When local data is present, the UI lists native LR examples and six deterministic validation examples. Five additional native `128×128` crops can be reproduced from already downloaded WIDER FACE source images (metadata and attribution in `tools/real_lr_native128_extra_manifest.json`):
+
+```bash
+python tools/prepare_real_lr_e4c.py --manifest tools/real_lr_native128_extra_manifest.json --out-dir runs/real_lr_e4c/native128_extra --source-dir runs/real_lr_e4c/sources --offline
+```
+
+For a static comparison, open `runs/real_lr_e4c/native128_extra/comparison_grid.png` or the earlier `runs/real_lr_e4c/native128_practical/e3_vs_5k/comparison_page_1.png`. The extra crops were selected from LR inputs before inference and have no HR reference; their WIDER FACE source license is recorded in the manifest. Keep source and derived images, checkpoints, and dataset files outside Git. Fine-tune 5k can clean compression and noise, but heavily blurred faces may remain blurry and SR can invent facial details.
 
 ## Phase E4b: Frozen final test comparison
 
@@ -250,7 +257,7 @@ Results and reviewer sheets are in `runs/real_lr_e4c/`. Share only the `blind_re
 
 Local CPU run: all 30 samples yielded `256×256` outputs for all five methods. Mean time per crop was 0.723 s for both project models together, 0.458 s for Real-ESRGAN, and 1.708 s for the GFPGAN probe (four CPU threads). In manual inspection, FaceSwinIR often remained close to Bicubic on these real crops; Real-ESRGAN produced much sharper but sometimes invented details, while the unaligned GFPGAN probe could markedly alter facial features. These are observations, not blinded reviewer scores. See the [native-LR contact sheet](runs/real_lr_e4c/native_lr_contact_sheet.png), [six named comparisons](runs/real_lr_e4c/named_overview_6.png), and [blind review sheets](runs/real_lr_e4c/blind_review/).
 
-The 64×64 set is a **stress test** with many severely blurred or occluded faces, not a representative application sample. A follow-up used ten native `128×128` crops chosen from more legible input scenes before inference; the fully convolutional models returned `512×512` outputs. FaceSwinIR still looked close to Bicubic in this exploratory run, while Real-ESRGAN looked sharper with unverified fine details. The current Gradio entrypoint accepts only `64×64` LR, so these larger crops were evaluated directly through the models. See the [128×128 follow-up report](runs/real_lr_e4c/native128_practical/REPORT.md) and [comparison pages](runs/real_lr_e4c/native128_practical/five_methods_page_1.png). No HR reference or PSNR exists for this follow-up either.
+The 64×64 set is a **stress test** with many severely blurred or occluded faces, not a representative application sample. A follow-up used ten native `128×128` crops chosen from more legible input scenes before inference; the fully convolutional models returned `512×512` outputs. FaceSwinIR E3 looked close to Bicubic in this exploratory run, while Real-ESRGAN looked sharper with unverified fine details. The Gradio demo now accepts these larger LR crops and compares E3 with the fine-tune 5k model. See the [128×128 follow-up report](runs/real_lr_e4c/native128_practical/REPORT.md) and [E3 versus 5k comparison pages](runs/real_lr_e4c/native128_practical/e3_vs_5k/comparison_page_1.png). No HR reference or PSNR exists for this follow-up either.
 
 ## Experimental SPARNetHD-style fine-tuning
 

@@ -1,0 +1,126 @@
+{
+  "protocol": "Five additional native 128x128 face crops selected from LR inputs before any model inference; no resizing or synthetic degradation; external WIDER FACE source images, not CelebA-HQ",
+  "crop_size": 128,
+  "items": [
+    {
+      "id": "native128_extra_01",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/28_Sports_Fan_Sports_Fan_28_890.jpg",
+      "source_file": "28_Sports_Fan_Sports_Fan_28_890.jpg",
+      "source_sha256": "6e4d35a3f2700091926cd242108c6d20de2af9bb69227dd106b63d6b78376f3f",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "crop_xyxy": [
+        885,
+        216,
+        1013,
+        344
+      ],
+      "crop_rgb_sha256": "729da57c56cd65a25af3b1c86e454c88a737b4359faee389f19012b6683f6b46",
+      "face_bbox_xywh": [
+        904.91,
+        222.3,
+        88.95,
+        115.89
+      ],
+      "license": "CC BY-NC-ND 4.0"
+    },
+    {
+      "id": "native128_extra_02",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/2_Demonstration_Political_Rally_2_667.jpg",
+      "source_file": "2_Demonstration_Political_Rally_2_667.jpg",
+      "source_sha256": "171f1989a0a747d048937490357b6e4b32b219728db86bc17571d5331f47c792",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "crop_xyxy": [
+        0,
+        171,
+        128,
+        299
+      ],
+      "crop_rgb_sha256": "3440e0dd9d89a7e7196d430a3105bf30a2a1560360e4e6a4ad4b434ab0f4b460",
+      "face_bbox_xywh": [
+        -1.4,
+        180.8,
+        54.02,
+        108.2
+      ],
+      "license": "CC BY-NC-ND 4.0"
+    },
+    {
+      "id": "native128_extra_03",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/50_Celebration_Or_Party_houseparty_50_133.jpg",
+      "source_file": "50_Celebration_Or_Party_houseparty_50_133.jpg",
+      "source_sha256": "f28490b17cb8f4d0b8083c6f009afb8b93fa3d144b9726a53618974fc30058d7",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "crop_xyxy": [
+        112,
+        322,
+        240,
+        450
+      ],
+      "crop_rgb_sha256": "40596f8d6b7fef44ee9df8e03402c7069cce4b96923b6bcbc41affce8638e809",
+      "face_bbox_xywh": [
+        142.12,
+        336.83,
+        67.31,
+        97.66
+      ],
+      "license": "CC BY-NC-ND 4.0"
+    },
+    {
+      "id": "native128_extra_04",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/57_Angler_peoplefishing_57_143.jpg",
+      "source_file": "57_Angler_peoplefishing_57_143.jpg",
+      "source_sha256": "74ff498694bf629b05dd94e0f54558b6de9bbe56549b8eff3ca632899824ae8a",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "crop_xyxy": [
+        352,
+        82,
+        480,
+        210
+      ],
+      "crop_rgb_sha256": "1f068ff6873bd08da5ab41e33a890007c3af378bb24035c97cc58a8b2f8b2113",
+      "face_bbox_xywh": [
+        369.83,
+        90.06,
+        93.08,
+        111.07
+      ],
+      "license": "CC BY-NC-ND 4.0"
+    },
+    {
+      "id": "native128_extra_05",
+      "source_url": "https://huggingface.co/datasets/OVT-NPU/Widerface_small/blob/main/calib_images/59_peopledrivingcar_peopledrivingcar_59_76.jpg",
+      "source_file": "59_peopledrivingcar_peopledrivingcar_59_76.jpg",
+      "source_sha256": "25da54027e5cdf73ff51b8bfcef73f2acd0765838116ab438581d0f23c0fb5db",
+      "source_dimensions": [
+        1024,
+        768
+      ],
+      "crop_xyxy": [
+        182,
+        191,
+        310,
+        319
+      ],
+      "crop_rgb_sha256": "29708f0e8ead217c30b08026711ea54c17b2b48c17aa24fed83a22ced487ec98",
+      "face_bbox_xywh": [
+        211.25,
+        210.76,
+        70.47,
+        88.37
+      ],
+      "license": "CC BY-NC-ND 4.0"
+    }
+  ]
+}
