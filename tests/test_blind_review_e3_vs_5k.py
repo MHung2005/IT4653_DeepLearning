@@ -82,14 +82,73 @@ def test_render_blind_sheet():
     assert sheet.mode == "RGB"
 
 
-def test_safety_check_overwriting_forbidden(tmp_path):
+def test_safety_check_forbidden_reserved_paths(tmp_path):
     root = tmp_path / "real_lr_e4c"
     root.mkdir()
-    (root / "blind_review").mkdir()
 
     with pytest.raises(ValueError, match="Cannot overwrite existing"):
         run_blind_e3_vs_5k(
             items=[],
             root=root,
             review_dir=root / "blind_review",
+            keys_dir=root / "custom_keys",
         )
+
+    with pytest.raises(ValueError, match="Cannot overwrite existing"):
+        run_blind_e3_vs_5k(
+            items=[],
+            root=root,
+            review_dir=root / "outputs",
+            keys_dir=root / "custom_keys",
+        )
+
+
+def test_refuse_overwrite_existing_review_dir_preserves_files(tmp_path):
+    root = tmp_path / "real_lr_e4c"
+    root.mkdir()
+    review_dir = root / "existing_review"
+    review_dir.mkdir()
+
+    # Pre-existing filled ballot
+    pre_filled_ballot = review_dir / "scoring_sheet.csv"
+    ballot_bytes = b"sample_id,reviewer_id,overall_preference_A_B_Tie\nreal_01,reviewer_1,A\nreal_02,reviewer_1,B\n"
+    pre_filled_ballot.write_bytes(ballot_bytes)
+
+    keys_dir = root / "new_keys"
+
+    with pytest.raises(FileExistsError, match="Target review directory already exists"):
+        run_blind_e3_vs_5k(
+            items=[{"id": "real_01", "source_file": "img.png", "crop_rgb_sha256": "abc"}],
+            root=root,
+            review_dir=review_dir,
+            keys_dir=keys_dir,
+        )
+
+    # Verify ballot is 100% byte-for-byte intact and no outputs created
+    assert pre_filled_ballot.read_bytes() == ballot_bytes
+    assert list(review_dir.iterdir()) == [pre_filled_ballot]
+    assert not keys_dir.exists()
+
+
+def test_refuse_overwrite_existing_keys_dir_preserves_files(tmp_path):
+    root = tmp_path / "real_lr_e4c"
+    root.mkdir()
+    review_dir = root / "new_review"
+    keys_dir = root / "existing_keys"
+    keys_dir.mkdir()
+
+    pre_existing_key = keys_dir / "answer_key.csv"
+    key_bytes = b"sample_id,model_a,model_b\nreal_01,e3,5k\n"
+    pre_existing_key.write_bytes(key_bytes)
+
+    with pytest.raises(FileExistsError, match="Target keys directory already exists"):
+        run_blind_e3_vs_5k(
+            items=[{"id": "real_01", "source_file": "img.png", "crop_rgb_sha256": "abc"}],
+            root=root,
+            review_dir=review_dir,
+            keys_dir=keys_dir,
+        )
+
+    assert pre_existing_key.read_bytes() == key_bytes
+    assert list(keys_dir.iterdir()) == [pre_existing_key]
+    assert not review_dir.exists()

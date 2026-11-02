@@ -1,8 +1,8 @@
-# Hướng Dẫn Chấm Điểm Đánh Giá Mù (Double-Blind Evaluation Guide: E3 vs 5k)
+# Hướng Dẫn Chấm Điểm: Đánh Giá A/B Ẩn Tên Model Với Người Chấm (Blinded Pairwise Review Guide: E3 vs 5k)
 
 ## 1. Mục Đích & Nguyên Tắc Bảo Mật
 - **Mục đích:** Đánh giá chất lượng phục hồi khuôn mặt thực tế giữa hai mô hình (**Model A** và **Model B**) trên 30 ảnh crop native 64×64 từ tập WIDER FACE (`tools/real_lr_e4c_manifest.json`), không có ground-truth HR.
-- **Bảo mật tuyệt đối (Double-Blind):**
+- **Bảo mật (Đánh giá A/B ẩn tên model với người chấm - Blinded Pairwise Review):**
   - Người chấm (Reviewer) hoàn toàn không biết Model A hay B tương ứng với checkpoint E3 hay 5k. Thứ tự A/B đã được hoán đổi ngẫu nhiên và cân bằng chính xác 15/15 theo seed bí mật.
   - Tên tệp, nhãn hiển thị và cấu trúc thư mục reviewer không chứa bất kỳ manh mối nào về checkpoint.
   - **Answer key được lưu trữ riêng biệt ngoài thư mục reviewer** (`runs/real_lr_e4c/blind_evaluation_keys/`) và chỉ được mở sau khi tất cả người chấm đã lưu/nộp phiếu chấm hoàn chỉnh.

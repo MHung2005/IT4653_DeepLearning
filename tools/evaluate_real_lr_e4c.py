@@ -157,21 +157,33 @@ def run_blind_e3_vs_5k(
     review_dir: Optional[Path] = None,
     keys_dir: Optional[Path] = None,
 ) -> dict[str, Any]:
-    """Execute double-blind evaluation setup for E3 vs 5k."""
+    """Execute blinded pairwise review setup for E3 vs 5k."""
     review_dir = review_dir or (root / "blind_review_e3_vs_5k")
     keys_dir = keys_dir or (root / "blind_evaluation_keys")
 
-    # Safety: do not overwrite existing blind_review or outputs
+    # Strict overwrite guard: refuse to overwrite existing review kit or answer keys
+    if review_dir.exists():
+        raise FileExistsError(
+            f"Target review directory already exists: '{review_dir}'. "
+            "Refusing to overwrite existing review kit. Please specify a new path via --review-dir and --keys-dir."
+        )
+    if keys_dir.exists():
+        raise FileExistsError(
+            f"Target keys directory already exists: '{keys_dir}'. "
+            "Refusing to overwrite existing answer keys. Please specify a new path via --review-dir and --keys-dir."
+        )
+
     if review_dir.resolve() == (root / "blind_review").resolve():
         raise ValueError("Cannot overwrite existing 'runs/real_lr_e4c/blind_review'")
     if review_dir.resolve() == (root / "outputs").resolve():
         raise ValueError("Cannot overwrite existing 'runs/real_lr_e4c/outputs'")
 
-    review_dir.mkdir(parents=True, exist_ok=True)
-    keys_dir.mkdir(parents=True, exist_ok=True)
+    review_dir.mkdir(parents=True, exist_ok=False)
+    keys_dir.mkdir(parents=True, exist_ok=False)
 
     print("==================================================================")
-    print("      Real-World LR Double-Blind Evaluation: E3 vs Fine-Tune 5k    ")
+    print("  Real-World LR Blinded Pairwise Review: E3 vs Fine-Tune 5k       ")
+    print("  (Đánh giá A/B ẩn tên model với người chấm)                     ")
     print("==================================================================")
     print(f" Samples:          {len(items)} native 64x64 crops")
     print(f" Review Directory: {review_dir}")
@@ -276,7 +288,7 @@ def run_blind_e3_vs_5k(
     # 4. Create blank scoring sheet (Markdown)
     scoring_md_path = review_dir / "scoring_sheet.md"
     md_lines = [
-        "# Phiếu Chấm Điểm Đánh Giá Mù (Double-Blind Evaluation Sheet)",
+        "# Phiếu Chấm Điểm: Đánh Giá A/B Ẩn Tên Model Với Người Chấm (Blinded Pairwise Evaluation Sheet)",
         "",
         "**Reviewer ID / Họ tên:** ____________________  ",
         "**Ngày chấm:** ____________________  ",
@@ -296,11 +308,11 @@ def run_blind_e3_vs_5k(
 
     # 5. Create scoring guide
     guide_path = review_dir / "SCORING_GUIDE.md"
-    guide_content = """# Hướng Dẫn Chấm Điểm Đánh Giá Mù (Double-Blind Evaluation Guide)
+    guide_content = """# Hướng Dẫn Chấm Điểm: Đánh Giá A/B Ẩn Tên Model Với Người Chấm (Blinded Pairwise Review Guide)
 
 ## 1. Mục Đích & Nguyên Tắc Bảo Mật
 - **Mục đích:** Đánh giá độc lập chất lượng phục hồi khuôn mặt thực tế giữa hai mô hình (**Model A** và **Model B**) trên 30 ảnh crop native 64×64 từ tập WIDER FACE.
-- **Bảo mật tuyệt đối (Double-Blind):**
+- **Bảo mật (Đánh giá A/B ẩn tên model với người chấm - Blinded Pairwise Review):**
   - Người chấm (Reviewer) hoàn toàn không biết Model A hay B tương ứng với mô hình nào. Thứ tự A/B đã được hoán đổi ngẫu nhiên và cân bằng chính xác 15/15 theo seed bí mật.
   - Tên tệp, nhãn hiển thị và cấu trúc thư mục không chứa bất kỳ manh mối nào về checkpoint.
   - **Answer key được lưu trữ riêng biệt ngoài thư mục reviewer** và chỉ được mở sau khi tất cả người chấm đã lưu/nộp phiếu chấm hoàn chỉnh.
@@ -345,8 +357,8 @@ Với mỗi mẫu ảnh gồm 4 cột `[LR Input (Nearest) | Bicubic (4x) | Mode
     # 7. Save Provenance
     prov_path = keys_dir / "provenance.json"
     prov_data = {
-        "title": "Real-World Photograph LR Double-Blind Evaluation Provenance",
-        "protocol": "Double-blind randomized A/B comparison on 30 native 64x64 WIDER FACE crops",
+        "title": "Real-World Photograph LR Blinded Pairwise Review Provenance",
+        "protocol": "Randomized blinded A/B comparison (blinded pairwise review) on 30 native 64x64 WIDER FACE crops",
         "manifest_path": "tools/real_lr_e4c_manifest.json",
         "total_samples": len(items),
         "checkpoints": {
@@ -377,7 +389,7 @@ Với mỗi mẫu ảnh gồm 4 cột `[LR Input (Nearest) | Bicubic (4x) | Mode
     prov_path.write_text(json.dumps(prov_data, indent=2), encoding="utf-8")
 
     print("==================================================================")
-    print(" Double-Blind Evaluation Kit Created Successfully!")
+    print(" Blinded Pairwise Review Kit Created Successfully!")
     print(f" Review Sheets (30 images): {review_dir}")
     print(f" Blank Scoring Sheet (CSV): {scoring_csv_path}")
     print(f" Blank Scoring Sheet (MD):  {scoring_md_path}")
