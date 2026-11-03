@@ -8,7 +8,7 @@ This repository implements a reproducible 4x Face Super-Resolution (Face SR) sys
 ### Scope and Constraints
 - **Core scope:** The MVP compares CNN architectures trained from scratch with PyTorch. Phase E adds a stronger FaceSwinIR model trained from scratch. No diffusion, GAN, Stable Diffusion, or LoRA.
 - **Task:** 4x aligned face SR: RGB LR 64×64 → RGB SR 256×256. Face detection and alignment are assumed upstream and outside core scope.
-- **Current Milestone:** Phase E4c real-LR technical evaluation is prepared; blind human ratings are pending. The MVP Milestone D artifacts remain available; FaceSwinIR EMA at step 30,000 has a separate final test comparison and a local Gradio demo.
+- **Current Milestone:** Phase E is frozen for the course-project handoff. The labeled E3 versus fine-tune 5k comparison, synthetic validation benchmark, and local Gradio demo are documented in [the final report](docs/PHASE_E_FINAL_REPORT.md). No human-rating result or paired real-camera LR–HR score is claimed.
 
 ## Setup and Installation
 
@@ -215,6 +215,14 @@ python tools/prepare_real_lr_e4c.py --manifest tools/real_lr_native128_extra_man
 
 For a static comparison, open `runs/real_lr_e4c/native128_extra/comparison_grid.png` or the earlier `runs/real_lr_e4c/native128_practical/e3_vs_5k/comparison_page_1.png`. The extra crops were selected from LR inputs before inference and have no HR reference; their WIDER FACE source license is recorded in the manifest. Keep source and derived images, checkpoints, and dataset files outside Git. Fine-tune 5k can clean compression and noise, but heavily blurred faces may remain blurry and SR can invent facial details.
 
+To reproduce the labeled final gallery of 25 native LR crops from 20 source scenes (10 at 64×64 and 15 at 128×128), run:
+
+```bash
+python tools/build_final_real_lr_gallery.py --device cpu
+```
+
+The pages and input/checkpoint provenance are written to `runs/final_real_lr_gallery/`. This local-only gallery uses the frozen source manifests, verifies each crop's RGB checksum, and does not invent HR or PSNR. On a CUDA machine, use `--device cuda`. The 64×64 pages are a difficult stress set; the 128×128 pages are the more useful demo examples. See [the final report](docs/PHASE_E_FINAL_REPORT.md) for the evidence and its limits.
+
 ## Phase E4b: Frozen final test comparison
 
 The FaceSwinIR EMA checkpoint was selected on validation and frozen before this test run (step 30,000; SHA-256 `40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323`). Commit `b8a57cd` fixed the evaluator before the Modal run. The evaluation used the `test` split (2,824 unique image IDs), Track A bicubic antialias degradation, RGB PSNR/SSIM with `crop_border=4`, and one pass over all images. Six visual IDs were selected by a model-independent SHA-256 rank before inference. The run used an NVIDIA A10 on Modal and took 246.39 seconds total, with 1.469 GiB peak GPU memory reserved.
@@ -249,13 +257,11 @@ curl -L https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRG
 curl -L https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.3.pth -o runs/real_lr_e4c/models/GFPGANv1.3.pth
 PYTHONPATH=src:.:runs/real_lr_e4c/vendor python tools/evaluate_real_lr_e4c.py references
 
-# Shuffle five output methods into A–E panels for a human review.
-PYTHONPATH=src:. python tools/evaluate_real_lr_e4c.py blind
 ```
 
-Results and reviewer sheets are in `runs/real_lr_e4c/`. Share only the `blind_review/` directory with reviewers; keep `runs/real_lr_e4c/answer_key.csv` separate until ratings are complete. Ask reviewers which output is clearest, most faithful to visible LR geometry, and has the fewest artifacts. GFPGAN receives the same `64×64` crop resized to its required `512×512` input, but the crop is **not landmark aligned**; its result is an exploratory stress test rather than a fair measure of fully configured GFPGAN. All image assets, third-party weights, and checkpoints remain ignored by Git. The current real-LR test measures visual usability, not quantitative restoration accuracy or identity preservation.
+The earlier A–E review sheets remain as historical local artifacts, but no blinded scoring is planned or reported. Use the labeled comparison pages in `runs/final_real_lr_gallery/` for the project demo. GFPGAN receives the same `64×64` crop resized to its required `512×512` input, but the crop is **not landmark aligned**; its result is an exploratory stress test rather than a fair measure of fully configured GFPGAN. All image assets, third-party weights, and checkpoints remain ignored by Git. The current real-LR test measures visual usability, not quantitative restoration accuracy or identity preservation.
 
-Local CPU run: all 30 samples yielded `256×256` outputs for all five methods. Mean time per crop was 0.723 s for both project models together, 0.458 s for Real-ESRGAN, and 1.708 s for the GFPGAN probe (four CPU threads). In manual inspection, FaceSwinIR often remained close to Bicubic on these real crops; Real-ESRGAN produced much sharper but sometimes invented details, while the unaligned GFPGAN probe could markedly alter facial features. These are observations, not blinded reviewer scores. See the [native-LR contact sheet](runs/real_lr_e4c/native_lr_contact_sheet.png), [six named comparisons](runs/real_lr_e4c/named_overview_6.png), and [blind review sheets](runs/real_lr_e4c/blind_review/).
+Local CPU run: all 30 samples yielded `256×256` outputs for all five methods. Mean time per crop was 0.723 s for both project models together, 0.458 s for Real-ESRGAN, and 1.708 s for the GFPGAN probe (four CPU threads). In manual inspection, FaceSwinIR E3 often remained close to Bicubic on these real crops; Real-ESRGAN produced much sharper but sometimes invented details, while the unaligned GFPGAN probe could markedly alter facial features. These are exploratory observations, not human preference scores. See the [native-LR contact sheet](runs/real_lr_e4c/native_lr_contact_sheet.png) and [six named comparisons](runs/real_lr_e4c/named_overview_6.png).
 
 The 64×64 set is a **stress test** with many severely blurred or occluded faces, not a representative application sample. A follow-up used ten native `128×128` crops chosen from more legible input scenes before inference; the fully convolutional models returned `512×512` outputs. FaceSwinIR E3 looked close to Bicubic in this exploratory run, while Real-ESRGAN looked sharper with unverified fine details. The Gradio demo now accepts these larger LR crops and compares E3 with the fine-tune 5k model. See the [128×128 follow-up report](runs/real_lr_e4c/native128_practical/REPORT.md) and [E3 versus 5k comparison pages](runs/real_lr_e4c/native128_practical/e3_vs_5k/comparison_page_1.png). No HR reference or PSNR exists for this follow-up either.
 

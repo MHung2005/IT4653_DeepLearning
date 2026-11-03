@@ -1,4 +1,6 @@
-# Hướng Dẫn Chấm Điểm: Đánh Giá A/B Ẩn Tên Model Với Người Chấm (Blinded Pairwise Review Guide: E3 vs 5k)
+# Lưu trữ: Hướng Dẫn Chấm Điểm A/B Ẩn Tên Model (E3 vs 5k)
+
+Tài liệu này ghi lại một phương án đánh giá trước đây. Dự án hiện dùng các trang so sánh **có ghi tên model** trong `runs/final_real_lr_gallery/`; không có kết quả chấm mù nào được báo cáo. Xem `docs/PHASE_E_FINAL_REPORT.md`.
 
 ## 1. Mục Đích & Nguyên Tắc Bảo Mật
 - **Mục đích:** Đánh giá chất lượng phục hồi khuôn mặt thực tế giữa hai mô hình (**Model A** và **Model B**) trên 30 ảnh crop native 64×64 từ tập WIDER FACE (`tools/real_lr_e4c_manifest.json`), không có ground-truth HR.
