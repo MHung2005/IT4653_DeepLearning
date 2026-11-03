@@ -2,6 +2,8 @@
 
 MVP Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (v2.0 source of truth).
 
+**Nộp bài:** xem [SUBMISSION.md](SUBMISSION.md) để tạo ZIP mã nguồn hoặc ZIP demo có checkpoint, cùng lệnh cài đặt và kiểm tra trên máy khác.
+
 ## Overview
 This repository implements a reproducible 4x Face Super-Resolution (Face SR) system targeting aligned face images (RGB 64×64 → RGB 256×256).
 
