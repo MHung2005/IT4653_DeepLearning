@@ -61,7 +61,8 @@ def package(with_weights: bool, out_dir: Path) -> Path:
         "kind": kind,
         "git_commit": commit,
         "root_folder": "face_sr",
-        "images_or_datasets_included": False,
+        "training_or_evaluation_datasets_included": False,
+        "cc0_report_illustration_included": True,
         "files": entries,
     }
     out_dir.mkdir(parents=True, exist_ok=True)

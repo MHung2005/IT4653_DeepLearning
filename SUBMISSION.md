@@ -5,6 +5,8 @@
 - `face_sr_source_<commit>.zip`: mã nguồn, cấu hình, test, báo cáo và giấy phép. Không chứa dataset hay checkpoint.
 - `face_sr_demo_<commit>.zip`: cùng mã nguồn và ba checkpoint cần cho demo E3/5k. Đây là gói giải nén rồi chạy được sau khi cài các thư viện Python.
 
+Bản PDF nộp nằm tại `reports/IT4653_FaceSR_Report.pdf` và có trong cả hai ZIP. PDF dùng một ảnh minh họa CC0 từ Wikimedia Commons; không có ảnh từ tập CelebAMask-HQ hoặc WIDER FACE.
+
 Mỗi ZIP có một thư mục gốc `face_sr/` và `PACKAGE_MANIFEST.json` ghi commit, danh sách tệp, kích thước và SHA-256. Tạo lại bằng:
 
 ```bash
