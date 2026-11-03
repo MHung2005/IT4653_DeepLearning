@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "face-sr"
 version = "0.1.0"
-description = "Lightweight Spatial-Attention Network for Face Super-Resolution"
+description = "Face super-resolution with CNN baselines, FaceSwinIR, robust fine-tuning, and a demo"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

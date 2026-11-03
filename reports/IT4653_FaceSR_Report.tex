@@ -82,35 +82,57 @@ Trên 2.824 ảnh kiểm tra CelebAMask-HQ có LR tạo bằng bicubic, FaceSwin
 
 \section{Giới thiệu}
 \subsection{Bài toán và động cơ}
-Super-Resolution (SR) tạo ảnh có nhiều điểm ảnh hơn từ ảnh có độ phân giải thấp. Với khuôn mặt, độ sắc nét dễ bị ảnh hưởng bởi kích thước mặt nhỏ trong khung hình, nén JPEG, nhiễu cảm biến và chuyển động khi chụp. Nội suy bicubic phóng to ảnh nhưng không học được cách biểu diễn đặc trưng khuôn mặt. Mạng học sâu có thể dự đoán phần cấu trúc còn thiếu từ dữ liệu huấn luyện; tuy nhiên, bài toán này không có nghiệm duy nhất. Nhiều ảnh HR khác nhau có thể tạo ra cùng một LR. Vì vậy, ảnh SR nhìn sắc hơn chưa chắc trung thành với khuôn mặt thật.
+Super-Resolution (SR) tạo ảnh có nhiều điểm ảnh hơn từ ảnh có độ phân giải thấp. Trong báo cáo, \emph{HR} là ảnh tham chiếu độ phân giải cao, \emph{LR} là ảnh đầu vào độ phân giải thấp và \emph{SR} là ảnh do thuật toán dự đoán. Khi tăng chiều rộng và chiều cao lên bốn lần, số điểm ảnh đầu ra tăng \emph{mười sáu lần}: từ $64\times64=4.096$ lên $256\times256=65.536$. Thuật toán phải ước lượng rất nhiều giá trị không còn được ghi lại trong ảnh LR.
+
+Với khuôn mặt, thông tin ở mắt, lông mày, khóe miệng và ranh giới tóc quan trọng hơn nhiều so với diện tích điểm ảnh mà chúng chiếm. Khuôn mặt trong ảnh chụp thật còn có thể bị nén JPEG, nhiễu cảm biến hoặc nhòe do chuyển động. Nội suy bicubic chỉ dùng các điểm ảnh lân cận; mô hình học sâu học quan hệ giữa nhiều cặp LR--HR để dự đoán hình dạng và kết cấu có khả năng xuất hiện. Tuy nhiên, SR là bài toán \emph{không có nghiệm duy nhất}: nhiều ảnh HR khác nhau có thể tạo cùng một LR. Vì vậy, ảnh SR nhìn sắc hơn chưa chắc trung thành với khuôn mặt thật.
 
 Đề tài phù hợp với nội dung học phần IT4653 về thiết kế, huấn luyện và đánh giá các kiến trúc học sâu trong ứng dụng thực tế \cite{hust}. Mục tiêu của nhóm là có một pipeline huấn luyện và demo chạy được, đồng thời trả lời trung thực hai câu hỏi: cơ chế spatial attention đơn giản có cải thiện CNN cùng quy mô không; và một mô hình mạnh hơn có thể bớt phụ thuộc vào cách tạo LR bicubic hay không.
 
-\subsection{Phạm vi và đóng góp}
+\subsection{Phạm vi và mục tiêu thực nghiệm}
 Đầu vào chuẩn là ảnh khuôn mặt đã crop, RGB $64\times64$; đầu ra là RGB $256\times256$. Demo cũng chấp nhận crop LR $128\times128$ và cho ảnh $512\times512$. Hệ thống chưa tự phát hiện hoặc căn chỉnh khuôn mặt. Nhóm thực hiện ba phần chính:
 \begin{enumerate}
   \item Xây dựng cặp CNN đối chứng có cùng số khối, kênh, dữ liệu và số bước train để kiểm tra spatial attention.
   \item Tích hợp FaceSwinIR với EMA, checkpoint có thể resume, validation định kỳ và bộ đánh giá cố định.
   \item Fine-tune trên LR tổng hợp nhiều kiểu suy giảm; đối chiếu riêng kết quả có HR và quan sát trên LR chụp thật; đóng gói demo Gradio cùng checkpoint.
 \end{enumerate}
-Đây là triển khai và đánh giá ứng dụng, không phải tuyên bố phát minh một kiến trúc SR mới.
+Hai câu hỏi thực nghiệm dẫn dắt thiết kế: (1) một nhánh chú ý không gian nhỏ có giúp CNN nhìn đúng vùng mặt quan trọng hơn không; (2) sau khi học rất tốt phép giảm bicubic, mô hình có thể chịu được nhiều kiểu LR suy giảm hơn bằng một lượt fine-tune không. Báo cáo tách kết quả trên LR \emph{tổng hợp có HR} khỏi quan sát trên LR \emph{chụp thật không có HR}. Đây là triển khai và đánh giá ứng dụng, không phải tuyên bố phát minh một kiến trúc SR mới.
 
 \section{Cơ sở phương pháp}
-\subsection{Nội suy, CNN và spatial attention}
-Bicubic sử dụng lân cận điểm ảnh để tính các giá trị mới, nên là mốc đối chứng đơn giản. ResidualSmall dùng convolution $3\times3$, sáu residual block và hai tầng PixelShuffle để tăng kích thước bốn lần. Mạng dự đoán phần hiệu chỉnh rồi cộng với ảnh bicubic đã phóng to. Cách học phần dư này giúp mô hình tập trung vào khác biệt so với kết quả nội suy.
+\subsection{Bicubic: mốc đối chứng không cần học}
+Khi phóng ảnh LR bằng \emph{bicubic}, mỗi điểm ảnh mới được nội suy từ vùng lân cận bằng hàm bậc ba. Phương pháp này không có tham số cần huấn luyện, chạy nhanh và cho bề mặt tương đối mượt. Nó là câu trả lời tối thiểu cho câu hỏi: ``Nếu chỉ phóng to ảnh thì được bao nhiêu?'' Điểm yếu là một đường biên mảnh đã biến mất trong LR không thể tự xuất hiện lại theo đúng vị trí; mắt, tóc và chữ nhỏ thường vẫn mềm hoặc nhòe. Do đó, mọi mô hình học sâu trong báo cáo đều được so với bicubic trên \emph{cùng một LR}.
+
+Cần phân biệt hai vai trò của bicubic trong dự án. \emph{Bicubic downsampling} thu nhỏ HR để tạo LR cho Track A, có lọc chống aliasing; \emph{bicubic upsampling} phóng LR trở lại kích thước HR để làm baseline và làm đường tắt trong mô hình. Hai thao tác không đảo ngược hoàn hảo cho nhau: bước thu nhỏ đã bỏ bớt thông tin tần số cao.
+
+\subsection{CNN phần dư: học phần còn thiếu của ảnh}
+Convolution $3\times3$ quét một vùng nhỏ trên ảnh và học các mẫu như cạnh, góc hoặc biến thiên màu. Ghép nhiều lớp cho phép mô hình tổng hợp thông tin từ vùng rộng hơn. ResidualSmall trước hết biến ba kênh RGB thành 48 kênh đặc trưng, xử lý qua sáu residual block, rồi dùng hai tầng \emph{PixelShuffle} để tăng kích thước $2\times2=4$ lần. PixelShuffle sắp xếp các kênh đặc trưng thành vị trí điểm ảnh mới; phần ánh xạ trước bước sắp xếp được học từ dữ liệu.
+
+Đầu ra được viết dưới dạng $I_{\mathrm{SR}}=U_{\mathrm{bicubic}}(I_{\mathrm{LR}})+\Delta_\theta(I_{\mathrm{LR}})$. Thành phần đầu cho một ảnh phóng đại hợp lệ ngay cả trước khi mạng học tốt; thành phần $\Delta_\theta$ là phần hiệu chỉnh do CNN dự đoán, chẳng hạn đường biên mắt hoặc sợi tóc. Các kết nối tắt trong residual block cũng giúp thông tin và gradient đi qua mạng sâu dễ hơn. Đây là lý do chọn ResidualSmall làm baseline học sâu: đủ đơn giản để hiểu và đối chứng, nhưng đã có khả năng học từ cặp LR--HR.
+
+\subsection{Spatial attention: đặt trọng số khác nhau lên các vị trí}
+Một lớp convolution thông thường áp dụng cùng bộ lọc tại mọi vị trí. Với ảnh mặt, nhu cầu hiệu chỉnh không đồng đều: vùng da phẳng có thể cần ít thay đổi, còn mắt, miệng và đường tóc thường cần nhiều chi tiết. \emph{Spatial attention} tạo một bản đồ trọng số theo vị trí để mô hình có thể điều chỉnh mức đóng góp của đặc trưng tại từng vùng \cite{sparnet}.
 
 FaceAttnSR giữ nguyên backbone CNN nhưng thêm một bản đồ chú ý không gian một kênh vào mỗi residual block. Với đặc trưng phần dư $R(F)$, nhánh attention tính $A(F)=\sigma(\mathrm{Conv}_{3\times3}(R(F)))$ rồi cho đầu ra $F+R(F)\odot A(F)$. Ý tưởng chú ý không gian trong Face-SR được gợi mở bởi SPARNet \cite{sparnet}; nhánh một kênh của dự án là biến thể tối giản, \textbf{không phải bản sao kiến trúc SPARNet}.
 
+Hàm sigmoid đưa từng trọng số của $A(F)$ về khoảng $(0,1)$; phép nhân $\odot$ làm nhánh phần dư mạnh hay yếu tùy vị trí. Bản đồ này chỉ có \emph{một kênh} và được dùng chung cho các kênh đặc trưng, nên chỉ thêm 2.598 tham số trên toàn mạng. Đây là giả thuyết cần kiểm tra, không phải bảo đảm cải thiện: nếu bản đồ chú ý làm yếu cả tín hiệu hữu ích, chất lượng có thể giữ nguyên hoặc giảm. So sánh với ResidualSmall cùng backbone giúp kiểm tra riêng nhánh nhỏ này tốt hơn so với việc so với một mô hình lớn khác.
+
 \subsection{FaceSwinIR và fine-tune}
-SwinIR dùng self-attention theo cửa sổ và cửa sổ dịch chuyển để trích đặc trưng ảnh \cite{swinir}. Bản FaceSwinIR trong dự án gồm sáu nhóm RSTB, mỗi nhóm sáu block, embedding 180 chiều, cửa sổ $8\times8$, sáu attention head và PixelShuffle x4. Mô hình có khoảng 11,9 triệu tham số, lớn hơn nhiều so với hai CNN. Vì vậy, so sánh FaceSwinIR với CNN cho thấy hiệu quả của \emph{hệ thống mô hình lớn hơn}, không tách riêng đóng góp của attention khỏi compute.
+CNN $3\times3$ xử lý thông tin chủ yếu qua lân cận cục bộ. \emph{Self-attention} cho phép một vị trí cân nhắc các vị trí khác dựa trên nội dung ảnh, nhưng attention toàn ảnh tốn bộ nhớ và tính toán. SwinIR xử lý theo các cửa sổ nhỏ; ở block tiếp theo cửa sổ được \emph{dịch đi}, để các vùng từng nằm ở hai cửa sổ khác nhau có thể trao đổi thông tin \cite{swinir}. Điều này có ích về mặt thiết kế cho các cấu trúc trải qua nhiều điểm ảnh, như đường tóc, mép kính hoặc đường viền mặt. Nó không tự bảo đảm mô hình sẽ đoán đúng chi tiết đã mất.
+
+FaceSwinIR đi qua ba giai đoạn: convolution đầu trích đặc trưng nông; các \emph{Residual Swin Transformer Block} (RSTB) xử lý đặc trưng sâu bằng attention theo cửa sổ thường và cửa sổ dịch chuyển; đầu tái tạo dùng PixelShuffle x4 để tạo RGB ở độ phân giải cao. Cấu hình của nhóm có sáu RSTB, mỗi nhóm sáu block, đặc trưng 180 chiều, cửa sổ $8\times8$ và sáu attention head. Mô hình cộng thêm ảnh bicubic phóng lớn ở đầu ra, tương tự ý tưởng học phần hiệu chỉnh của baseline CNN. Các kết nối tắt bên trong RSTB và giữa đặc trưng nông với đặc trưng sâu hỗ trợ truyền thông tin khi huấn luyện.
+
+FaceSwinIR có khoảng 11,9 triệu tham số, lớn hơn nhiều so với hai CNN khoảng 0,44 triệu tham số. Nhóm chọn nó để có một mốc chất lượng mạnh sau khi nhánh spatial attention nhỏ không tạo được cải thiện rõ. Vì vậy, chênh lệch FaceSwinIR--CNN cho thấy hiệu quả của \emph{một hệ thống mô hình lớn hơn}, không tách riêng tác dụng của self-attention khỏi số tham số và compute.
 
 Checkpoint E3 là FaceSwinIR sau 30.000 bước trên LR bicubic. Từ trọng số EMA của E3, nhóm khởi tạo một lượt fine-tune mới 5.000 bước với blur, thay đổi kích thước trung gian, noise và JPEG. Ý tưởng tạo LR nhiều suy giảm gần với hướng huấn luyện blind SR trên ảnh HR của Real-ESRGAN \cite{realesrgan}; dự án chỉ dùng các phép suy giảm được ghi trong cấu hình, không áp dụng kiến trúc GAN hoặc loss đối kháng của Real-ESRGAN.
+
+Lý do fine-tune là \emph{khác biệt phân phối đầu vào}. Một mô hình chỉ thấy LR bicubic sạch có thể nhầm hạt nhiễu hoặc ô vuông JPEG trên ảnh thật thành chi tiết cần phóng to. Tạo LR với nhiều kiểu mờ và nén buộc mô hình học cách nhận biết các sai lệch đó. Dù vậy, LR tổng hợp vẫn chỉ là phép mô phỏng; không thể suy ra rằng mọi ảnh từ camera đều được cải thiện.
 
 \section{Dữ liệu và giao thức đánh giá}
 \subsection{Tập dữ liệu và cách tạo LR}
 CelebAMask-HQ cung cấp 30.000 ảnh mặt chất lượng cao \cite{celebamask}. Manifest của dự án gồm 24.183 ảnh train, 2.993 ảnh validation và 2.824 ảnh test. Ảnh HR được đưa về $256\times256$. Với Track A, LR $64\times64$ được tạo bằng bicubic có antialias. Trong huấn luyện, chỉ tập train có phép lật ngang; validation và test dùng quy trình cố định.
 
-Fine-tune 5k dùng LR tổng hợp lấy từ HR train: chọn một trong Gaussian, box, median hoặc motion blur; downsample qua kích thước trung gian $32$--$64$; thêm noise với độ lệch chuẩn tối đa $6/255$; nén JPEG chất lượng $50$--$95$; sau đó đưa về LR $64\times64$. Xác suất 20\% mẫu train vẫn dùng Track A sạch. Validation Track A được giữ nguyên để theo dõi mức suy giảm chất lượng trên dữ liệu bicubic. Các dải này là cấu hình thực nghiệm, không phải mô hình chính xác của một camera cụ thể.
+\emph{Train} dùng để cập nhật trọng số, \emph{validation} dùng để theo dõi và chọn checkpoint, còn \emph{test} chỉ dùng sau khi mô hình và giao thức đánh giá đã chốt. Các tập không chia sẻ cùng image ID hoặc đường dẫn ảnh. Manifest dựa trên ánh xạ và phân vùng ảnh CelebA; dự án chưa xác minh rằng người xuất hiện trong các tập hoàn toàn khác nhau, nên không dùng kết quả này để khẳng định khả năng tổng quát sang danh tính chưa từng thấy.
+
+Fine-tune 5k dùng LR tổng hợp lấy từ HR train: chọn một trong Gaussian, box, median hoặc motion blur; downsample qua kích thước trung gian $32$--$64$; thêm noise với độ lệch chuẩn tối đa $6/255$; nén JPEG chất lượng $50$--$95$; sau đó đưa về LR $64\times64$. Blur mô phỏng mất nét, noise mô phỏng dao động tín hiệu, còn JPEG mô phỏng lỗi do nén khối. Thứ tự này được cố định trong mã; tham số trong mỗi dải được lấy ngẫu nhiên theo mẫu train. Xác suất 20\% mẫu train vẫn dùng Track A sạch để mô hình không quên hoàn toàn trường hợp bicubic. Validation Track A được giữ nguyên để theo dõi mức đánh đổi trên dữ liệu sạch. Các dải này là cấu hình thực nghiệm, không phải mô hình chính xác của một camera cụ thể.
 
 \begin{figure}[H]
 \centering
@@ -120,21 +142,30 @@ Fine-tune 5k dùng LR tổng hợp lấy từ HR train: chọn một trong Gauss
 \end{figure}
 
 \subsection{Chỉ số và tách tập}
-PSNR được tính từ MSE trên ảnh RGB đã chặn về khoảng $[0,1]$:
+Để biết ảnh SR gần HR đến đâu, dự án dùng hai chỉ số \emph{cần ảnh tham chiếu đúng cặp}. Sai số bình phương trung bình (MSE) lấy trung bình bình phương chênh lệch của từng giá trị màu; điểm sai lớn bị phạt mạnh hơn. PSNR chuyển MSE sang đơn vị decibel (dB). Với RGB đã chuẩn hóa trong khoảng $[0,1]$, công thức là:
 \begin{equation}
 \mathrm{PSNR}=10\log_{10}\!\left(\frac{1}{\mathrm{MSE}}\right),\qquad
 \mathrm{MSE}=\frac{1}{3HW}\sum_{c,h,w}(I_{\mathrm{SR}}-I_{\mathrm{HR}})^2.
 \end{equation}
-SSIM so sánh độ sáng, tương phản và cấu trúc cục bộ \cite{ssim}. Dự án cắt 4 pixel mỗi mép trước khi tính cả hai chỉ số, tính từng ảnh rồi lấy trung bình. Chỉ tính PSNR/SSIM khi có HR đúng cặp.
+\emph{PSNR càng cao thì sai số điểm ảnh càng thấp.} Vì thang đo là logarithm, không nên hiểu chênh 1 dB là chênh 1\% chất lượng. Ví dụ, nếu MSE của \emph{một ảnh} giảm một nửa, PSNR ảnh đó tăng khoảng $10\log_{10}2\approx3{,}01$ dB. PSNR đo độ gần theo điểm ảnh, không đo trực tiếp độ tự nhiên hay việc giữ đúng danh tính.
+
+SSIM (Structural Similarity Index) so sánh ba tính chất cục bộ: mức sáng, độ tương phản và cấu trúc; giá trị 1 biểu thị hai ảnh giống nhau theo công thức này \cite{ssim}. Báo cáo dùng cửa sổ Gaussian $11\times11$, tính trên RGB; \emph{SSIM cao hơn} thường cho biết cấu trúc ảnh giống HR hơn, nhưng SSIM cũng không xác nhận một nét mặt được suy đoán là thật. Mô hình có thể đạt điểm tốt và vẫn làm phẳng hoặc tạo sai một chi tiết nhỏ mà người xem quan tâm.
+
+Trước khi tính cả hai chỉ số, chương trình chặn giá trị ảnh về $[0,1]$, bỏ bốn pixel mỗi mép của SR và HR, tính \emph{từng ảnh} rồi lấy trung bình. Việc bỏ mép giảm ảnh hưởng của hiệu ứng biên khi phóng ảnh. Do có nhiều quy ước khác nhau (RGB hay kênh Y, có hay không cắt biên, trung bình PSNR từng ảnh hay PSNR từ MSE gộp), chỉ nên so các số được tính bằng \emph{cùng giao thức}. Ảnh LR chụp thật trong dự án không có HR cùng cảnh nên không thể tính PSNR hoặc SSIM cho chúng.
 
 Checkpoint được chọn theo validation; test CelebAMask-HQ chỉ dùng cho lần đánh giá cuối của E3 và các baseline đã đóng băng. Fine-tune 5k được so sánh với E3 trên \textbf{256 ảnh validation} cố định với bốn preset LR. Do đó, bảng test E3 và bảng validation 5k ở phần sau có tập ảnh và mục đích khác nhau, không được ghép thành một xếp hạng chung.
 
 \section{Kiến trúc và huấn luyện}
+\subsection{Mô hình học từ cặp LR--HR như thế nào?}
+Trong mỗi bước train, mô hình nhận một lô ảnh LR, dự đoán SR rồi đối chiếu SR với HR tương ứng. Dự án dùng loss L1, tức trung bình trị tuyệt đối sai số giữa các điểm ảnh. Loss này cung cấp tín hiệu tối ưu cho từng bước cập nhật trọng số; nó khác với PSNR/SSIM là hai chỉ số dùng để \emph{báo cáo và so sánh}. Thuật toán Adam dùng gradient của loss để cập nhật các tham số. Một \emph{step} là một lần cập nhật bằng một lô, không phải một lượt đi hết 24.183 ảnh train; do đó 5.000 step fine-tune không thể đọc thành 5.000 epoch.
+
+\emph{EMA} (Exponential Moving Average) lưu một bản sao trọng số được làm mượt: $\theta_{\mathrm{EMA}}\leftarrow\alpha\theta_{\mathrm{EMA}}+(1-\alpha)\theta_{\mathrm{online}}$. Với $\alpha=0{,}999$, trọng số EMA thay đổi chậm hơn trọng số đang train, nên kết quả validation có thể ổn định hơn trước dao động của từng lô. EMA không phải một kiến trúc khác; nó là một cách lấy trọng số của cùng mô hình. Nếu mô hình đang cải thiện nhanh, EMA cũng có thể đi sau trọng số online. Bởi vậy checkpoint và báo cáo ghi rõ dùng \emph{EMA} hay \emph{raw}, tránh so nhầm hai phiên bản.
+
 \subsection{Đối chứng CNN}
 ResidualSmall và FaceAttnSR cùng có 48 kênh, sáu residual block, Adam với learning rate $2\times10^{-4}$, batch 16, seed 42 và 30.000 bước. Hai mô hình sử dụng cùng manifest, Track A và loss L1. Số tham số lần lượt là 439.109 và 441.707, chênh 2.598 tham số (0,59\%). Đây là phép so sánh trực tiếp nhất để kiểm tra nhánh attention nhỏ. Một seed không đủ để kết luận hiệu quả trung bình trên mọi lần khởi tạo.
 
 \subsection{FaceSwinIR và quy trình fine-tune}
-FaceSwinIR dùng Adam với $\beta=(0{,}9,0{,}99)$, learning rate gốc $2\times10^{-4}$, warmup 2.000 bước, cosine decay và EMA hệ số 0,999. E3 có tổng 30.000 bước huấn luyện, bắt đầu từ bước 0 và resume từ checkpoint pilot bước 5.000; đó vẫn là \emph{một tiến trình huấn luyện liên tục} chứ không phải thêm 30.000 bước sau pilot. EMA được dùng cho validation và demo.
+FaceSwinIR dùng Adam với $\beta=(0{,}9,0{,}99)$, learning rate gốc $2\times10^{-4}$, warmup 2.000 bước, cosine decay và EMA hệ số 0,999. \emph{Learning rate} quyết định độ lớn mỗi bước cập nhật; warmup tăng dần learning rate lúc đầu để tránh thay đổi trọng số quá mạnh, còn cosine decay giảm dần về cuối. E3 có tổng 30.000 bước huấn luyện, bắt đầu từ bước 0 và resume từ checkpoint pilot bước 5.000; đó vẫn là \emph{một tiến trình huấn luyện liên tục} chứ không phải thêm 30.000 bước sau pilot. EMA được dùng cho validation và demo.
 
 Fine-tune 5k bắt đầu từ \emph{trọng số EMA của E3}, nhưng khởi tạo optimizer và lịch learning rate mới, rồi train 5.000 bước ở batch 16 và learning rate gốc $2\times10^{-5}$. Do đó, ký hiệu ``5k'' là số bước \emph{fine-tune}, không phải tổng số bước học từ đầu. Loss chính vẫn là L1 trên cặp LR tổng hợp và HR tương ứng. Các checkpoint lưu model, optimizer, scheduler, EMA, bước train và checksum manifest; demo nạp EMA với kiểm tra strict.
 
@@ -173,7 +204,16 @@ FaceSwinIR E3 EMA & 11.900.199 & \textbf{31,8298} & \textbf{0,8874} \\
 \end{tabular}
 \end{table}
 
-ResidualSmall vượt bicubic 2,7785 dB. FaceAttnSR thấp hơn ResidualSmall khoảng 0,0100 dB trong lần chạy seed 42; kết quả này không chứng minh spatial attention luôn bất lợi, nhưng cũng không ủng hộ tuyên bố rằng nhánh attention tối giản đã cải thiện chất lượng. FaceSwinIR E3 cao hơn ResidualSmall 0,5633 dB, đổi lại số tham số và compute lớn hơn nhiều. Bảng \ref{tab:test} không có fine-tune 5k vì checkpoint đó không được chạy trên final test.
+ResidualSmall vượt bicubic 2,7785 dB: học từ dữ liệu giúp giảm sai số so với phóng ảnh bằng một phép nội suy cố định. FaceAttnSR thấp hơn ResidualSmall khoảng 0,0100 dB trong lần chạy seed 42. Khoảng cách nhỏ này không chứng minh spatial attention luôn bất lợi, nhưng cũng không ủng hộ tuyên bố rằng nhánh attention tối giản đã cải thiện chất lượng. FaceSwinIR E3 cao hơn ResidualSmall 0,5633 dB, đổi lại số tham số và compute lớn hơn nhiều. Bảng \ref{tab:test} không có fine-tune 5k vì checkpoint đó không được chạy trên final test.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/cc0_paired_track_a.png}
+\caption{Một ví dụ \emph{minh họa ngoài CelebAMask-HQ}: crop HR $256\times256$ từ ảnh chân dung Lilla Bodor do Lillart chụp, giấy phép CC0 \cite{bodor}; tạo LR $64\times64$ bằng đúng Track A rồi chạy ba checkpoint. PSNR trong từng ô là RGB, cắt 4 pixel mỗi mép, tính cho \emph{ảnh này}; các số này không được gộp vào bảng test. Ô LR được phóng gần nhất chỉ để nhìn rõ điểm ảnh đầu vào.}
+\label{fig:paired}
+\end{figure}
+
+Hình \ref{fig:paired} cho thấy mối quan hệ giữa điểm số và ảnh: bicubic phục hồi kích thước nhưng làm mềm vùng mắt và tóc; các mô hình học sâu tái tạo đường biên rõ hơn. E3 đạt PSNR cao nhất trong ví dụ Track A này, còn 5k thấp hơn một chút do đã được thích nghi với LR có suy giảm hỗn hợp. HR ở góc cuối vẫn có các chi tiết mà không đầu ra SR nào khôi phục hoàn toàn. Một hình đẹp không thay được trung bình trên 2.824 ảnh test; nó chỉ giúp người đọc hiểu bảng số.
 
 \subsection{Ảnh suy giảm tổng hợp trên validation}
 \begin{table}[H]
@@ -199,7 +239,7 @@ Severe & 23,2581 & 24,7502 & $+1,4921$ & $+0,0659$ \\
 \label{fig:delta}
 \end{figure}
 
-Fine-tune làm tăng rõ PSNR và SSIM trên cả ba preset blur/noise/JPEG, nhưng giảm chất lượng Track A. Kết quả toàn bộ 2.993 ảnh \emph{validation Track A} phù hợp xu hướng đó: E3 đạt 31,7442 dB, 5k đạt 31,5216 dB, tức 5k thấp hơn 0,2226 dB. Sự đánh đổi này hợp lý vì phân phối đầu vào lúc fine-tune đã chuyển từ bicubic sạch sang nhiều dạng suy giảm. Chênh số liệu chỉ chứng minh hiệu quả trên các preset đã định nghĩa; không đo được lợi ích định lượng với camera ngoài đời.
+Fine-tune làm tăng rõ PSNR và SSIM trên cả ba preset blur/noise/JPEG, nhưng giảm chất lượng Track A. Chẳng hạn ở preset Medium, 5k cao hơn E3 1,6651 dB: với cùng 256 ảnh HR và cùng LR được tạo cho từng ảnh, mô hình 5k gần HR hơn theo PSNR. Con số này không thể diễn giải là ``tăng 1,6651\% chất lượng'' vì dB là thang logarithm. Kết quả toàn bộ 2.993 ảnh \emph{validation Track A} phù hợp xu hướng đó: E3 đạt 31,7442 dB, 5k đạt 31,5216 dB, tức 5k thấp hơn 0,2226 dB. Sự đánh đổi này hợp lý vì phân phối đầu vào lúc fine-tune đã chuyển từ bicubic sạch sang nhiều dạng suy giảm. Chênh số liệu chỉ chứng minh hiệu quả trên các preset đã định nghĩa; không đo được lợi ích định lượng với camera ngoài đời.
 
 \subsection{Ảnh LR chụp thật và giới hạn quan sát}
 Nhóm khảo sát 30 crop LR gốc $64\times64$ từ 20 ảnh cảnh WIDER FACE \cite{widerface}, sau đó thử thêm 15 crop $128\times128$ từ 12 ảnh cảnh. Bộ gallery cuối có 25 crop từ 20 ảnh nguồn, chọn theo các manifest và kích thước mặt, không xếp hạng bằng output mô hình. Ảnh LR được crop nguyên pixel từ JPEG nguồn, không tạo từ HR của dự án. Nhiều crop $64\times64$ rất nhỏ hoặc mờ; crop $128\times128$ thường dễ nhận diện mặt hơn. Không có HR đúng cặp nên nhóm \textbf{không tính PSNR, SSIM hoặc tỷ lệ thắng} cho ảnh thật.
@@ -236,6 +276,7 @@ Nhóm hoàn thành hệ thống Face-SR x4 có huấn luyện, checkpoint, đán
 \bibitem{ssim} Wang, Bovik, Sheikh và Simoncelli. \emph{Image quality assessment: from error visibility to structural similarity}. IEEE Transactions on Image Processing, 2004. \url{https://ieeexplore.ieee.org/document/1284395}.
 \bibitem{widerface} Yang và cộng sự. \emph{WIDER FACE: A Face Detection Benchmark}. CVPR, 2016. \url{https://openaccess.thecvf.com/content_cvpr_2016/html/Yang_WIDER_FACE_A_CVPR_2016_paper.html}.
 \bibitem{cc0} Yann Kemper. \emph{Street Crowd}. Wikimedia Commons, CC0 1.0. \url{https://commons.wikimedia.org/wiki/File:Street_Crowd.jpg}.
+\bibitem{bodor} Lillart. \emph{Bodor portre} (chân dung Lilla Bodor). Wikimedia Commons, CC0 1.0. \url{https://commons.wikimedia.org/wiki/File:Bodor_portre.jpg}.
 \end{thebibliography}
 
 \appendix
@@ -246,6 +287,10 @@ python -m pytest -q
 python demo/phase_e_app.py --device cpu --headless-verify
 python demo/phase_e_app.py --device cpu --port 7860
 \end{verbatim}
-Mở \url{http://127.0.0.1:7860}. Gói source-only không chứa checkpoint, còn gói demo kèm đúng ba checkpoint cần thiết. Không cần tải CelebAMask-HQ để chạy demo với ảnh do người chấm cung cấp. Chi tiết cấu hình và các bước khôi phục kết quả ở \path{README.md}, \path{SUBMISSION.md} và \path{docs/PHASE_E_FINAL_REPORT.md}.
+Mở \url{http://127.0.0.1:7860}. Gói source-only không chứa checkpoint, còn gói demo kèm đúng ba checkpoint cần thiết. Không cần tải CelebAMask-HQ để chạy demo với ảnh do người chấm cung cấp. Nếu có các checkpoint, chạy lệnh sau để dựng lại Hình \ref{fig:paired}:
+\begin{verbatim}
+python reports/build_paired_example.py
+\end{verbatim}
+Chi tiết cấu hình và các bước khôi phục kết quả ở \path{README.md}, \path{SUBMISSION.md} và \path{docs/PHASE_E_FINAL_REPORT.md}.
 
 \end{document}

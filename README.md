@@ -1,16 +1,30 @@
-# Face-SR: Design and Evaluation of a Lightweight Spatial-Attention Network for Face Super-Resolution
+# Face-SR: khôi phục độ phân giải ảnh khuôn mặt bằng học sâu
 
-MVP Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (v2.0 source of truth).
+Đồ án IT4653 xây dựng hệ thống phóng ảnh khuôn mặt đã crop lên **4 lần** và so sánh bốn phương pháp: bicubic, CNN phần dư, CNN có spatial attention và FaceSwinIR. FaceSwinIR E3 được train từ đầu trên LR bicubic; bản fine-tune 5k tiếp tục học từ E3 với LR tổng hợp có blur, noise và JPEG. Demo Gradio hiển thị các đầu ra cạnh nhau. Hệ thống không tự phát hiện hay căn chỉnh khuôn mặt.
 
-**Nộp bài:** xem [SUBMISSION.md](SUBMISSION.md) để tạo ZIP mã nguồn hoặc ZIP demo có checkpoint, cùng lệnh cài đặt và kiểm tra trên máy khác.
+**Đọc trước:** [báo cáo tiếng Việt (PDF)](reports/IT4653_FaceSR_Report.pdf) giải thích bài toán, kiến trúc, PSNR/SSIM, kết quả và giới hạn; [hướng dẫn gói nộp](SUBMISSION.md) ghi cách cài và chạy trên máy khác.
 
-## Overview
-This repository implements a reproducible 4x Face Super-Resolution (Face SR) system targeting aligned face images (RGB 64×64 → RGB 256×256).
+## Chạy demo từ gói nộp
 
-### Scope and Constraints
-- **Core scope:** The MVP compares CNN architectures trained from scratch with PyTorch. Phase E adds a stronger FaceSwinIR model trained from scratch. No diffusion, GAN, Stable Diffusion, or LoRA.
-- **Task:** 4x aligned face SR: RGB LR 64×64 → RGB SR 256×256. Face detection and alignment are assumed upstream and outside core scope.
-- **Current Milestone:** Phase E is frozen for the course-project handoff. The labeled E3 versus fine-tune 5k comparison, synthetic validation benchmark, and local Gradio demo are documented in [the final report](docs/PHASE_E_FINAL_REPORT.md). No human-rating result or paired real-camera LR–HR score is claimed.
+Giải nén gói `face_sr_demo_<commit>.zip`, mở terminal tại thư mục `face_sr/`, rồi chạy:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+python -m pip install -e '.[dev]'
+python demo/phase_e_app.py --device cpu --headless-verify
+python demo/phase_e_app.py --device cpu --port 7860
+```
+
+Mở `http://127.0.0.1:7860`. Đầu vào là crop mặt LR 64×64 hoặc 128×128; ảnh HR vuông từ 256×256 được đưa về 256×256 rồi tạo LR Track A để có phép đối chiếu HR và PSNR. Với LR chụp thật không có HR, demo không hiển thị PSNR. Gói source-only không có checkpoint; hãy dùng gói demo để chạy các lệnh trên. Nếu có GPU CUDA và bộ PyTorch phù hợp, có thể bỏ `--device cpu`.
+
+## Kết quả chính và giới hạn
+
+- Trên 2.824 ảnh **test CelebAMask-HQ với LR bicubic tổng hợp**, FaceSwinIR E3 EMA đạt 31,8298 dB PSNR và 0,8874 SSIM; ResidualSmall đạt 31,2664 dB và 0,8786 SSIM. Mô hình FaceSwinIR lớn hơn nhiều nên đây không phải đối chứng cùng compute.
+- Trên 256 ảnh **validation** với cùng HR và LR tổng hợp có blur/noise/JPEG, fine-tune 5k cao hơn E3 từ 1,4921 đến 1,6651 dB, nhưng thấp hơn 0,2277 dB trên bicubic sạch.
+- Ảnh LR chụp thật chưa có HR đúng cặp. Gallery chỉ phục vụ quan sát; project không tuyên bố điểm PSNR hay tỷ lệ thắng trên ảnh chụp thật.
+
+Chi tiết giao thức, hình và checkpoint nằm trong [báo cáo PDF](reports/IT4653_FaceSR_Report.pdf) và [tóm tắt Phase E](docs/PHASE_E_FINAL_REPORT.md). [Kế hoạch MVP ban đầu](IMPLEMENTATION_PLAN.md) giải thích các mốc A–D; các phần bên dưới lưu hướng dẫn kỹ thuật và lịch sử thực nghiệm.
 
 ## Setup and Installation
 
