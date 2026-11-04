@@ -3,7 +3,7 @@
 ## Hai tệp ZIP
 
 - `face_sr_source_<commit>.zip`: mã nguồn, cấu hình, test, báo cáo và giấy phép. Không chứa dataset hay checkpoint.
-- `face_sr_demo_<commit>.zip`: cùng mã nguồn và ba checkpoint cần cho demo E3/5k. Đây là gói giải nén rồi chạy được sau khi cài các thư viện Python.
+- `face_sr_demo_<commit>.zip`: cùng mã nguồn và ba checkpoint cần cho demo E3/5k. Gói có hai ảnh mẫu CC0 để bấm thử ngay sau khi cài thư viện Python.
 
 Bản PDF nộp nằm tại `reports/IT4653_FaceSR_Report.pdf` và có trong cả hai ZIP. PDF dùng hai ảnh minh họa CC0 từ Wikimedia Commons: một ví dụ LR chụp thật và một ví dụ có HR để giải thích PSNR; không có ảnh từ tập CelebAMask-HQ hoặc WIDER FACE.
 
@@ -30,6 +30,8 @@ python demo/phase_e_app.py --device cpu --port 7860
 ```
 
 Mở `http://127.0.0.1:7860`. Tải ảnh khuôn mặt đã crop 64×64 hoặc 128×128 (LR thật) hay 256×256 (HR để chương trình tạo LR Track A). Demo không tự phát hiện/căn chỉnh mặt. CPU chạy được nhưng ảnh 128×128 có thể mất vài giây. Nếu có CUDA và PyTorch tương thích, bỏ `--device cpu` để dùng GPU. Chạy `python -m pytest -q` để kiểm tra mã nguồn; bộ test không cần dataset CelebAMask-HQ.
+
+Trên giao diện, chọn một trong hai ảnh ở mục **Ảnh CC0 kèm gói**: ảnh HR 256×256 cho phép tính PSNR, còn ảnh LR 64×64 được tạo từ chính HR đó và không hiển thị PSNR khi đưa vào như ảnh LR. Hai ảnh này là ví dụ giao diện, không tham gia kết quả đánh giá. Có thể tạo lại bằng `python demo/build_examples.py` từ ảnh nguồn CC0 đã đóng gói.
 
 Trong môi trường nghiệm thu của nhóm: Python 3.13, torch 2.6.0, torchvision 0.21.0, Gradio 6.9.0, Pillow 10.4.0. `pyproject.toml` ghi các yêu cầu tối thiểu; khi cài trên máy khác cần một cặp torch/torchvision tương thích với hệ điều hành và GPU của máy đó.
 

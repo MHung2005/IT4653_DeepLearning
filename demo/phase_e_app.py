@@ -22,6 +22,7 @@ from face_sr.models.registry import build_model
 E3_SHA256 = "40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323"
 FINETUNE_5K_SHA256 = "7b8ef3632ffc71337b7bd7c5763b41d32c970703af7968d039fb0bc1ab3a08da"
 VALIDATION_EXAMPLE_IDS = (23047, 6152, 7523, 12812, 18303, 29584)
+PACKAGED_EXAMPLES = Path(__file__).resolve().parent / "examples"
 
 
 def sha256_file(path: Path) -> str:
@@ -204,6 +205,15 @@ def real_lr_examples(
     return [str(path) for root in roots for path in sorted(root.glob("*.png")) if path.is_file()]
 
 
+def packaged_examples() -> list[str]:
+    """CC0 portrait with HR and a Track A LR; available without the dataset."""
+    paths = [PACKAGED_EXAMPLES / "bodor_hr256.png", PACKAGED_EXAMPLES / "bodor_lr64_track_a.png"]
+    missing = [str(path) for path in paths if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(f"Thiếu ảnh mẫu kèm gói demo: {', '.join(missing)}")
+    return [str(path) for path in paths]
+
+
 def build_app(engine: PhaseE4DemoEngine, examples: list[str], lr_examples: list[str]) -> gr.Blocks:
     with gr.Blocks(title="Face-SR: E3 vs fine-tune 5k") as app:
         gr.Markdown(
@@ -216,6 +226,14 @@ def build_app(engine: PhaseE4DemoEngine, examples: list[str], lr_examples: list[
             "Demo không tự phát hiện hay căn chỉnh khuôn mặt."
         )
         input_image = gr.Image(type="pil", label="Ảnh mặt đầu vào")
+        gr.Examples(
+            examples=packaged_examples(), inputs=input_image,
+            label="Ảnh CC0 kèm gói: HR 256×256 và LR 64×64 tổng hợp Track A",
+        )
+        gr.Markdown(
+            "Ảnh HR mẫu tạo LR tổng hợp để minh họa PSNR. Ảnh LR mẫu là cùng ảnh đã thu nhỏ; "
+            "khi chọn LR, demo không có HR đầu vào nên không hiển thị PSNR."
+        )
         if lr_examples:
             gr.Examples(examples=lr_examples, inputs=input_image, label="Ví dụ LR thật 128×128 (không có HR)")
         if examples:
@@ -269,6 +287,13 @@ def main():
     examples = validation_examples()
     lr_examples = real_lr_examples()
     if args.headless_verify:
+        for label, path in (("CC0 HR", packaged_examples()[0]), ("CC0 LR", packaged_examples()[1])):
+            with Image.open(path) as sample:
+                outputs = engine.process_image(sample)
+            assert all(out is not None and out.size == (256, 256) for out in outputs[:5])
+            assert (outputs[5] is not None) == (label == "CC0 HR")
+            assert ("**PSNR" in outputs[6]) == (label == "CC0 HR")
+            print(f"{label} headless PASS: {path}")
         hr_image = Image.new("RGB", (256, 256), (140, 120, 100))
         lr_image = Image.new("RGB", (64, 64), (80, 80, 80))
         lr128_image = Image.new("RGB", (128, 128), (80, 80, 80))

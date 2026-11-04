@@ -122,6 +122,13 @@ FaceSwinIR đi qua ba giai đoạn: convolution đầu trích đặc trưng nôn
 
 FaceSwinIR có khoảng 11,9 triệu tham số, lớn hơn nhiều so với hai CNN khoảng 0,44 triệu tham số. Nhóm chọn nó để có một mốc chất lượng mạnh sau khi nhánh spatial attention nhỏ không tạo được cải thiện rõ. Vì vậy, chênh lệch FaceSwinIR--CNN cho thấy hiệu quả của \emph{một hệ thống mô hình lớn hơn}, không tách riêng tác dụng của self-attention khỏi số tham số và compute.
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/architecture_overview.png}
+\caption{Luồng xử lý của ba mô hình. Cả ba cùng nhận LR và cộng một ảnh bicubic ở đầu ra; khác biệt chính là phần xử lý đặc trưng giữa đầu vào và PixelShuffle. Spatial attention của FaceAttnSR tạo trọng số theo vị trí, còn shifted window của FaceSwinIR cho các vùng lân cận cửa sổ trao đổi thông tin.}
+\label{fig:architecture}
+\end{figure}
+
 Checkpoint E3 là FaceSwinIR sau 30.000 bước trên LR bicubic. Từ trọng số EMA của E3, nhóm khởi tạo một lượt fine-tune mới 5.000 bước với blur, thay đổi kích thước trung gian, noise và JPEG. Ý tưởng tạo LR nhiều suy giảm gần với hướng huấn luyện blind SR trên ảnh HR của Real-ESRGAN \cite{realesrgan}; dự án chỉ dùng các phép suy giảm được ghi trong cấu hình, không áp dụng kiến trúc GAN hoặc loss đối kháng của Real-ESRGAN.
 
 Lý do fine-tune là \emph{khác biệt phân phối đầu vào}. Một mô hình chỉ thấy LR bicubic sạch có thể nhầm hạt nhiễu hoặc ô vuông JPEG trên ảnh thật thành chi tiết cần phóng to. Tạo LR với nhiều kiểu mờ và nén buộc mô hình học cách nhận biết các sai lệch đó. Dù vậy, LR tổng hợp vẫn chỉ là phép mô phỏng; không thể suy ra rằng mọi ảnh từ camera đều được cải thiện.
@@ -255,7 +262,7 @@ Hình \ref{fig:cc0} là một crop từ ảnh \emph{Street Crowd} của Yann Kem
 
 \section{Demo, tái lập và thảo luận}
 \subsection{Demo sử dụng}
-Ứng dụng Gradio nhận ảnh khuôn mặt đã crop LR $64\times64$ hoặc $128\times128$, hiển thị LR phóng gần nhất, bicubic, ResidualSmall, E3 EMA và fine-tune 5k EMA. Nếu người dùng nhập HR $256\times256$, ứng dụng tự tạo LR Track A và có thêm HR cùng PSNR; với ảnh LR thật, ô HR và PSNR để trống. Demo không tự phát hiện hoặc căn chỉnh khuôn mặt, và có cảnh báo về chi tiết có thể bị suy đoán.
+Ứng dụng Gradio nhận ảnh khuôn mặt đã crop LR $64\times64$ hoặc $128\times128$, hiển thị LR phóng gần nhất, bicubic, ResidualSmall, E3 EMA và fine-tune 5k EMA. Nếu người dùng nhập HR $256\times256$, ứng dụng tự tạo LR Track A và có thêm HR cùng PSNR; với ảnh LR thật, ô HR và PSNR để trống. Gói demo kèm một crop chân dung CC0 ở dạng HR và một LR tổng hợp từ cùng ảnh để người chấm thử ngay mà không cần dataset. Demo không tự phát hiện hoặc căn chỉnh khuôn mặt, và có cảnh báo về chi tiết có thể bị suy đoán.
 
 Mã nguồn, cấu hình, test và hướng dẫn cài đặt được đóng gói thành ZIP; gói demo kèm ba checkpoint. Người chấm có thể giải nén, cài package bằng \texttt{pip install -e '.[dev]'}, chạy headless verify và mở Gradio. Trong môi trường nhóm, 106 test pass; ở gói giải nén không kèm dataset, 100 test pass và sáu test phụ thuộc dữ liệu được skip. Checkpoint E3 và 5k có SHA-256 cố định trong \path{SUBMISSION.md} và được demo kiểm tra trước khi nạp.
 

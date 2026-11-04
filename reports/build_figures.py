@@ -106,8 +106,39 @@ def pipeline() -> None:
     plt.close(fig)
 
 
+def architecture_overview() -> None:
+    """Show the shared input/output and the feature-processing difference."""
+    fig, ax = plt.subplots(figsize=(10, 3.5), dpi=190)
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, 3.5)
+    ax.axis("off")
+    rows = [
+        (2.70, "ResidualSmall", "Conv 3×3", "6 residual block\n48 kênh", "PixelShuffle ×4"),
+        (1.73, "FaceAttnSR", "Conv 3×3", "6 residual block\n+ spatial attention", "PixelShuffle ×4"),
+        (0.76, "FaceSwinIR", "Conv đầu", "6 RSTB × 6 block\nwindow / shifted window", "PixelShuffle ×4"),
+    ]
+    def box(x, y, w, h, label, color, fontsize=8.8):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.05,rounding_size=0.06",
+                                    linewidth=0.8, edgecolor="#8296a4", facecolor=color))
+        ax.text(x + w/2, y + h/2, label, ha="center", va="center", fontsize=fontsize)
+    for y, name, shallow, deep, up in rows:
+        ax.text(0.03, y + 0.36, name, fontsize=9.2, fontweight="bold", va="center")
+        box(1.70, y, 1.13, .73, "LR\n64×64", "#f0f3f6")
+        box(3.17, y, 1.23, .73, shallow, "#e7f0f7")
+        box(4.74, y, 2.25, .73, deep, "#e6eef8" if name == "FaceSwinIR" else "#eaf4eb")
+        box(7.32, y, 1.28, .73, up, "#e7f0f7", fontsize=8.2)
+        box(8.93, y, .99, .73, "Δ + bicubic\n= SR 256×256", "#fff3dd", fontsize=7.7)
+        for left, right in ((2.83, 3.17), (4.40, 4.74), (6.99, 7.32), (8.60, 8.93)):
+            ax.add_patch(FancyArrowPatch((left, y + .365), (right, y + .365),
+                                         arrowstyle="->", mutation_scale=9, linewidth=1, color="#536b7b"))
+    fig.tight_layout(pad=.3)
+    fig.savefig(OUT / "architecture_overview.png", bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     cc0_example()
     robustness_chart()
     pipeline()
+    architecture_overview()
     print("Saved report figures in", OUT)
