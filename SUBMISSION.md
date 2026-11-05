@@ -5,7 +5,7 @@
 - `face_sr_source_<commit>.zip`: mã nguồn, cấu hình, test, báo cáo và giấy phép. Không chứa dataset hay checkpoint.
 - `face_sr_demo_<commit>.zip`: cùng mã nguồn và ba checkpoint cần cho demo E3/5k. Gói có hai ảnh mẫu CC0 để bấm thử ngay sau khi cài thư viện Python.
 
-Bản PDF nộp nằm tại `reports/IT4653_FaceSR_Report.pdf` và có trong cả hai ZIP. PDF dùng hai ảnh minh họa CC0 từ Wikimedia Commons: một ví dụ LR chụp thật và một ví dụ có HR để giải thích PSNR; không có ảnh từ tập CelebAMask-HQ hoặc WIDER FACE.
+Bản PDF nộp nằm tại `reports/IT4653_FaceSR_Report.pdf` và có trong cả hai ZIP. Nguồn LaTeX dùng lớp `report`, gồm năm chương trong `reports/chapters/` và hình trong `reports/images/`. PDF dùng hai ảnh minh họa CC0 từ Wikimedia Commons: một ví dụ LR chụp thật và một ví dụ có HR để giải thích PSNR; không có ảnh từ tập CelebAMask-HQ hoặc WIDER FACE.
 
 Mỗi ZIP có một thư mục gốc `face_sr/` và `PACKAGE_MANIFEST.json` ghi commit, danh sách tệp, kích thước và SHA-256. Tạo lại bằng:
 
@@ -15,7 +15,7 @@ python tools/package_submission.py --with-weights
 ```
 
 Hai ZIP được ghi vào `submission/` (ngoài Git). Không tạo gói từ worktree có thay đổi chưa commit.
-Trước khi gửi, chỉ chọn **cặp ZIP có cùng mã commit mới nhất** trong tên; bản cũ được lưu ở `submission/archive/`. Mã commit trong `PACKAGE_MANIFEST.json` phải khớp tên ZIP. Gửi kèm PDF từ cùng bản commit.
+Trước khi gửi, chỉ chọn **cặp ZIP có cùng mã commit mới nhất** trong tên; xóa các gói cũ để tránh gửi nhầm. Mã commit trong `PACKAGE_MANIFEST.json` phải khớp tên ZIP. Gửi kèm PDF từ cùng bản commit.
 
 ## Chạy gói demo trên máy khác
 
