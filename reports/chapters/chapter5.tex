@@ -1,0 +1,83 @@
+\chapter{Kết quả thực nghiệm, demo và kết luận}
+\label{chap:5}
+
+\section{Kết quả thực nghiệm}
+\subsection{Kiểm tra cuối trên Track A}
+\begin{table}[H]
+\centering
+\caption[Kết quả trên tập test CelebAMask-HQ]{Kết quả trên 2.824 ảnh test CelebAMask-HQ, LR Track A bicubic, RGB và crop 4 pixel.}
+\label{tab:test}
+\begin{tabular}{lrrr}
+\toprule
+Phương pháp & Tham số & PSNR (dB) & SSIM \\
+\midrule
+Bicubic & 0 & 28,4880 & 0,8241 \\
+ResidualSmall & 439.109 & 31,2664 & 0,8786 \\
+FaceAttnSR & 441.707 & 31,2564 & 0,8785 \\
+FaceSwinIR E3 EMA & 11.900.199 & \textbf{31,8298} & \textbf{0,8874} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ResidualSmall vượt bicubic 2,7785 dB: học từ dữ liệu giúp giảm sai số so với phóng ảnh bằng một phép nội suy cố định. FaceAttnSR thấp hơn ResidualSmall khoảng 0,0100 dB trong lần chạy seed 42. Khoảng cách nhỏ này không chứng minh spatial attention luôn bất lợi, nhưng cũng không ủng hộ tuyên bố rằng nhánh attention tối giản đã cải thiện chất lượng. FaceSwinIR E3 cao hơn ResidualSmall 0,5633 dB, đổi lại số tham số và compute lớn hơn nhiều. Bảng \ref{tab:test} không có fine-tune 5k vì checkpoint đó không được chạy trên final test.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{cc0_paired_track_a.png}
+\caption[Ví dụ minh họa LR--HR từ ảnh CC0]{Một ví dụ \emph{minh họa ngoài CelebAMask-HQ}: crop HR $256\times256$ từ ảnh chân dung Lilla Bodor do Lillart chụp, giấy phép CC0 \cite{bodor}; tạo LR $64\times64$ bằng đúng Track A rồi chạy ba checkpoint. PSNR trong từng ô là RGB, cắt 4 pixel mỗi mép, tính cho \emph{ảnh này}; các số này không được gộp vào bảng test. Ô LR được phóng gần nhất chỉ để nhìn rõ điểm ảnh đầu vào.}
+\label{fig:paired}
+\end{figure}
+
+Hình \ref{fig:paired} cho thấy mối quan hệ giữa điểm số và ảnh: bicubic phục hồi kích thước nhưng làm mềm vùng mắt và tóc; các mô hình học sâu tái tạo đường biên rõ hơn. E3 đạt PSNR cao nhất trong ví dụ Track A này, còn 5k thấp hơn một chút do đã được thích nghi với LR có suy giảm hỗn hợp. HR ở góc cuối vẫn có các chi tiết mà không đầu ra SR nào khôi phục hoàn toàn. Một hình đẹp không thay được trung bình trên 2.824 ảnh test; nó chỉ giúp người đọc hiểu bảng số.
+
+\subsection{Ảnh suy giảm tổng hợp trên validation}
+\begin{table}[H]
+\centering
+\caption[So sánh E3 và fine-tune 5k trên validation]{E3 và fine-tune 5k trên cùng 256 ảnh validation và cùng HR; chỉ khác preset tạo LR tổng hợp.}
+\label{tab:val}
+\begin{tabular}{lrrrr}
+\toprule
+Preset LR & E3 PSNR & 5k PSNR & $\Delta$ PSNR & $\Delta$ SSIM \\
+\midrule
+Track A bicubic & 31,7361 & 31,5085 & $-0,2277$ & $-0,0043$ \\
+Mild & 26,4245 & 27,9509 & $+1,5264$ & $+0,0459$ \\
+Medium & 24,7882 & 26,4533 & $+1,6651$ & $+0,0639$ \\
+Severe & 23,2581 & 24,7502 & $+1,4921$ & $+0,0659$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.91\textwidth]{robustness_delta.png}
+\caption[Chênh lệch PSNR của fine-tune 5k so với E3]{Chênh PSNR của fine-tune 5k so với E3 trên 256 ảnh validation. Các mức mild, medium và severe là preset suy giảm \emph{tổng hợp}, không phải ảnh LR chụp bằng camera.}
+\label{fig:delta}
+\end{figure}
+
+Fine-tune làm tăng rõ PSNR và SSIM trên cả ba preset blur/noise/JPEG, nhưng giảm chất lượng Track A. Chẳng hạn ở preset Medium, 5k cao hơn E3 1,6651 dB: với cùng 256 ảnh HR và cùng LR được tạo cho từng ảnh, mô hình 5k gần HR hơn theo PSNR. Con số này không thể diễn giải là ``tăng 1,6651\% chất lượng'' vì dB là thang logarithm. Kết quả toàn bộ 2.993 ảnh \emph{validation Track A} phù hợp xu hướng đó: E3 đạt 31,7442 dB, 5k đạt 31,5216 dB, tức 5k thấp hơn 0,2226 dB. Sự đánh đổi này hợp lý vì phân phối đầu vào lúc fine-tune đã chuyển từ bicubic sạch sang nhiều dạng suy giảm. Chênh số liệu chỉ chứng minh hiệu quả trên các preset đã định nghĩa; không đo được lợi ích định lượng với camera ngoài đời.
+
+\subsection{Ảnh LR chụp thật và giới hạn quan sát}
+Nhóm khảo sát 30 crop LR gốc $64\times64$ từ 20 ảnh cảnh WIDER FACE \cite{widerface}, sau đó thử thêm 15 crop $128\times128$ từ 12 ảnh cảnh. Bộ gallery cuối có 25 crop từ 20 ảnh nguồn, chọn theo các manifest và kích thước mặt, không xếp hạng bằng output mô hình. Ảnh LR được crop nguyên pixel từ JPEG nguồn, không tạo từ HR của dự án. Nhiều crop $64\times64$ rất nhỏ hoặc mờ; crop $128\times128$ thường dễ nhận diện mặt hơn. Không có HR đúng cặp nên nhóm \textbf{không tính PSNR, SSIM hoặc tỷ lệ thắng} cho ảnh thật.
+
+Hình \ref{fig:cc0} là một crop từ ảnh \emph{Street Crowd} của Yann Kemper, được phát hành CC0 trên Wikimedia Commons \cite{cc0}. Đây là đầu ra thật từ các checkpoint đã đóng băng. Fine-tune 5k làm vùng da và viền nén trông mượt hơn E3 trong ví dụ này, đồng thời có thể làm giảm một số texture. Không có ảnh gốc sắc nét tương ứng để xác nhận chi tiết nào là đúng. Các crop WIDER FACE khác chỉ được giữ nội bộ theo điều kiện sử dụng dữ liệu, không đưa vào bản PDF phân phối.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.67\textwidth]{cc0_real_lr_comparison.png}
+\caption[Ví dụ LR chụp thật không có HR]{Một ví dụ LR chụp thật $128\times128$ và ba đầu ra x4. Nguồn ảnh: Yann Kemper, \emph{Street Crowd}, CC0 1.0 \cite{cc0}. Không có HR cùng cảnh nên đây là so sánh trực quan.}
+\label{fig:cc0}
+\end{figure}
+
+\section{Demo, tái lập và thảo luận}
+\subsection{Demo sử dụng}
+Ứng dụng Gradio nhận ảnh khuôn mặt đã crop LR $64\times64$ hoặc $128\times128$, hiển thị LR phóng gần nhất, bicubic, ResidualSmall, E3 EMA và fine-tune 5k EMA. Nếu người dùng nhập HR $256\times256$, ứng dụng tự tạo LR Track A và có thêm HR cùng PSNR; với ảnh LR thật, ô HR và PSNR để trống. Gói demo kèm một crop chân dung CC0 ở dạng HR và một LR tổng hợp từ cùng ảnh để người chấm thử ngay mà không cần dataset. Demo không tự phát hiện hoặc căn chỉnh khuôn mặt, và có cảnh báo về chi tiết có thể bị suy đoán.
+
+Mã nguồn, cấu hình, test và hướng dẫn cài đặt được đóng gói thành ZIP; gói demo kèm ba checkpoint. Người chấm có thể giải nén, cài package bằng \texttt{pip install -e '.[dev]'}, chạy headless verify và mở Gradio. Trong môi trường nhóm, 106 test pass; ở gói giải nén không kèm dataset, 100 test pass và sáu test phụ thuộc dữ liệu được skip. Checkpoint E3 và 5k có SHA-256 cố định trong \path{SUBMISSION.md} và được demo kiểm tra trước khi nạp.
+
+\subsection{Diễn giải kết quả và hạn chế}
+Kết quả tốt nhất trên Track A thuộc E3; lựa chọn demo cho LR thật là 5k vì nhiều ví dụ mức suy giảm vừa nhìn sạch hơn. Đây là lựa chọn ứng dụng, không phải bằng chứng thống kê 5k tốt hơn trên mọi ảnh thật. Với mặt quá nhỏ, nhòe chuyển động mạnh hoặc nén nặng, thông tin cần khôi phục có thể đã biến mất; một mạng SR không thể xác định chắc nét mặt gốc. Mô hình sinh ảnh có thể tạo bề mặt sắc hơn, nhưng đánh đổi bằng nguy cơ suy đoán sai danh tính và hình học khuôn mặt.
+
+Ba giới hạn nghiên cứu quan trọng là: (1) chưa có bộ cặp LR--HR khuôn mặt chụp thật x4 căn chỉnh chuẩn để đo generalization; (2) mỗi cấu hình chính chỉ được huấn luyện một seed; (3) FaceSwinIR có 11,9 triệu tham số, nên không thể quy toàn bộ chênh với CNN cho self-attention. Hướng tiếp theo hợp lý là thu thập một tập cặp thật nhỏ nhưng đáng tin cậy, chia theo thiết bị và cảnh chụp, rồi đánh giá trước khi quyết định fine-tune thêm. Việc tăng số bước train trên đúng công thức suy giảm hiện tại chưa giải quyết được các giới hạn này.
+
+\section{Kết luận}
+Nhóm hoàn thành hệ thống Face-SR x4 có huấn luyện, checkpoint, đánh giá định lượng và demo tương tác. Thí nghiệm CNN cho thấy nhánh spatial attention tối giản không tăng PSNR ở seed đã dùng. FaceSwinIR E3 cho kết quả cao nhất trên test bicubic. Fine-tune 5k cải thiện rõ các preset LR tổng hợp có blur/noise/JPEG, đồng thời giảm nhẹ điểm bicubic sạch. Trên ảnh chụp thật, nhóm minh họa một số trường hợp vùng mặt được làm sạch hơn và công khai các trường hợp quá mờ vẫn khó phục hồi. Vì thiếu HR đúng cặp, báo cáo không tuyên bố cải thiện định lượng trên ảnh thật.

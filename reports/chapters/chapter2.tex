@@ -1,0 +1,37 @@
+\chapter{Cơ sở phương pháp}
+\label{chap:2}
+
+\section{Bicubic: mốc đối chứng không cần học}
+Khi phóng ảnh LR bằng \emph{bicubic}, mỗi điểm ảnh mới được nội suy từ vùng lân cận bằng hàm bậc ba. Phương pháp này không có tham số cần huấn luyện, chạy nhanh và cho bề mặt tương đối mượt. Nó là câu trả lời tối thiểu cho câu hỏi: ``Nếu chỉ phóng to ảnh thì được bao nhiêu?'' Điểm yếu là một đường biên mảnh đã biến mất trong LR không thể tự xuất hiện lại theo đúng vị trí; mắt, tóc và chữ nhỏ thường vẫn mềm hoặc nhòe. Do đó, mọi mô hình học sâu trong báo cáo đều được so với bicubic trên \emph{cùng một LR}.
+
+Cần phân biệt hai vai trò của bicubic trong dự án. \emph{Bicubic downsampling} thu nhỏ HR để tạo LR cho Track A, có lọc chống aliasing; \emph{bicubic upsampling} phóng LR trở lại kích thước HR để làm baseline và làm đường tắt trong mô hình. Hai thao tác không đảo ngược hoàn hảo cho nhau: bước thu nhỏ đã bỏ bớt thông tin tần số cao.
+
+\section{CNN phần dư: học phần còn thiếu của ảnh}
+Convolution $3\times3$ quét một vùng nhỏ trên ảnh và học các mẫu như cạnh, góc hoặc biến thiên màu. Ghép nhiều lớp cho phép mô hình tổng hợp thông tin từ vùng rộng hơn. ResidualSmall trước hết biến ba kênh RGB thành 48 kênh đặc trưng, xử lý qua sáu residual block, rồi dùng hai tầng \emph{PixelShuffle} để tăng kích thước $2\times2=4$ lần. PixelShuffle sắp xếp các kênh đặc trưng thành vị trí điểm ảnh mới; phần ánh xạ trước bước sắp xếp được học từ dữ liệu.
+
+Đầu ra được viết dưới dạng $I_{\mathrm{SR}}=U_{\mathrm{bicubic}}(I_{\mathrm{LR}})+\Delta_\theta(I_{\mathrm{LR}})$. Thành phần đầu cho một ảnh phóng đại hợp lệ ngay cả trước khi mạng học tốt; thành phần $\Delta_\theta$ là phần hiệu chỉnh do CNN dự đoán, chẳng hạn đường biên mắt hoặc sợi tóc. Các kết nối tắt trong residual block cũng giúp thông tin và gradient đi qua mạng sâu dễ hơn. Đây là lý do chọn ResidualSmall làm baseline học sâu: đủ đơn giản để hiểu và đối chứng, nhưng đã có khả năng học từ cặp LR--HR.
+
+\section{Spatial attention: đặt trọng số khác nhau lên các vị trí}
+Một lớp convolution thông thường áp dụng cùng bộ lọc tại mọi vị trí. Với ảnh mặt, nhu cầu hiệu chỉnh không đồng đều: vùng da phẳng có thể cần ít thay đổi, còn mắt, miệng và đường tóc thường cần nhiều chi tiết. \emph{Spatial attention} tạo một bản đồ trọng số theo vị trí để mô hình có thể điều chỉnh mức đóng góp của đặc trưng tại từng vùng \cite{sparnet}.
+
+FaceAttnSR giữ nguyên backbone CNN nhưng thêm một bản đồ chú ý không gian một kênh vào mỗi residual block. Với đặc trưng phần dư $R(F)$, nhánh attention tính $A(F)=\sigma(\mathrm{Conv}_{3\times3}(R(F)))$ rồi cho đầu ra $F+R(F)\odot A(F)$. Ý tưởng chú ý không gian trong Face-SR được gợi mở bởi SPARNet \cite{sparnet}; nhánh một kênh của dự án là biến thể tối giản, \textbf{không phải bản sao kiến trúc SPARNet}.
+
+Hàm sigmoid đưa từng trọng số của $A(F)$ về khoảng $(0,1)$; phép nhân $\odot$ làm nhánh phần dư mạnh hay yếu tùy vị trí. Bản đồ này chỉ có \emph{một kênh} và được dùng chung cho các kênh đặc trưng, nên chỉ thêm 2.598 tham số trên toàn mạng. Đây là giả thuyết cần kiểm tra, không phải bảo đảm cải thiện: nếu bản đồ chú ý làm yếu cả tín hiệu hữu ích, chất lượng có thể giữ nguyên hoặc giảm. So sánh với ResidualSmall cùng backbone giúp kiểm tra riêng nhánh nhỏ này tốt hơn so với việc so với một mô hình lớn khác.
+
+\section{FaceSwinIR và fine-tune}
+CNN $3\times3$ xử lý thông tin chủ yếu qua lân cận cục bộ. \emph{Self-attention} cho phép một vị trí cân nhắc các vị trí khác dựa trên nội dung ảnh, nhưng attention toàn ảnh tốn bộ nhớ và tính toán. SwinIR xử lý theo các cửa sổ nhỏ; ở block tiếp theo cửa sổ được \emph{dịch đi}, để các vùng từng nằm ở hai cửa sổ khác nhau có thể trao đổi thông tin \cite{swinir}. Điều này có ích về mặt thiết kế cho các cấu trúc trải qua nhiều điểm ảnh, như đường tóc, mép kính hoặc đường viền mặt. Nó không tự bảo đảm mô hình sẽ đoán đúng chi tiết đã mất.
+
+FaceSwinIR đi qua ba giai đoạn: convolution đầu trích đặc trưng nông; các \emph{Residual Swin Transformer Block} (RSTB) xử lý đặc trưng sâu bằng attention theo cửa sổ thường và cửa sổ dịch chuyển; đầu tái tạo dùng PixelShuffle x4 để tạo RGB ở độ phân giải cao. Cấu hình của nhóm có sáu RSTB, mỗi nhóm sáu block, đặc trưng 180 chiều, cửa sổ $8\times8$ và sáu attention head. Mô hình cộng thêm ảnh bicubic phóng lớn ở đầu ra, tương tự ý tưởng học phần hiệu chỉnh của baseline CNN. Các kết nối tắt bên trong RSTB và giữa đặc trưng nông với đặc trưng sâu hỗ trợ truyền thông tin khi huấn luyện.
+
+FaceSwinIR có khoảng 11,9 triệu tham số, lớn hơn nhiều so với hai CNN khoảng 0,44 triệu tham số. Nhóm chọn nó để có một mốc chất lượng mạnh sau khi nhánh spatial attention nhỏ không tạo được cải thiện rõ. Vì vậy, chênh lệch FaceSwinIR--CNN cho thấy hiệu quả của \emph{một hệ thống mô hình lớn hơn}, không tách riêng tác dụng của self-attention khỏi số tham số và compute.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{architecture_overview.png}
+\caption[Luồng xử lý của ba mô hình Face-SR]{Luồng xử lý của ba mô hình. Cả ba cùng nhận LR và cộng một ảnh bicubic ở đầu ra; khác biệt chính là phần xử lý đặc trưng giữa đầu vào và PixelShuffle. Spatial attention của FaceAttnSR tạo trọng số theo vị trí, còn shifted window của FaceSwinIR cho các vùng lân cận cửa sổ trao đổi thông tin.}
+\label{fig:architecture}
+\end{figure}
+
+Checkpoint E3 là FaceSwinIR sau 30.000 bước trên LR bicubic. Từ trọng số EMA của E3, nhóm khởi tạo một lượt fine-tune mới 5.000 bước với blur, thay đổi kích thước trung gian, noise và JPEG. Ý tưởng tạo LR nhiều suy giảm gần với hướng huấn luyện blind SR trên ảnh HR của Real-ESRGAN \cite{realesrgan}; dự án chỉ dùng các phép suy giảm được ghi trong cấu hình, không áp dụng kiến trúc GAN hoặc loss đối kháng của Real-ESRGAN.
+
+Lý do fine-tune là \emph{khác biệt phân phối đầu vào}. Một mô hình chỉ thấy LR bicubic sạch có thể nhầm hạt nhiễu hoặc ô vuông JPEG trên ảnh thật thành chi tiết cần phóng to. Tạo LR với nhiều kiểu mờ và nén buộc mô hình học cách nhận biết các sai lệch đó. Dù vậy, LR tổng hợp vẫn chỉ là phép mô phỏng; không thể suy ra rằng mọi ảnh từ camera đều được cải thiện.

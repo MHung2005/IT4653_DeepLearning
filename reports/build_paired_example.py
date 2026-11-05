@@ -21,7 +21,7 @@ from face_sr.metrics import calculate_psnr
 
 SOURCE = ROOT / "reports/assets/bodor_portre_cc0.jpg"
 SOURCE_SHA256 = "41c64fe9d810f153e1bce58e3cbafc293e0b9ffa96880e37d1158659f0bae68c"
-OUTPUT = ROOT / "reports/figures/cc0_paired_track_a.png"
+OUTPUT = ROOT / "reports/images/cc0_paired_track_a.png"
 
 
 def main() -> None:

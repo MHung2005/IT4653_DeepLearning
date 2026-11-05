@@ -1,23 +1,14 @@
-# Báo cáo IT4653
+# Báo cáo IT4653 Face-SR
 
-`IT4653_FaceSR_Report.pdf` là bản báo cáo tiếng Việt để nộp. Bản nguồn nằm ở `IT4653_FaceSR_Report.tex`; các hình đã xuất nằm trong `figures/` để có thể biên dịch lại mà không cần dataset hoặc checkpoint.
+Bản báo cáo dùng lớp LaTeX `report` khổ A4, chữ 12 pt, tiếng Việt T5, lề 2,5 cm và giãn dòng 1,5. Tệp chính là `IT4653_FaceSR_Report.tex`; nội dung nằm trong `chapters/chapter1.tex` đến `chapters/chapter5.tex`. Các hình dùng trong PDF nằm ở `images/`.
 
-```bash
-cd reports
-xelatex -interaction=nonstopmode -halt-on-error IT4653_FaceSR_Report.tex
-xelatex -interaction=nonstopmode -halt-on-error IT4653_FaceSR_Report.tex
-```
-
-Hình biểu đồ được dựng từ số liệu validation trong `runs/phase_e4_finetune_5k/benchmark_eval/step_5000/`. Hình LR thật không có HR là crop CC0 từ [Street Crowd](https://commons.wikimedia.org/wiki/File:Street_Crowd.jpg) của Yann Kemper cùng đầu ra E3/5k đã đóng băng. `build_figures.py` dùng các artifact nội bộ này để tạo lại hình.
-
-Sơ đồ kiến trúc `figures/architecture_overview.png` được dựng bằng hàm `architecture_overview()` trong `build_figures.py` và không cần dữ liệu hay checkpoint.
-
-Hình có HR dùng ảnh chân dung [Bodor portre](https://commons.wikimedia.org/wiki/File:Bodor_portre.jpg) của Lillart (CC0 1.0). Ảnh nguồn nằm trong `assets/`; `build_paired_example.py` crop HR cố định, tạo LR bằng Track A, nạp ba checkpoint thật và ghi PSNR của chính bức ảnh đó:
+Biên dịch từ thư mục `reports/` bằng pdfLaTeX (cần các gói TeX được khai báo trong tệp chính):
 
 ```bash
-python reports/build_paired_example.py
+pdflatex -interaction=nonstopmode -halt-on-error IT4653_FaceSR_Report.tex
+pdflatex -interaction=nonstopmode -halt-on-error IT4653_FaceSR_Report.tex
 ```
 
-Các hình đã xuất và PDF tự chứa đủ để xem hoặc biên dịch báo cáo mà không cần dataset hoặc checkpoint. Ví dụ CC0 chỉ để minh họa, không góp vào trung bình validation/test.
+`build_figures.py` có thể dựng lại sơ đồ kiến trúc và pipeline; biểu đồ validation và hình LR thật cần artifact nội bộ trong `runs/`. `build_paired_example.py` dựng lại hình minh họa LR--HR từ ảnh chân dung CC0 trong `assets/` và ba checkpoint của gói demo. PDF cùng các hình đã xuất được đóng gói sẵn, nên người đọc không cần dataset hay checkpoint để biên dịch báo cáo.
 
-Ảnh CelebAMask-HQ và WIDER FACE không được nhúng vào PDF.
+Hình LR thật không có HR là crop CC0 từ [Street Crowd](https://commons.wikimedia.org/wiki/File:Street_Crowd.jpg) của Yann Kemper. Hình có HR dùng [Bodor portre](https://commons.wikimedia.org/wiki/File:Bodor_portre.jpg) của Lillart (CC0 1.0). Hai hình minh họa không góp vào trung bình validation/test. Ảnh CelebAMask-HQ và WIDER FACE không được nhúng vào PDF.

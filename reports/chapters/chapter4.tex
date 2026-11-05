@@ -1,0 +1,32 @@
+\chapter{Kiến trúc và huấn luyện}
+\label{chap:4}
+
+\section{Mô hình học từ cặp LR--HR như thế nào?}
+Trong mỗi bước train, mô hình nhận một lô ảnh LR, dự đoán SR rồi đối chiếu SR với HR tương ứng. Dự án dùng loss L1, tức trung bình trị tuyệt đối sai số giữa các điểm ảnh. Loss này cung cấp tín hiệu tối ưu cho từng bước cập nhật trọng số; nó khác với PSNR/SSIM là hai chỉ số dùng để \emph{báo cáo và so sánh}. Thuật toán Adam dùng gradient của loss để cập nhật các tham số. Một \emph{step} là một lần cập nhật bằng một lô, không phải một lượt đi hết 24.183 ảnh train; do đó 5.000 step fine-tune không thể đọc thành 5.000 epoch.
+
+\emph{EMA} (Exponential Moving Average) lưu một bản sao trọng số được làm mượt: $\theta_{\mathrm{EMA}}\leftarrow\alpha\theta_{\mathrm{EMA}}+(1-\alpha)\theta_{\mathrm{online}}$. Với $\alpha=0{,}999$, trọng số EMA thay đổi chậm hơn trọng số đang train, nên kết quả validation có thể ổn định hơn trước dao động của từng lô. EMA không phải một kiến trúc khác; nó là một cách lấy trọng số của cùng mô hình. Nếu mô hình đang cải thiện nhanh, EMA cũng có thể đi sau trọng số online. Bởi vậy checkpoint và báo cáo ghi rõ dùng \emph{EMA} hay \emph{raw}, tránh so nhầm hai phiên bản.
+
+\section{Đối chứng CNN}
+ResidualSmall và FaceAttnSR cùng có 48 kênh, sáu residual block, Adam với learning rate $2\times10^{-4}$, batch 16, seed 42 và 30.000 bước. Hai mô hình sử dụng cùng manifest, Track A và loss L1. Số tham số lần lượt là 439.109 và 441.707, chênh 2.598 tham số (0,59\%). Đây là phép so sánh trực tiếp nhất để kiểm tra nhánh attention nhỏ. Một seed không đủ để kết luận hiệu quả trung bình trên mọi lần khởi tạo.
+
+\section{FaceSwinIR và quy trình fine-tune}
+FaceSwinIR dùng Adam với $\beta=(0{,}9,0{,}99)$, learning rate gốc $2\times10^{-4}$, warmup 2.000 bước, cosine decay và EMA hệ số 0,999. \emph{Learning rate} quyết định độ lớn mỗi bước cập nhật; warmup tăng dần learning rate lúc đầu để tránh thay đổi trọng số quá mạnh, còn cosine decay giảm dần về cuối. E3 có tổng 30.000 bước huấn luyện, bắt đầu từ bước 0 và resume từ checkpoint pilot bước 5.000; đó vẫn là \emph{một tiến trình huấn luyện liên tục} chứ không phải thêm 30.000 bước sau pilot. EMA được dùng cho validation và demo.
+
+Fine-tune 5k bắt đầu từ \emph{trọng số EMA của E3}, nhưng khởi tạo optimizer và lịch learning rate mới, rồi train 5.000 bước ở batch 16 và learning rate gốc $2\times10^{-5}$. Do đó, ký hiệu ``5k'' là số bước \emph{fine-tune}, không phải tổng số bước học từ đầu. Loss chính vẫn là L1 trên cặp LR tổng hợp và HR tương ứng. Các checkpoint lưu model, optimizer, scheduler, EMA, bước train và checksum manifest; demo nạp EMA với kiểm tra strict.
+
+\begin{table}[H]
+\centering
+\small
+\caption[Tóm tắt các lượt huấn luyện]{Tóm tắt bốn lượt huấn luyện chính. ``E3 EMA'' là điểm khởi tạo trọng số cho lượt fine-tune mới.}
+\label{tab:training}
+\begin{tabular}{lrrll}
+\toprule
+Mô hình & Bước & Batch & Khởi tạo & LR train \\
+\midrule
+ResidualSmall & 30.000 & 16 & Ngẫu nhiên & Track A \\
+FaceAttnSR & 30.000 & 16 & Ngẫu nhiên & Track A \\
+FaceSwinIR E3 & 30.000 & 32 & Ngẫu nhiên & Track A \\
+Fine-tune 5k & 5.000 & 16 & E3 EMA & 20\% Track A + 80\% suy giảm \\
+\bottomrule
+\end{tabular}
+\end{table}

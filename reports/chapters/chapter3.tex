@@ -1,0 +1,30 @@
+\chapter{Dữ liệu và giao thức đánh giá}
+\label{chap:3}
+
+\section{Tập dữ liệu và cách tạo LR}
+CelebAMask-HQ cung cấp 30.000 ảnh mặt chất lượng cao \cite{celebamask}. Manifest của dự án gồm 24.183 ảnh train, 2.993 ảnh validation và 2.824 ảnh test. Ảnh HR được đưa về $256\times256$. Với Track A, LR $64\times64$ được tạo bằng bicubic có antialias. Trong huấn luyện, chỉ tập train có phép lật ngang; validation và test dùng quy trình cố định.
+
+\emph{Train} dùng để cập nhật trọng số, \emph{validation} dùng để theo dõi và chọn checkpoint, còn \emph{test} chỉ dùng sau khi mô hình và giao thức đánh giá đã chốt. Các tập không chia sẻ cùng image ID hoặc đường dẫn ảnh. Manifest dựa trên ánh xạ và phân vùng ảnh CelebA; dự án chưa xác minh rằng người xuất hiện trong các tập hoàn toàn khác nhau, nên không dùng kết quả này để khẳng định khả năng tổng quát sang danh tính chưa từng thấy.
+
+Fine-tune 5k dùng LR tổng hợp lấy từ HR train: chọn một trong Gaussian, box, median hoặc motion blur; downsample qua kích thước trung gian $32$--$64$; thêm noise với độ lệch chuẩn tối đa $6/255$; nén JPEG chất lượng $50$--$95$; sau đó đưa về LR $64\times64$. Blur mô phỏng mất nét, noise mô phỏng dao động tín hiệu, còn JPEG mô phỏng lỗi do nén khối. Thứ tự này được cố định trong mã; tham số trong mỗi dải được lấy ngẫu nhiên theo mẫu train. Xác suất 20\% mẫu train vẫn dùng Track A sạch để mô hình không quên hoàn toàn trường hợp bicubic. Validation Track A được giữ nguyên để theo dõi mức đánh đổi trên dữ liệu sạch. Các dải này là cấu hình thực nghiệm, không phải mô hình chính xác của một camera cụ thể.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{evaluation_pipeline.png}
+\caption[Hai nhánh đánh giá có và không có HR]{Hai nhánh đánh giá. Nhánh trên có HR cùng ảnh nên tính được PSNR/SSIM; nhánh dưới là LR chụp thật không có HR, chỉ dùng để quan sát trực quan.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Chỉ số và tách tập}
+Để biết ảnh SR gần HR đến đâu, dự án dùng hai chỉ số \emph{cần ảnh tham chiếu đúng cặp}. Sai số bình phương trung bình (MSE) lấy trung bình bình phương chênh lệch của từng giá trị màu; điểm sai lớn bị phạt mạnh hơn. PSNR chuyển MSE sang đơn vị decibel (dB). Với RGB đã chuẩn hóa trong khoảng $[0,1]$, công thức là:
+\begin{equation}
+\mathrm{PSNR}=10\log_{10}\!\left(\frac{1}{\mathrm{MSE}}\right),\qquad
+\mathrm{MSE}=\frac{1}{3HW}\sum_{c,h,w}(I_{\mathrm{SR}}-I_{\mathrm{HR}})^2.
+\end{equation}
+\emph{PSNR càng cao thì sai số điểm ảnh càng thấp.} Vì thang đo là logarithm, không nên hiểu chênh 1 dB là chênh 1\% chất lượng. Ví dụ, nếu MSE của \emph{một ảnh} giảm một nửa, PSNR ảnh đó tăng khoảng $10\log_{10}2\approx3{,}01$ dB. PSNR đo độ gần theo điểm ảnh, không đo trực tiếp độ tự nhiên hay việc giữ đúng danh tính.
+
+SSIM (Structural Similarity Index) so sánh ba tính chất cục bộ: mức sáng, độ tương phản và cấu trúc; giá trị 1 biểu thị hai ảnh giống nhau theo công thức này \cite{ssim}. Báo cáo dùng cửa sổ Gaussian $11\times11$, tính trên RGB; \emph{SSIM cao hơn} thường cho biết cấu trúc ảnh giống HR hơn, nhưng SSIM cũng không xác nhận một nét mặt được suy đoán là thật. Mô hình có thể đạt điểm tốt và vẫn làm phẳng hoặc tạo sai một chi tiết nhỏ mà người xem quan tâm.
+
+Trước khi tính cả hai chỉ số, chương trình chặn giá trị ảnh về $[0,1]$, bỏ bốn pixel mỗi mép của SR và HR, tính \emph{từng ảnh} rồi lấy trung bình. Việc bỏ mép giảm ảnh hưởng của hiệu ứng biên khi phóng ảnh. Do có nhiều quy ước khác nhau (RGB hay kênh Y, có hay không cắt biên, trung bình PSNR từng ảnh hay PSNR từ MSE gộp), chỉ nên so các số được tính bằng \emph{cùng giao thức}. Ảnh LR chụp thật trong dự án không có HR cùng cảnh nên không thể tính PSNR hoặc SSIM cho chúng.
+
+Checkpoint được chọn theo validation; test CelebAMask-HQ chỉ dùng cho lần đánh giá cuối của E3 và các baseline đã đóng băng. Fine-tune 5k được so sánh với E3 trên \textbf{256 ảnh validation} cố định với bốn preset LR. Do đó, bảng test E3 và bảng validation 5k ở phần sau có tập ảnh và mục đích khác nhau, không được ghép thành một xếp hạng chung.
