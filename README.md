@@ -1,22 +1,22 @@
 # Deep Learning for Face Super-Resolution
 
-Project mới, độc lập với `face_sr`, để so sánh các phương pháp khôi phục ảnh mặt ở cùng bài toán **RGB 64×64 → 256×256 (×4)**. Cách tổ chức thực nghiệm học từ project *Deep Learning for Motion Deblurring*: train các phương pháp trên cùng nguồn dữ liệu, đánh giá trên tập cùng miền và ngoài miền, đồng thời báo kích thước mô hình và chi phí chạy. Không coi số tham số bằng nhau là điều kiện bắt buộc để so sánh các **hệ thống**; thí nghiệm cô lập tác dụng của attention hoặc GAN cần cặp đối chứng riêng.
+Project mới, độc lập với `face_sr`, để so sánh các phương pháp khôi phục ảnh mặt đã crop và căn chỉnh ở cùng bài toán **RGB 128×128 → 512×512 (×4)**. Cách tổ chức thực nghiệm học từ project *Deep Learning for Motion Deblurring*: train các phương pháp trên cùng nguồn dữ liệu, đánh giá trên tập cùng miền và ngoài miền, đồng thời báo kích thước mô hình và chi phí chạy. Không coi số tham số bằng nhau là điều kiện bắt buộc để so sánh các **hệ thống**; cặp RRDBNet/RRDB-GAN giúp quan sát riêng tác động của quá trình train GAN trên cùng generator.
 
 ## Phạm vi phương pháp
 
 | Phương pháp | Vai trò | Ghi chú |
 | --- | --- | --- |
 | Bicubic | Mốc không học | Cùng LR đầu vào với mọi mô hình |
-| SPARNet-x4 | CNN chú ý không gian chuyên ảnh mặt | **Điều chỉnh ×4** từ SPARNet gốc ×8, không gọi là bản tái hiện nguyên văn |
-| FaceSwinIR-x4 | Transformer, không GAN | Cấu hình 11,9M từ project trước được kiểm tra lại trong project này |
-| SRGAN-x4 | GAN với residual generator | Huấn luyện trên cùng dữ liệu ảnh mặt |
-| RRDB-GAN-x4 | GAN với RRDB generator | Dùng kiến trúc RRDB; chỉ gọi là Real-ESRGAN nếu thực sự tái hiện đầy đủ recipe của paper |
+| RRDBNet-x4 | CNN không GAN, ưu tiên tái tạo HR | Generator chuẩn 23 RRDB, khoảng 16,7M tham số |
+| FaceSwinIR-x4 | Transformer không GAN | Cấu hình hiện có khoảng 11,9M tham số; train lại theo đầu vào 128×128 |
+| RRDB-GAN-x4 | GAN trên cùng generator RRDBNet | Khoảng 16,7M tham số generator; báo riêng discriminator và chi phí train |
+| HiFaceGAN-512 | GAN chuyên phục hồi ảnh mặt | Nhận LR 128×128 phóng bicubic lên khung 512×512; chỉ train dài sau pilot GPU |
 
-HiFaceGAN, SPARNetHD và GFPGAN gốc nhắm đến phục hồi mặt căn chỉnh 512×512, nên không đưa checkpoint công bố của chúng vào bảng chính 64→256. Có thể trình bày riêng như tham khảo trực quan.
+HiFaceGAN dùng bản LR được phóng lên 512×512 theo giao thức của project; đây là **biến thể áp dụng HiFaceGAN cho 128→512**, không phải kết quả paper gốc. Tài liệu của tác giả ghi khoảng 70–90M tham số cho mô hình, chưa tách generator/discriminator; số chính xác phải đếm từ cấu hình đã triển khai. SPARNet gốc (16→128, ×8) và SPARNetHD không nằm trong bảng chính; GFPGAN pretrained chỉ có thể là tham khảo ngoài bảng train công bằng. Chỉ gọi RRDB-GAN là Real-ESRGAN nếu tái hiện đầy đủ recipe của paper.
 
 ## Dữ liệu và trạng thái
 
-- Main train dự kiến: CelebAMask-HQ train + FFHQ train; cả bốn mô hình dùng cùng tập và cùng cách tạo LR. Ảnh và checkpoint nằm ngoài Git.
+- Pilot bắt đầu với CelebAMask-HQ train hiện có. Main train dự kiến: CelebAMask-HQ train + FFHQ train sau khi xác minh nguồn và trùng ảnh; cả bốn mô hình dùng cùng ảnh HR 512×512 và cùng LR 128×128. Ảnh và checkpoint nằm ngoài Git.
 - Validation/test: split CelebAMask-HQ có sẵn; FFHQ tách theo ID trước khi train; Helen là tập ảnh mặt ngoài nguồn train nếu nhóm lấy được HR hợp lệ. Ảnh LR chụp thật chỉ đánh giá trực quan khi không có HR đúng cặp.
 - Hiện máy đã có CelebAMask-HQ và manifest từ project cũ. **Chưa tìm thấy FFHQ cục bộ**, nên chưa thể khóa manifest kết hợp hoặc chạy full training.
 
@@ -39,12 +39,12 @@ python -m tools.freeze_benchmark \
 python -m unittest discover -s tests -v
 ```
 
-Lệnh `prepare_data` ở trên tạo manifest **CelebA-only cho preflight**, được đánh dấu rõ trong `data/sources.json`. [Benchmark 256 ID](benchmarks/celebahq_val_256.json) chỉ dùng split `val` và được commit trước khi train. Khi có FFHQ đầy đủ, chạy lại với `--ffhq-root /path/to/ffhq` để tạo manifest kết hợp và tạo benchmark mới có tên khác; không ghi đè benchmark cũ. Chưa có lệnh train trong project mới cho tới khi các mô hình và giao thức dữ liệu được hiện thực, profile và kiểm chứng.
+Lệnh `prepare_data` ở trên tạo manifest **CelebA-only cho preflight**, được đánh dấu rõ trong `data/sources.json`. [Benchmark 256 ID](benchmarks/celebahq_val_256.json) chỉ dùng split `val` và được commit trước khi train. Khi có FFHQ đầy đủ, chạy lại với `--ffhq-root /path/to/ffhq` để tạo manifest kết hợp và tạo benchmark mới có tên khác; không ghi đè benchmark cũ. Benchmark hiện khóa **ID ảnh**, chưa khóa cặp LR 128/HR 512; cần tạo và kiểm tra cặp ảnh theo giao thức mới trước khi train. Chưa có lệnh train trong project mới cho tới khi các mô hình và giao thức dữ liệu được hiện thực, profile và kiểm chứng.
 
 ## Nguồn kiến trúc
 
-- [SPARNet](https://github.com/chaofengc/Face-SPARNet)
 - [SwinIR](https://github.com/JingyunLiang/SwinIR)
-- [SRGAN](https://arxiv.org/abs/1609.04802)
-- [ESRGAN / RRDB](https://github.com/xinntao/ESRGAN)
+- [ESRGAN / RRDBNet](https://github.com/xinntao/ESRGAN)
 - [Real-ESRGAN training](https://github.com/xinntao/Real-ESRGAN/blob/master/docs/Training.md)
+- [HiFaceGAN](https://github.com/Lotayou/Face-Renovation)
+- [HiFaceGAN model card](https://lotayou.github.io/assets/ACM%20poster.pdf)
