@@ -39,7 +39,7 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
     parser.add_argument("--count", type=int, default=256)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output", type=Path, default=Path("data/benchmarks/val_256.json"))
+    parser.add_argument("--output", type=Path, default=Path("benchmarks/val_256.json"))
     args = parser.parse_args()
     benchmark = choose_validation_ids(args.manifest, args.count, args.seed)
     args.output.parent.mkdir(parents=True, exist_ok=True)
