@@ -32,10 +32,14 @@ python -m tools.prepare_data \
   --celeba-manifest ../face_sr/data/splits/manifest.csv \
   --celeba-root ../face_sr/data/CelebAMask-HQ/CelebA-HQ-img \
   --output-dir data
+python -m tools.freeze_benchmark \
+  --manifest data/manifest.csv \
+  --count 256 \
+  --output data/benchmarks/celebahq_val_256.json
 python -m unittest discover -s tests -v
 ```
 
-Lệnh `prepare_data` ở trên tạo manifest **CelebA-only cho preflight**, được đánh dấu rõ trong `data/sources.json`. Khi có FFHQ đầy đủ, chạy lại với `--ffhq-root /path/to/ffhq` để tạo manifest kết hợp. Chưa có lệnh train trong project mới cho tới khi các mô hình và giao thức dữ liệu được hiện thực, profile và kiểm chứng.
+Lệnh `prepare_data` ở trên tạo manifest **CelebA-only cho preflight**, được đánh dấu rõ trong `data/sources.json`. Benchmark 256 ID chỉ dùng split `val` và được khóa trước khi train. Khi có FFHQ đầy đủ, chạy lại với `--ffhq-root /path/to/ffhq` để tạo manifest kết hợp và tạo benchmark mới có tên khác; không ghi đè benchmark cũ. Chưa có lệnh train trong project mới cho tới khi các mô hình và giao thức dữ liệu được hiện thực, profile và kiểm chứng.
 
 ## Nguồn kiến trúc
 
