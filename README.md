@@ -8,11 +8,13 @@ Project mới, độc lập với `face_sr`, để so sánh các phương pháp 
 | --- | --- | --- |
 | Bicubic | Mốc không học | Cùng LR đầu vào với mọi mô hình |
 | RRDBNet-x4 | CNN không GAN, ưu tiên tái tạo HR | Generator chuẩn 23 RRDB, khoảng 16,7M tham số |
-| FaceSwinIR-x4 | Transformer không GAN | Cấu hình hiện có khoảng 11,9M tham số; train lại theo đầu vào 128×128 |
+| SwinIR-M-x4 (train trên ảnh mặt) | Transformer không GAN | Cấu hình SwinIR-M ×4 khoảng 11,9M tham số; train lại theo đầu vào 128×128 |
 | RRDB-GAN-x4 | GAN trên cùng generator RRDBNet | Khoảng 16,7M tham số generator; báo riêng discriminator và chi phí train |
 | HiFaceGAN-512 | GAN chuyên phục hồi ảnh mặt | Nhận LR 128×128 phóng bicubic lên khung 512×512; chỉ train dài sau pilot GPU |
 
 HiFaceGAN dùng bản LR được phóng lên 512×512 theo giao thức của project; đây là **biến thể áp dụng HiFaceGAN cho 128→512**, không phải kết quả paper gốc. Tài liệu của tác giả ghi khoảng 70–90M tham số cho mô hình, chưa tách generator/discriminator; số chính xác phải đếm từ cấu hình đã triển khai. SPARNet gốc (16→128, ×8) và SPARNetHD không nằm trong bảng chính; GFPGAN pretrained chỉ có thể là tham khảo ngoài bảng train công bằng. Chỉ gọi RRDB-GAN là Real-ESRGAN nếu tái hiện đầy đủ recipe của paper.
+
+**Tên SwinIR:** SwinIR gốc là mô hình phục hồi ảnh tổng quát, không có module chuyên nhận dạng khuôn mặt. Tên `FaceSwinIR` trong project `face_sr` chỉ là tên class nội bộ cho một bản chuyển thể: bỏ phép trừ RGB mean cố định, thêm đường cộng bicubic toàn cục và train trên ảnh mặt. Project mới dự kiến dùng cấu hình **SwinIR-M ×4 theo kiến trúc gốc**, train trên dữ liệu mặt; mọi khác biệt so với mã gốc phải được ghi và kiểm tra riêng. Không trình bày `FaceSwinIR` như một kiến trúc paper độc lập.
 
 ## Dữ liệu và trạng thái
 
