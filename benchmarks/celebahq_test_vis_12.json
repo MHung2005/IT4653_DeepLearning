@@ -1,0 +1,21 @@
+{
+  "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+  "seed": 42,
+  "split": "test",
+  "selection": "lowest_sha256_rank",
+  "count": 12,
+  "ids": [
+    "celebamask_hq:1816",
+    "celebamask_hq:9658",
+    "celebamask_hq:6290",
+    "celebamask_hq:20795",
+    "celebamask_hq:25733",
+    "celebamask_hq:19236",
+    "celebamask_hq:14479",
+    "celebamask_hq:21940",
+    "celebamask_hq:12628",
+    "celebamask_hq:26179",
+    "celebamask_hq:8051",
+    "celebamask_hq:12754"
+  ]
+}
