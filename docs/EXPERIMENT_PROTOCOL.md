@@ -1,36 +1,41 @@
-# Giao thức thực nghiệm v0.2 — phương pháp đã chốt
+# Giao thức thực nghiệm v1 — Face SR 128→512
 
-## Câu hỏi nghiên cứu
+## Câu hỏi
 
-1. Trên cùng ảnh mặt LR 128×128, RRDBNet và SwinIR-M ×4 train trên ảnh mặt cải thiện ảnh HR 512×512 so với Bicubic thế nào?
-2. Khi dùng cùng generator RRDBNet, huấn luyện thêm perceptual/GAN loss thay đổi độ sắc nét và độ trung thành với HR ra sao?
-3. HiFaceGAN chuyên ảnh mặt có lợi thế gì trước các phương pháp ×4 còn lại trên LR suy giảm hỗn hợp và ảnh LR chụp thật?
+Trên cùng ảnh mặt LR 128×128, các kiến trúc chú ý không gian (SPARNet), phục hồi bằng GAN (HiFaceGAN) và prior phân vùng mặt (PSFRGAN) đổi chất lượng ảnh 512×512 ra sao? Với thời gian GPU và dữ liệu khác nhau, báo cáo phải tách quan sát thực nghiệm khỏi suy luận về kiến trúc.
 
-## Giao thức chung
+## Dữ liệu
 
-- Input thông tin: crop mặt RGB 128×128; target: RGB 512×512. Ảnh HR được crop/căn chỉnh nhất quán trước khi tạo LR. Bài toán chính không bao gồm phát hiện hoặc căn chỉnh khuôn mặt.
-- RRDBNet, SwinIR-M ×4 và RRDB-GAN nhận tensor LR 128×128, xuất HR 512×512. HiFaceGAN nhận **cùng LR đó** sau khi phóng bicubic lên khung 512×512; không được thay bằng một ảnh LQ 512 có nhiều thông tin hơn. Ghi rõ đây là cách áp dụng HiFaceGAN cho giao thức ×4 của project.
-- Mọi phương pháp train trên cùng tập HR và cùng phân phối tạo LR. LR train được tạo ngẫu nhiên với seed có ghi log; LR validation/test được tạo cố định và lưu checksum. Track A là bicubic antialias 512→128. Track B gồm blur, noise và JPEG với các mức mild/medium/severe đã đóng băng trước khi xem kết quả. Bộ benchmark 256 ID hiện chỉ khóa **ID**; cần tạo lại cặp LR/HR ở kích thước mới và kiểm tra checksum trước khi train.
-- CelebAMask-HQ: bảo toàn split chính thức hiện có (`train`, `val`, `test`) và ghi checksum manifest. Test không tham gia chọn checkpoint hoặc điều chỉnh hyperparameter. Không gọi split hiện có là identity-disjoint nếu chưa kiểm chứng.
-- FFHQ: nếu tải đầy đủ 70.000 ảnh theo ID gốc, dành `00000–59999` cho train, `60000–64999` cho validation, `65000–69999` cho test. Không dùng FFHQ test để chọn mô hình. Kiểm tra ảnh trùng giữa các nguồn trước khi khóa tập. Nếu nguồn FFHQ thiếu ID hoặc có phiên bản khác, dừng và cập nhật manifest minh bạch. Pilot kỹ thuật có thể bắt đầu từ CelebA-HQ hiện có; kết quả pilot CelebA-only không được trình bày như kết quả train kết hợp.
-- Helen: chỉ thêm khi xác minh được ảnh HR, quyền sử dụng và giao thức crop. Đánh giá trên LR tổng hợp từ HR; không gọi đây là tập LR–HR camera thật.
-- Bộ LR chụp thật: ảnh/crop và nguồn gốc cố định, không có HR thì chỉ có bảng ảnh và nhận xét; không tính PSNR/SSIM giả.
+- Nguồn hiện có: CelebAMask-HQ gồm 30.000 ảnh 1024×1024. Giữ split sẵn có: 24.183 train, 2.993 val, 2.824 test; **không khẳng định identity-disjoint**.
+- Tạo HR RGB 512×512 từ ảnh nguồn bằng Pillow bicubic; tạo LR RGB 128×128 từ HR bằng Pillow bicubic. Bộ 30.000 cặp PNG đã được lưu ở máy cục bộ để kiểm tra recipe. Train trên Modal và notebook Kaggle sinh cặp LR/HR trực tiếp từ JPEG trong RAM để tiết kiệm lưu trữ; benchmark 256 validation vẫn lưu PNG và SHA-256 từng cặp trong `pairs.csv`.
+- `benchmarks/celebahq_val_256.json` khóa 256 ID validation; test không dùng để chọn cấu hình hoặc checkpoint.
+- Mọi mô hình nhận cùng thông tin LR128. Mô hình cần khung 512 chỉ được nhận LR128 phóng bicubic lên 512.
+- Giao thức hiện tại chỉ có **bicubic x4 sạch**. Blur/noise/JPEG và ảnh thật là track riêng, chỉ thêm sau khi khóa recipe và train/eval hoạt động.
+- Không dùng mask hoặc mạng face parsing học từ val/test. Với PSFRGAN, FPN phải học từ train split hoặc khai báo rõ nguồn pretrained ngoài tập.
 
-## Các lượt chạy
+## Mô hình và mức hoàn thành
 
-1. Audit dữ liệu, tạo manifest hợp nhất và benchmark cố định; kiểm thử không rò rỉ split.
-2. Hiện thực RRDBNet-x4, SwinIR-M-x4, RRDB-GAN-x4 và HiFaceGAN-512; kiểm tra shape, gradient, strict checkpoint reload và một batch train trên GPU. SwinIR-M là kiến trúc tổng quát train trên dữ liệu mặt, không phải kiến trúc face-specific mới. Class `FaceSwinIR` ở project cũ có ít nhất hai thay đổi so với SwinIR gốc (bỏ RGB mean cố định, thêm bicubic skip toàn cục); nếu tái sử dụng các thay đổi này phải ghi thành biến thể riêng. Đếm riêng tham số generator và discriminator từ đúng cấu hình chạy. Tham số SwinIR-M/RRDB tham khảo lần lượt khoảng 11,9M/16,7M; con số 70–90M của HiFaceGAN trong tài liệu tác giả không thay thế số đếm thực tế.
-3. Profile 100 bước từng mô hình trên GPU phù hợp sau khi kiểm tra VRAM; không mặc định L4/A10G đủ cho ảnh HR 512. Ghi throughput, VRAM, chi phí ước tính từ thời gian đo được. HiFaceGAN chỉ chuyển sang train dài nếu pilot ổn định và nằm trong ngân sách.
-4. Pilot 2.000–5.000 bước mỗi mô hình. Chỉ chạy dài hơn sau khi pipeline, loss, ảnh và checkpoint đều hợp lệ; không coi 5.000 bước là mức huấn luyện đủ để kết luận mô hình nào tốt nhất.
-5. Train chính theo ngân sách và đường validation đã đo. RRDB-GAN khởi tạo từ RRDBNet để so sánh trên cùng generator; ghi riêng số bước tái tạo, số bước đối kháng, số ảnh đã xem và GPU giờ. Không diễn giải bảng chất lượng như phép cô lập tác dụng kiến trúc khi loss hoặc compute khác nhau.
+1. Bicubic: mốc không học, đã chạy đủ 256 ảnh validation.
+2. SPARNet-x4-L1: lấy generator chính thức ở commit `b1a09862b7b8048c5a2544c9efd52461796ec895`, đổi `in_size=128`, `out_size=512`, train với L1. Pilot 200 bước trên ảnh thật Modal T4 đã chạy xong; `max_ch=128`, `res_depth=10`, VRAM đỉnh 8,84 GiB. Đây là **biến thể project**, không phải SPARNet gốc ×8 hoặc SPARNetHD GAN.
+3. HiFaceGAN-x4-L1: adapter lấy đúng generator tác giả ở commit `d7996608de9da325039ad71d6c73962941715d22`, phóng LR128 lên 512 bằng PyTorch bicubic trước khi vào mạng. Pilot 200 bước trên ảnh thật Modal T4 đã chạy xong với `ngf=48`, VRAM đỉnh 13,62 GiB; chưa có discriminator/loss GAN. Đây là **biến thể kiến trúc L1**, không phải kết quả HiFaceGAN paper.
+4. PSFRGAN: cần tạo mask từ annotation train, train FPN trên train split, rồi adapter GAN; không dùng pretrained FPN từ FFHQ nếu bảng chính tuyên bố CelebA-only.
+5. SPARNetHD: chỉ là ứng viên khi GPU đủ VRAM; repo tác giả báo ít nhất 25 GB với batch 2.
 
-## Đánh giá và báo cáo
+## Các gate trước khi báo cáo điểm học được
 
-- Cùng ảnh và cùng crop cho tất cả: PSNR RGB, SSIM RGB, `crop_border=4`, LPIPS; ghi rõ phiên bản thư viện và quy ước tính. Báo PSNR/SSIM cùng nhận xét hình ảnh vì GAN có thể tạo texture đẹp nhưng sai chi tiết mặt.
-- Bảng riêng cho từng tập nguồn và từng kiểu LR; báo khoảng tin cậy theo cặp ảnh khi so sánh mô hình trên cùng benchmark.
-- Báo tham số generator (mô hình dùng khi suy luận), discriminator (nếu có), thời gian/GPU giờ, VRAM và thời gian suy luận. Không trộn tham số generator với tổng tham số lúc train; không quy chênh lệch chất lượng chỉ cho kiến trúc khi loss, tham số hoặc compute khác nhau.
-- Lưu ảnh demo có tên phương pháp. Với real LR không có HR, ghi rõ đánh giá chỉ mang tính trực quan và chi tiết sinh ra có thể không đúng người thật.
+- Forward, backward, checkpoint reload trên một batch; ghi GPU, VRAM đỉnh và giây/bước.
+- Pilot ngắn để phát hiện NaN, hỏng ảnh, lỗi resume và OOM. Pilot 200 bước **không chứng minh hội tụ**.
+- Train dài theo ngân sách sau khi có ước tính giây/bước. Ghi số bước, số ảnh đã xem, loss, seed, commit, cấu hình, checkpoint và GPU giờ.
+- Chọn checkpoint bằng validation. Sau khi chốt mới chạy test một lần.
 
-## Giới hạn đã biết
+## Chỉ số
 
-HiFaceGAN gốc là bài toán phục hồi ảnh LQ trên khung 512×512, không nhận trực tiếp tensor LR 128×128 như ba mô hình ×4. So sánh trong project chỉ hợp lệ khi mọi phương pháp xuất phát từ cùng thông tin LR 128 và cùng HR 512. Bốn phương pháp có số tham số, loss và chi phí train khác nhau; RRDBNet/RRDB-GAN là cặp đối chứng về cách train, không phải hai generator khác kiến trúc. FFHQ chưa hiện diện trên máy; chưa có bộ cặp LR–HR khuôn mặt chụp thật được xác minh.
+PSNR RGB và SSIM RGB trên tensor float [0,1], crop 4 px mỗi mép, trung bình theo ảnh. SSIM dùng cửa sổ Gaussian 11×11, sigma 1,5 và dynamic range 1. Ghi thêm ví dụ định tính theo cùng ID. Có thể bổ sung LPIPS khi cố định thư viện và weights; không trộn kết quả từ quy ước khác.
+
+`tools.compare_results` chỉ chấp nhận các CSV có cùng tập ID và tính chênh lệch theo từng cặp ảnh với khoảng tin cậy bootstrap 95% (2.000 lần, seed 42). Khoảng này biểu diễn bất định theo mẫu validation, không sửa được sai lệch do pilot quá ngắn hoặc khác recipe loss.
+
+Baseline bicubic trên 256 validation: PSNR 31,0648 dB; SSIM 0,84735. Kết quả 5.000 bước trên đúng bộ này: SPARNet 27,4366 dB / 0,75116; HiFaceGAN 19,4549 dB / 0,74123. So với mốc 200, SPARNet tăng 5,42 dB và HiFaceGAN tăng 0,037 SSIM nhưng gần như đứng yên về PSNR. Hai mô hình mới thấy khoảng 21% tập train; lượt 25.000 bước (~1,03 epoch) được dùng làm gate tiếp theo trước khi quyết định kéo dài L1 hay chuyển sang loss cảm nhận/GAN. Kết quả mô hình phải được so với baseline trên **cùng** benchmark, không so trực tiếp với số paper gốc do khác dữ liệu và recipe.
+
+## Ngân sách
+
+Ưu tiên Kaggle T4 miễn phí khi có input dữ liệu hợp lệ. T4×2 có VRAM riêng. Pilot ảnh thật trên Modal T4, batch 1, PyTorch 2.6 AMP: SPARNet 128/10 có 12,02M tham số, 8,84 GiB VRAM đỉnh và khoảng 0,2 giây/bước sau khi khởi động; HiFaceGAN `ngf=48` có 79,87M tham số, **13,62 GiB** VRAM đỉnh và khoảng 0,35 giây/bước. Phép profile HiFaceGAN bằng tensor ngẫu nhiên trước đó chỉ báo 3,39 GiB và không đại diện cho train ảnh thật có optimizer; dùng số đo pilot thực để chọn GPU. [Bảng giá Modal](https://modal.com/pricing) cho T4 và chi phí CPU/RAM cần được kiểm tra theo thời điểm chạy; ngân sách project do người dùng nêu là khoảng $27.

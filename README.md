@@ -1,52 +1,51 @@
 # Deep Learning for Face Super-Resolution
 
-Project mới, độc lập với `face_sr`, để so sánh các phương pháp khôi phục ảnh mặt đã crop và căn chỉnh ở cùng bài toán **RGB 128×128 → 512×512 (×4)**. Cách tổ chức thực nghiệm học từ project *Deep Learning for Motion Deblurring*: train các phương pháp trên cùng nguồn dữ liệu, đánh giá trên tập cùng miền và ngoài miền, đồng thời báo kích thước mô hình và chi phí chạy. Không coi số tham số bằng nhau là điều kiện bắt buộc để so sánh các **hệ thống**; cặp RRDBNet/RRDB-GAN giúp quan sát riêng tác động của quá trình train GAN trên cùng generator.
+Project thực nghiệm **ảnh mặt đã căn chỉnh, LR 128×128 → HR 512×512**. Mục tiêu là so sánh các kiến trúc thiết kế riêng cho ảnh mặt trên cùng dữ liệu và cùng phép đánh giá. Đây là biến thể của project, không phải tái hiện nguyên cấu hình các paper.
 
-## Phạm vi phương pháp
+## Trạng thái thực tế
 
-| Phương pháp | Vai trò | Ghi chú |
-| --- | --- | --- |
-| Bicubic | Mốc không học | Cùng LR đầu vào với mọi mô hình |
-| RRDBNet-x4 | CNN không GAN, ưu tiên tái tạo HR | Generator chuẩn 23 RRDB, khoảng 16,7M tham số |
-| SwinIR-M-x4 (train trên ảnh mặt) | Transformer không GAN | Cấu hình SwinIR-M ×4 khoảng 11,9M tham số; train lại theo đầu vào 128×128 |
-| RRDB-GAN-x4 | GAN trên cùng generator RRDBNet | Khoảng 16,7M tham số generator; báo riêng discriminator và chi phí train |
-| HiFaceGAN-512 | GAN chuyên phục hồi ảnh mặt | Nhận LR 128×128 phóng bicubic lên khung 512×512; chỉ train dài sau pilot GPU |
+| Thành phần | Trạng thái |
+| --- | --- |
+| CelebAMask-HQ | 30.000 ảnh nguồn; manifest: 24.183 train, 2.993 val, 2.824 test |
+| Cặp LR/HR | Đã tạo đủ 30.000 cặp PNG; HR 512 từ ảnh 1024, LR 128 từ HR bằng Pillow bicubic |
+| Benchmark | 256 ID validation cố định tại [benchmarks/celebahq_val_256.json](benchmarks/celebahq_val_256.json) |
+| Bicubic | Đã đánh giá 256 ảnh: PSNR RGB 31,0648 dB; SSIM RGB 0,84735; crop 4 px |
+| SPARNet-x4-L1 | 5.000 bước trên Modal T4: PSNR 27,4366 dB; SSIM 0,75116; VRAM đỉnh 8,93 GiB |
+| HiFaceGAN-x4-L1 | 5.000 bước trên Modal T4: PSNR 19,4549 dB; SSIM 0,74123; VRAM đỉnh 14,21 GiB |
+| PSFRGAN, SPARNetHD | Đã rà soát mã nguồn; chưa tích hợp/huấn luyện trên giao thức này |
 
-HiFaceGAN dùng bản LR được phóng lên 512×512 theo giao thức của project; đây là **biến thể áp dụng HiFaceGAN cho 128→512**, không phải kết quả paper gốc. Tài liệu của tác giả ghi khoảng 70–90M tham số cho mô hình, chưa tách generator/discriminator; số chính xác phải đếm từ cấu hình đã triển khai. SPARNet gốc (16→128, ×8) và SPARNetHD không nằm trong bảng chính; GFPGAN pretrained chỉ có thể là tham khảo ngoài bảng train công bằng. Chỉ gọi RRDB-GAN là Real-ESRGAN nếu tái hiện đầy đủ recipe của paper.
+Hai checkpoint 5.000 bước mới thấy khoảng 21% của 24.183 ảnh train; cả hai còn thấp hơn bicubic, nên **không dùng các điểm này làm kết luận cuối về kiến trúc**. Checkpoint và CSV từng ảnh nằm trong Modal volume `face-sr-runs-v2`, thư mục `deep_learning_face_sr/celebahq_l1_pilot_v2`; bản so sánh đã tải về `runs/modal_comparison_step5000.json`. Lượt tiếp theo chạy đến 25.000 bước (xấp xỉ 1,03 epoch) và sẽ đánh giá trên cùng 256 ảnh. Hai generator mới dùng L1, chưa dùng recipe GAN đầy đủ của paper. SPARNet gốc công bố ở bài toán 16→128 ×8. Xem [rà soát mô hình](docs/FACE_MODEL_REVIEW.md) và [giao thức](docs/EXPERIMENT_PROTOCOL.md).
 
-**Tên SwinIR:** SwinIR gốc là mô hình phục hồi ảnh tổng quát, không có module chuyên nhận dạng khuôn mặt. Tên `FaceSwinIR` trong project `face_sr` chỉ là tên class nội bộ cho một bản chuyển thể: bỏ phép trừ RGB mean cố định, thêm đường cộng bicubic toàn cục và train trên ảnh mặt. Project mới dự kiến dùng cấu hình **SwinIR-M ×4 theo kiến trúc gốc**, train trên dữ liệu mặt; mọi khác biệt so với mã gốc phải được ghi và kiểm tra riêng. Không trình bày `FaceSwinIR` như một kiến trúc paper độc lập.
+## Chạy cục bộ
 
-## Dữ liệu và trạng thái
-
-- Pilot bắt đầu với CelebAMask-HQ train hiện có. Main train dự kiến: CelebAMask-HQ train + FFHQ train sau khi xác minh nguồn và trùng ảnh; cả bốn mô hình dùng cùng ảnh HR 512×512 và cùng LR 128×128. Ảnh và checkpoint nằm ngoài Git.
-- Validation/test: split CelebAMask-HQ có sẵn; FFHQ tách theo ID trước khi train; Helen là tập ảnh mặt ngoài nguồn train nếu nhóm lấy được HR hợp lệ. Ảnh LR chụp thật chỉ đánh giá trực quan khi không có HR đúng cặp.
-- Hiện máy đã có CelebAMask-HQ và manifest từ project cũ. **Chưa tìm thấy FFHQ cục bộ**, nên chưa thể khóa manifest kết hợp hoặc chạy full training.
-
-Chi tiết các quyết định, chỉ số và gate thực nghiệm: [docs/EXPERIMENT_PROTOCOL.md](docs/EXPERIMENT_PROTOCOL.md).
-
-## Kiểm tra nguồn CelebAMask-HQ hiện có
+Máy hiện tại không có CUDA khả dụng cho PyTorch. Các lệnh sau tái tạo cặp ảnh từ bộ CelebAMask-HQ mà người dùng đã có:
 
 ```bash
-python tools/audit_celeba.py \
-  --manifest ../face_sr/data/splits/manifest.csv \
-  --images-root ../face_sr/data/CelebAMask-HQ/CelebA-HQ-img
-python -m tools.prepare_data \
-  --celeba-manifest ../face_sr/data/splits/manifest.csv \
-  --celeba-root ../face_sr/data/CelebAMask-HQ/CelebA-HQ-img \
-  --output-dir data
-python -m tools.freeze_benchmark \
-  --manifest data/manifest.csv \
-  --count 256 \
-  --output benchmarks/celebahq_val_256.json
+python -m tools.build_pairs --manifest data/manifest.csv --sources data/sources.json \
+  --output-dir data/pairs_celebahq_128_512_v1 --workers 4
+python -m tools.build_pairs --manifest data/manifest.csv --sources data/sources.json \
+  --benchmark benchmarks/celebahq_val_256.json \
+  --output-dir data/benchmarks/celebahq_val_256_pairs --workers 4
+python -m tools.evaluate --pairs data/benchmarks/celebahq_val_256_pairs \
+  --method bicubic --output runs/bicubic_val256.csv
 python -m unittest discover -s tests -v
 ```
 
-Lệnh `prepare_data` ở trên tạo manifest **CelebA-only cho preflight**, được đánh dấu rõ trong `data/sources.json`. [Benchmark 256 ID](benchmarks/celebahq_val_256.json) chỉ dùng split `val` và được commit trước khi train. Khi có FFHQ đầy đủ, chạy lại với `--ffhq-root /path/to/ffhq` để tạo manifest kết hợp và tạo benchmark mới có tên khác; không ghi đè benchmark cũ. Benchmark hiện khóa **ID ảnh**, chưa khóa cặp LR 128/HR 512; cần tạo và kiểm tra cặp ảnh theo giao thức mới trước khi train. Chưa có lệnh train trong project mới cho tới khi các mô hình và giao thức dữ liệu được hiện thực, profile và kiểm chứng.
+`data/`, `runs/`, `artifacts/`, `external/` nằm ngoài Git. Manifest ghi checksum SHA-256 của từng ảnh nguồn và cặp ảnh; `recipe.json` khóa kích thước, thuật toán resize và phiên bản Pillow.
 
-## Nguồn kiến trúc
+## Kaggle T4
 
-- [SwinIR](https://github.com/JingyunLiang/SwinIR)
-- [ESRGAN / RRDBNet](https://github.com/xinntao/ESRGAN)
-- [Real-ESRGAN training](https://github.com/xinntao/Real-ESRGAN/blob/master/docs/Training.md)
-- [HiFaceGAN](https://github.com/Lotayou/Face-Renovation)
-- [HiFaceGAN model card](https://lotayou.github.io/assets/ACM%20poster.pdf)
+[Notebook pilot](kaggle/Face_SR_Pilot.ipynb) dùng một GPU T4 để tạo 256 cặp validation, train 200 bước cho mỗi generator SPARNet-x4 và HiFaceGAN-x4 từ ảnh nguồn JPEG đọc trực tiếp, rồi đánh giá trên benchmark. Nó không cần lưu 30.000 cặp PNG (~10 GB) trong phiên Kaggle. Mã nguồn được nhúng sẵn trong notebook, không có ảnh mặt. Tạo lại notebook khi code thay đổi bằng:
+
+```bash
+python -m tools.package_code
+python -m tools.make_kaggle_notebook
+```
+
+Notebook chỉ cần một input dữ liệu: thư mục ảnh `CelebA-HQ-img` chứa `0.jpg` đến `29999.jpg` mà tài khoản Kaggle của bạn có quyền sử dụng. Không cần upload mask, annotation, cặp LR/HR hoặc ZIP mã nguồn. Notebook đối chiếu checksum của 256 cặp validation với benchmark đã khóa; nó chưa đối chiếu hash từng ảnh train. Nếu không tìm thấy đúng thư mục ảnh, kiểm tra cấu trúc Kaggle Dataset trước khi chạy train. [Điều kiện CelebAMask-HQ của tác giả](https://github.com/switchablenorms/CelebAMask-HQ#dataset-agreement) hạn chế sao chép và phân phối tập ảnh; không xuất bản lại bộ ảnh dưới một Kaggle Dataset công khai. Trên Modal T4 với dữ liệu thật và batch 1, SPARNet 128/10 dùng 8,84 GiB, HiFaceGAN `ngf=48` dùng 13,62 GiB VRAM đỉnh.
+
+Chạy lại sau khi chọn cấu hình/checkpoint; test split chỉ dùng ở bước báo cáo cuối. T4 thứ hai trong Kaggle T4×2 có VRAM riêng; notebook hiện dùng một GPU.
+
+## Mã nguồn các mô hình
+
+Các revision chính thức được khóa trong [tools/fetch_upstreams.py](tools/fetch_upstreams.py). `tools/package_code.py` đóng gói các tệp generator cần thiết và license CC BY-NC-SA 4.0 của tác giả. Cấu hình, bước train, checkpoint và kết quả đánh giá phải được lưu cùng nhau; không gán điểm bicubic hoặc một pilot ngắn thành kết quả paper gốc.
