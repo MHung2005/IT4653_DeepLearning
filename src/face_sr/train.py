@@ -1,452 +1,41 @@
-"""Training pipeline and checkpointing for Face Super-Resolution."""
+"""Step-based training engine and command-line entry point for Face-SR.
+
+Checkpoint I/O and run setup live in dedicated modules.  The imports below are
+kept public for backward compatibility with existing tools that import these
+helpers from :mod:`face_sr.train`.
+"""
 
 import argparse
-import collections.abc
-import hashlib
 import json
 from pathlib import Path
-import random
-import re
 import shutil
 import time
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Optional
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
+from face_sr.checkpoints import (
+    find_latest_valid_checkpoint,
+    initialize_from_ema_checkpoint,
+    load_checkpoint,
+    save_checkpoint,
+    validate_checkpoint_file,
+)
 from face_sr.config import load_config, validate_config
-from face_sr.data.dataset import FaceSRDataset
-from face_sr.data.manifest import compute_manifest_checksum
 from face_sr.ema import ModelEMA
 from face_sr.losses import L1Loss
 from face_sr.metrics import calculate_psnr, calculate_ssim
 from face_sr.models.registry import build_model
 from face_sr.optim import build_optimizer, build_scheduler
-from face_sr.seed import get_environment_report, get_git_commit_hash, seed_everything
-
-
-def save_checkpoint(
-    model: nn.Module,
-    optimizer: torch.optim.Optimizer,
-    step: int,
-    config: Dict[str, Any],
-    save_path: str | Path,
-    val_psnr: Optional[float] = None,
-    val_step: Optional[int] = None,
-    best_val_psnr: Optional[float] = None,
-    best_val_step: Optional[int] = None,
-    last_val_psnr: Optional[float] = None,
-    last_val_step: Optional[int] = None,
-    seed: int = 42,
-    manifest_checksum: Optional[str] = None,
-    scaler: Optional[torch.amp.GradScaler] = None,
-    train_time_seconds: Optional[float] = None,
-    ema: Optional[Any] = None,
-    scheduler: Optional[Any] = None,
-) -> None:
-    """Save model, optimizer, step, validation metrics, config, commit, EMA, and scheduler metadata."""
-    save_path = Path(save_path)
-    save_path.parent.mkdir(parents=True, exist_ok=True)
-    checkpoint: Dict[str, Any] = {
-        "step": step,
-        "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": optimizer.state_dict(),
-        "val_psnr": val_psnr,
-        "val_step": val_step,
-        "best_val_psnr": best_val_psnr,
-        "best_val_step": best_val_step,
-        "last_val_psnr": last_val_psnr,
-        "last_val_step": last_val_step,
-        "config": config,
-        "seed": seed,
-        "git_commit": get_git_commit_hash(),
-        "manifest_checksum": manifest_checksum,
-        "train_time_seconds": round(train_time_seconds, 2) if train_time_seconds is not None else None,
-        "environment": get_environment_report(),
-    }
-    if ema is not None:
-        checkpoint["ema_state_dict"] = ema.state_dict() if hasattr(ema, "state_dict") else ema
-    if scheduler is not None and hasattr(scheduler, "state_dict"):
-        checkpoint["scheduler_state_dict"] = scheduler.state_dict()
-    if scaler is not None and scaler.is_enabled():
-        checkpoint["scaler_state_dict"] = scaler.state_dict()
-    torch.save(checkpoint, save_path)
-
-
-def load_checkpoint(
-    checkpoint_path: str | Path,
-    model: nn.Module,
-    optimizer: Optional[torch.optim.Optimizer] = None,
-    scaler: Optional[torch.amp.GradScaler] = None,
-    ema: Optional[Any] = None,
-    scheduler: Optional[Any] = None,
-) -> Dict[str, Any]:
-    """Load checkpoint weights and optionally restore optimizer, scaler, EMA, and scheduler states."""
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    if optimizer is not None:
-        if "optimizer_state_dict" in checkpoint:
-            optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-        else:
-            print("[WARN] No optimizer_state_dict in checkpoint; skipping optimizer state restore.")
-
-    if scaler is not None and scaler.is_enabled():
-        if "scaler_state_dict" in checkpoint:
-            scaler.load_state_dict(checkpoint["scaler_state_dict"])
-        else:
-            print("[WARN] No scaler_state_dict in checkpoint; skipping scaler restore.")
-
-    if ema is not None:
-        if "ema_state_dict" in checkpoint and checkpoint["ema_state_dict"] is not None:
-            ema.load_state_dict(checkpoint["ema_state_dict"])
-            print("[INFO] Restored EMA state from checkpoint.")
-        else:
-            print("[WARN] No ema_state_dict found in checkpoint; fallback: EMA initialized from restored online model.")
-            if hasattr(ema, "ema_model"):
-                ema.ema_model.load_state_dict(model.state_dict())
-
-    if scheduler is not None:
-        if "scheduler_state_dict" in checkpoint and checkpoint["scheduler_state_dict"] is not None:
-            scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
-            print("[INFO] Restored scheduler state from checkpoint.")
-        else:
-            print("[WARN] No scheduler_state_dict found in checkpoint; fallback: keeping existing scheduler state.")
-
-    return checkpoint
-
-
-def initialize_from_ema_checkpoint(model: nn.Module, checkpoint_path: str | Path) -> Dict[str, Any]:
-    """Initialize a fresh training run strictly from EMA weights, without old optimizer state."""
-    path = Path(checkpoint_path)
-    if not path.is_file():
-        raise FileNotFoundError(f"EMA initialization checkpoint not found: {path}")
-    checkpoint = torch.load(path, map_location="cpu", weights_only=False)
-    state = checkpoint.get("ema_state_dict")
-    if state is None:
-        raise ValueError(f"Checkpoint has no ema_state_dict: {path}")
-    model.load_state_dict(state, strict=True)
-    digest = hashlib.sha256()
-    with path.open("rb") as file:
-        for chunk in iter(lambda: file.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return {"path": str(path), "sha256": digest.hexdigest(), "source_step": checkpoint.get("step")}
-
-
-def apply_ema_initialization(
-    model: nn.Module,
-    cfg: Dict[str, Any],
-    checkpoint_path: str | Path,
-) -> Dict[str, Any]:
-    """Initialize model weights strictly from checkpoint EMA for a new training run.
-
-    This begins a fresh run: optimizer, scheduler, and step count start from 0.
-    Stores source checkpoint metadata in cfg['train']['initialization'].
-    """
-    source = initialize_from_ema_checkpoint(model, checkpoint_path)
-    cfg["train"]["initialization"] = {"weights": "ema", **source}
-    print(f"[Init-EMA] Initialized model strictly from EMA at step {source['source_step']} (SHA-256: {source['sha256']})")
-    return source
-
-
-def resume_training_checkpoint(
-    checkpoint_path: str | Path,
-    model: nn.Module,
-    optimizer: torch.optim.Optimizer,
-    cfg: Dict[str, Any],
-    scaler: Optional[torch.amp.GradScaler] = None,
-    ema: Optional[Any] = None,
-    scheduler: Optional[Any] = None,
-) -> Tuple[int, Optional[float], Optional[int]]:
-    """Resume an existing training run from checkpoint, preserving optimizer/scheduler and source provenance.
-
-    Returns:
-        (start_step, resumed_best_val_psnr, resumed_best_val_step)
-    """
-    print(f"Resuming from checkpoint: {checkpoint_path}")
-    ckpt = load_checkpoint(
-        checkpoint_path,
-        model=model,
-        optimizer=optimizer,
-        scaler=scaler,
-        ema=ema,
-        scheduler=scheduler,
-    )
-
-    if cfg["data"].get("train_degradation") == "sparnet_hd":
-        previous = ckpt.get("config") or {}
-        previous_mode = previous.get("data", {}).get("train_degradation", "track_a")
-        if previous_mode != "sparnet_hd":
-            raise ValueError("Cannot resume a Track A checkpoint as SPARNetHD-style fine-tuning; use --init-ema")
-
-    # Preserve provenance of the source initialization if present
-    previous_init = (ckpt.get("config") or {}).get("train", {}).get("initialization")
-    if previous_init is not None:
-        cfg["train"]["initialization"] = previous_init
-
-    start_step = ckpt.get("step", 0)
-    resumed_best_val_psnr = ckpt.get("best_val_psnr")
-    resumed_best_val_step = ckpt.get("best_val_step")
-    print(f"Restored model and optimizer at step {start_step} (Resumed Best Val PSNR: {resumed_best_val_psnr})")
-    return start_step, resumed_best_val_psnr, resumed_best_val_step
-
-
-def build_train_val_datasets(
-    cfg: Dict[str, Any],
-    synthetic: bool = False,
-) -> Tuple[FaceSRDataset, FaceSRDataset, Optional[str]]:
-    """Build train and validation datasets from config.
-
-    Validation dataset always uses standard Track A degradation.
-    Training dataset uses cfg['data']['train_degradation'] ('track_a' or 'sparnet_hd').
-
-    Returns:
-        (train_dataset, val_dataset, manifest_checksum)
-    """
-    data_cfg = cfg["data"]
-    train_deg = data_cfg.get("train_degradation", "track_a")
-    track_a_prob = float(data_cfg.get("track_a_probability", 0.2))
-    sparnet_cfg = data_cfg.get("sparnet_hd")
-
-    if synthetic:
-        print("[INFO] Synthetic fixture mode explicitly enabled.")
-        train_dataset = FaceSRDataset(
-            synthetic=True,
-            synthetic_num_images=8,
-            synthetic_split=True,
-            split="train",
-            train_degradation=train_deg,
-            track_a_probability=track_a_prob,
-            sparnet_hd_config=sparnet_cfg,
-        )
-        val_dataset = FaceSRDataset(
-            synthetic=True,
-            synthetic_num_images=8,
-            synthetic_split=True,
-            split="val",
-        )
-        manifest_checksum = None
-    else:
-        images_root = data_cfg.get("images_root")
-        if not images_root or not Path(images_root).is_dir():
-            raise ValueError(
-                f"Missing or invalid data.images_root: '{images_root}'. "
-                "Specify a valid images_root in the config or pass --synthetic for test fixture mode."
-            )
-        manifest_path = Path(data_cfg["manifests_root"]) / "manifest.csv"
-        if not manifest_path.is_file():
-            raise FileNotFoundError(
-                f"Manifest file not found at {manifest_path}. Run tools/prepare_manifest.py first."
-            )
-        manifest_checksum = compute_manifest_checksum(manifest_path)
-        print(f"[INFO] Manifest SHA-256: {manifest_checksum}")
-        train_dataset = FaceSRDataset(
-            images_root=images_root,
-            manifest_path=manifest_path,
-            split="train",
-            train_degradation=train_deg,
-            track_a_probability=track_a_prob,
-            sparnet_hd_config=sparnet_cfg,
-        )
-        val_dataset = FaceSRDataset(
-            images_root=images_root,
-            manifest_path=manifest_path,
-            split="val",
-        )
-
-    if len(train_dataset) == 0:
-        raise ValueError("Training dataset has 0 samples. Training cannot proceed.")
-    if len(val_dataset) == 0:
-        raise ValueError("Validation dataset has 0 samples. Validation split must not be empty.")
-
-    return train_dataset, val_dataset, manifest_checksum
-
-
-def validate_checkpoint_file(
-    checkpoint_path: str | Path,
-    expected_manifest_checksum: Optional[str] = None,
-) -> Tuple[bool, Optional[Dict[str, Any]], str]:
-    """Validate that a checkpoint file exists, is non-empty, and has all required states.
-
-    Checks:
-      1. File exists and is non-empty (>0 bytes).
-      2. File unpickles cleanly via torch.load.
-      3. Content is a dictionary.
-      4. Contains required keys: 'step', 'model_state_dict', 'optimizer_state_dict', 'scheduler_state_dict'.
-      5. 'step' is a positive integer.
-      6. 'scheduler_state_dict' has 'last_step' matching 'step'.
-      7. If expected_manifest_checksum is provided and checkpoint has 'manifest_checksum', they match.
-
-    Returns:
-        (is_valid, checkpoint_dict_or_None, reason_str)
-    """
-    path = Path(checkpoint_path)
-    if not path.is_file():
-        return False, None, f"File not found: {path}"
-    if path.stat().st_size == 0:
-        return False, None, f"File is empty (0 bytes): {path}"
-
-    try:
-        ckpt = torch.load(path, map_location="cpu", weights_only=False)
-    except Exception as e:
-        return False, None, f"Unpickling failed ({e.__class__.__name__}: {e})"
-
-    if not isinstance(ckpt, dict):
-        return False, None, f"Expected dict, got {type(ckpt).__name__}"
-
-    required_keys = ["step", "model_state_dict", "optimizer_state_dict", "scheduler_state_dict"]
-    missing = [k for k in required_keys if k not in ckpt]
-    if missing:
-        return False, None, f"Missing required keys: {missing}"
-
-    step = ckpt.get("step")
-    if not isinstance(step, int) or step <= 0:
-        return False, None, f"Invalid step: {step} (expected positive int)"
-
-    model_sd = ckpt.get("model_state_dict")
-    if not isinstance(model_sd, (dict, collections.abc.Mapping)) or len(model_sd) == 0:
-        return False, None, "model_state_dict is empty or invalid"
-
-    opt_sd = ckpt.get("optimizer_state_dict")
-    if not isinstance(opt_sd, dict) or "param_groups" not in opt_sd:
-        return False, None, "optimizer_state_dict missing param_groups"
-
-    sched_sd = ckpt.get("scheduler_state_dict")
-    if not isinstance(sched_sd, dict) or "last_step" not in sched_sd:
-        return False, None, "scheduler_state_dict missing last_step"
-    if sched_sd["last_step"] != step:
-        return False, None, f"scheduler last_step ({sched_sd['last_step']}) != checkpoint step ({step})"
-
-    if expected_manifest_checksum is not None:
-        ckpt_checksum = ckpt.get("manifest_checksum")
-        if not ckpt_checksum:
-            return False, None, "Checkpoint is missing 'manifest_checksum'"
-        if ckpt_checksum != expected_manifest_checksum:
-            return (
-                False,
-                None,
-                f"Manifest checksum mismatch: {ckpt_checksum} != {expected_manifest_checksum}",
-            )
-
-    return True, ckpt, "OK"
-
-
-def find_latest_valid_checkpoint(
-    search_dirs: Sequence[str | Path],
-    expected_manifest_checksum: Optional[str] = None,
-) -> Tuple[Path, Dict[str, Any]]:
-    """Scan search_dirs in priority order for the latest valid checkpoint.
-
-    Memory-optimized: keeps at most one loaded checkpoint dictionary in RAM at any time.
-    Within each directory, candidates are evaluated in descending order of step:
-      - 'last.pt' and periodic checkpoints 'checkpoint_step_<N>.pt'.
-      - Candidates with higher step are tested before lower step.
-      - If a candidate is corrupted or invalid, a warning is logged and the next
-        highest candidate is tested.
-
-    If no valid checkpoint is found in the current directory, falls back to the next directory
-    in search_dirs.
-
-    Returns:
-        (valid_checkpoint_path, loaded_checkpoint_dict)
-
-    Raises:
-        FileNotFoundError: If no valid checkpoint is found across all search_dirs.
-    """
-    re_step = re.compile(r"^checkpoint_step_(\d+)\.pt$")
-    errors_encountered: List[str] = []
-
-    for s_dir in search_dirs:
-        dir_path = Path(s_dir)
-        if not dir_path.is_dir():
-            continue
-
-        periodic_entries: List[Tuple[int, Path]] = []
-        for f in dir_path.iterdir():
-            m = re_step.match(f.name)
-            if m:
-                periodic_entries.append((int(m.group(1)), f))
-
-        periodic_entries.sort(key=lambda x: x[0], reverse=True)
-        last_pt = dir_path / "last.pt"
-
-        # Check last.pt first if it exists
-        last_ckpt: Optional[Dict[str, Any]] = None
-        last_step: Optional[int] = None
-        if last_pt.is_file():
-            is_valid, ckpt, reason = validate_checkpoint_file(
-                last_pt, expected_manifest_checksum=expected_manifest_checksum
-            )
-            if is_valid and ckpt is not None:
-                last_ckpt = ckpt
-                last_step = ckpt["step"]
-            else:
-                warn_msg = f"[WARN] Checkpoint {last_pt} is invalid/corrupted ({reason}). Trying periodic checkpoints..."
-                print(warn_msg)
-                errors_encountered.append(f"{last_pt}: {reason}")
-
-        # If last.pt is valid and no periodic file has a strictly higher step, last.pt is the latest!
-        if last_ckpt is not None and last_step is not None:
-            max_periodic_step = periodic_entries[0][0] if periodic_entries else -1
-            if last_step >= max_periodic_step:
-                print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {last_pt} (step {last_step})")
-                return last_pt, last_ckpt
-
-            # If there are periodic files with step > last_step, test them descending
-            higher_periodic = [p for p in periodic_entries if p[0] > last_step]
-            for p_step, p_path in higher_periodic:
-                is_valid, ckpt, reason = validate_checkpoint_file(
-                    p_path, expected_manifest_checksum=expected_manifest_checksum
-                )
-                if is_valid and ckpt is not None:
-                    # Found valid periodic checkpoint higher than last.pt
-                    del last_ckpt  # Free memory
-                    print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {p_path} (step {p_step})")
-                    return p_path, ckpt
-                else:
-                    warn_msg = f"[WARN] Checkpoint {p_path} is invalid/corrupted ({reason}). Trying next candidate..."
-                    print(warn_msg)
-                    errors_encountered.append(f"{p_path}: {reason}")
-
-            # None of the higher periodic files were valid, so last.pt is our best valid candidate
-            print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {last_pt} (step {last_step})")
-            return last_pt, last_ckpt
-
-        # If last.pt was not present or corrupted, scan periodic files in descending order
-        for p_step, p_path in periodic_entries:
-            is_valid, ckpt, reason = validate_checkpoint_file(
-                p_path, expected_manifest_checksum=expected_manifest_checksum
-            )
-            if is_valid and ckpt is not None:
-                print(f"[Checkpoint Discovery] Selected latest valid checkpoint: {p_path} (step {p_step})")
-                return p_path, ckpt
-            else:
-                warn_msg = f"[WARN] Checkpoint {p_path} is invalid/corrupted ({reason}). Trying next candidate..."
-                print(warn_msg)
-                errors_encountered.append(f"{p_path}: {reason}")
-
-    raise FileNotFoundError(
-        f"No valid checkpoint found in search dirs {list(search_dirs)}. Encountered issues: {errors_encountered}"
-    )
-
-
-def setup_amp(amp_mode: str, device: torch.device) -> Tuple[bool, torch.dtype, Optional[torch.amp.GradScaler]]:
-    """Determine AMP configuration and GradScaler based on config and hardware capability."""
-    if device.type != "cuda":
-        return False, torch.float32, None
-
-    if amp_mode == "bf16_auto":
-        if torch.cuda.is_bf16_supported():
-            return True, torch.bfloat16, None
-        else:
-            # Fallback to fp16 with GradScaler
-            scaler = torch.amp.GradScaler("cuda", enabled=True)
-            return True, torch.float16, scaler
-    elif amp_mode == "fp16":
-        scaler = torch.amp.GradScaler("cuda", enabled=True)
-        return True, torch.float16, scaler
-    elif amp_mode == "bf16":
-        return True, torch.bfloat16, None
-    return False, torch.float32, None
+from face_sr.seed import seed_everything
+from face_sr.training_setup import (
+    apply_ema_initialization,
+    build_train_val_datasets,
+    resume_training_checkpoint,
+    seed_worker,
+    setup_amp,
+)
 
 
 def train_steps(
@@ -778,11 +367,6 @@ def train_steps(
         "train_time_seconds": round(total_time, 2),
     }
 
-
-def seed_worker(worker_id: int) -> None:
-    """Deterministic worker initialization function for reproducible data augmentation."""
-    worker_seed = torch.initial_seed() % (2**32)
-    random.seed(worker_seed)
 
 
 def main():
