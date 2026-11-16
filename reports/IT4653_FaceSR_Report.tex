@@ -39,6 +39,10 @@
 \usepackage{titlesec}
 \titleformat{\chapter}[display]
   {\normalfont\Large\bfseries}{Chương \thechapter}{10pt}{\LARGE}
+\titleformat{\section}
+  {\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}{\thesubsection}{1em}{}
 
 \graphicspath{{images/}}
 \setcounter{tocdepth}{1}
@@ -46,6 +50,7 @@
             pdfauthor={Nhóm Face-SR}}
 
 \begin{document}
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \begin{center}
 \textbf{\large ĐẠI HỌC BÁCH KHOA HÀ NỘI}\\
@@ -58,7 +63,7 @@
 {\Large\textbf{Đề tài}}\\[0.35cm]
 {\LARGE\textbf{KHÔI PHỤC ĐỘ PHÂN GIẢI ẢNH KHUÔN MẶT}}\\[0.3cm]
 {\Large\textbf{BẰNG HỌC SÂU}}\\[0.55cm]
-{\large So sánh CNN, spatial attention và FaceSwinIR}\\[1.6cm]
+{\large So sánh CNN, spatial attention và SwinIR trên ảnh mặt}\\[1.6cm]
 
 \textbf{Giảng viên hướng dẫn:} Nguyễn Thị Kim Anh\\[0.35cm]
 \textbf{Lớp:} 172901\\[0.55cm]
@@ -80,12 +85,14 @@ Lê Mạnh Hùng & 20235096 \\
 Hà Nội, 2026
 \end{center}
 \end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
 
 \chapter*{Tóm tắt}
 \addcontentsline{toc}{chapter}{Tóm tắt}
-Ảnh khuôn mặt độ phân giải thấp thường mất chi tiết ở mắt, tóc và đường viền khuôn mặt. Bài tập lớn này xây dựng hệ thống tăng độ phân giải ảnh mặt bốn lần, từ ảnh LR $64\times64$ lên ảnh SR $256\times256$. Nhóm bắt đầu với hai mạng tích chập có cùng cấu hình, khác nhau ở một nhánh spatial attention nhỏ. Sau đó nhóm huấn luyện FaceSwinIR, một mô hình mạnh hơn dựa trên shifted-window attention, và fine-tune mô hình này bằng ảnh LR được tạo với blur, noise và JPEG nhằm khảo sát độ bền trước suy giảm phức tạp.
+Ảnh khuôn mặt độ phân giải thấp thường mất chi tiết ở mắt, tóc và đường viền khuôn mặt. Bài tập lớn này xây dựng hệ thống tăng độ phân giải ảnh mặt bốn lần, từ ảnh LR $64\times64$ lên ảnh SR $256\times256$. Nhóm bắt đầu với hai mạng tích chập có cùng cấu hình, khác nhau ở một nhánh spatial attention nhỏ. Sau đó nhóm thích nghi cấu hình SwinIR-M x4 cho dữ liệu ảnh mặt; trong mã nguồn, mô hình này được đặt tên \emph{FaceSwinIR}. Mô hình dùng attention theo cửa sổ dịch chuyển và được fine-tune bằng ảnh LR có blur, noise và JPEG nhằm khảo sát độ bền trước suy giảm phức tạp.
 
-Trên 2.824 ảnh kiểm tra CelebAMask-HQ có LR tạo bằng bicubic, FaceSwinIR EMA đạt \textbf{31,8298 dB PSNR và 0,8874 SSIM}; ResidualSmall đạt 31,2664 dB và 0,8786 SSIM. Spatial attention nhỏ không cải thiện baseline trong một lần huấn luyện cùng seed: PSNR thấp hơn 0,0100 dB. Trên 256 ảnh validation cố định, fine-tune 5k vượt checkpoint FaceSwinIR ban đầu từ 1,4921 đến 1,6651 dB ở ba mức suy giảm \emph{tổng hợp}, nhưng thấp hơn 0,2277 dB trên bicubic sạch. Ảnh LR chụp thật được đánh giá bằng so sánh trực quan vì không có HR cùng cảnh. Kết quả cho thấy fine-tune có thể làm sạch một số ảnh còn đủ cấu trúc, nhưng không thể xác nhận rằng các chi tiết bị mất hoàn toàn đã được khôi phục đúng.
+Trên 2.824 ảnh kiểm tra CelebAMask-HQ có LR tạo bằng bicubic, SwinIR 30k dùng trọng số EMA đạt \textbf{31,8298 dB PSNR và 0,8874 SSIM}; ResidualSmall đạt 31,2664 dB và 0,8786 SSIM. Spatial attention nhỏ không cải thiện baseline trong một lần huấn luyện cùng seed: PSNR thấp hơn 0,0100 dB. Trên 256 ảnh validation cố định, bản fine-tune 5k vượt SwinIR 30k từ 1,4921 đến 1,6651 dB ở ba mức suy giảm \emph{tổng hợp}, nhưng thấp hơn 0,2277 dB trên bicubic sạch. Ảnh LR chụp thật được đánh giá bằng so sánh trực quan vì không có HR cùng cảnh. Kết quả cho thấy fine-tune có thể làm sạch một số ảnh còn đủ cấu trúc, nhưng không thể xác nhận rằng các chi tiết bị mất hoàn toàn đã được khôi phục đúng.
 
 \textbf{Từ khóa:} Face Super-Resolution; CNN; spatial attention; SwinIR; suy giảm tổng hợp; PSNR; SSIM.
 
@@ -103,6 +110,7 @@ Trên 2.824 ảnh kiểm tra CelebAMask-HQ có LR tạo bằng bicubic, FaceSwin
 \listoftables
 \clearpage
 
+\pagenumbering{arabic}
 \input{chapters/chapter1}
 \input{chapters/chapter2}
 \input{chapters/chapter3}

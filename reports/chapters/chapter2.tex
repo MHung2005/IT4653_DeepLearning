@@ -1,37 +1,136 @@
-\chapter{Cơ sở phương pháp}
+\chapter{Cơ sở phương pháp và kiến trúc mô hình}
 \label{chap:2}
 
 \section{Bicubic: mốc đối chứng không cần học}
-Khi phóng ảnh LR bằng \emph{bicubic}, mỗi điểm ảnh mới được nội suy từ vùng lân cận bằng hàm bậc ba. Phương pháp này không có tham số cần huấn luyện, chạy nhanh và cho bề mặt tương đối mượt. Nó là câu trả lời tối thiểu cho câu hỏi: ``Nếu chỉ phóng to ảnh thì được bao nhiêu?'' Điểm yếu là một đường biên mảnh đã biến mất trong LR không thể tự xuất hiện lại theo đúng vị trí; mắt, tóc và chữ nhỏ thường vẫn mềm hoặc nhòe. Do đó, mọi mô hình học sâu trong báo cáo đều được so với bicubic trên \emph{cùng một LR}.
+Nội suy bicubic ước lượng một điểm ảnh mới từ lân cận $4\times4$ trên ảnh nguồn. Gọi $(x,y)$ là tọa độ thực cần lấy mẫu, $m=\lfloor x\rfloor$, $n=\lfloor y\rfloor$, phần thập phân lần lượt là $s=x-m$ và $t=y-n$. Giá trị nội suy có dạng
+\begin{equation}
+\hat I(x,y)=\sum_{i=-1}^{2}\sum_{j=-1}^{2}
+I(m+i,n+j)\,w(s-i)\,w(t-j),
+\end{equation}
+trong đó $w$ là hàm nhân bậc ba và phép tính được thực hiện riêng trên ba kênh RGB. So với nearest-neighbor chỉ sao chép điểm ảnh gần nhất, bicubic kết hợp nhiều điểm ảnh lân cận nên đường chuyển màu mượt hơn. Tuy nhiên, đây vẫn là phép biến đổi cố định: nếu một sợi tóc hoặc ranh giới con ngươi đã biến mất khi thu nhỏ, bicubic không có dữ liệu học để suy ra lại chi tiết đó.
 
-Cần phân biệt hai vai trò của bicubic trong dự án. \emph{Bicubic downsampling} thu nhỏ HR để tạo LR cho Track A, có lọc chống aliasing; \emph{bicubic upsampling} phóng LR trở lại kích thước HR để làm baseline và làm đường tắt trong mô hình. Hai thao tác không đảo ngược hoàn hảo cho nhau: bước thu nhỏ đã bỏ bớt thông tin tần số cao.
+Bicubic có hai vai trò khác nhau trong dự án. \emph{Bicubic downsampling} thu HR $256\times256$ thành LR $64\times64$ để tạo Track A, kèm antialias nhằm hạn chế răng cưa. \emph{Bicubic upsampling} phóng LR trở lại kích thước HR để làm baseline và đường tắt toàn cục trong các mô hình. Hai phép biến đổi không đảo ngược nhau: downsampling đã loại bỏ thành phần tần số cao, nên phóng ảnh lên chỉ tạo thêm điểm ảnh chứ không phục hồi được thông tin đã mất. Mọi phương pháp học sâu trong báo cáo đều nhận \emph{cùng một LR}; nhờ đó, chênh lệch kết quả đến từ mô hình chứ không phải từ đầu vào.
 
-\section{CNN phần dư: học phần còn thiếu của ảnh}
-Convolution $3\times3$ quét một vùng nhỏ trên ảnh và học các mẫu như cạnh, góc hoặc biến thiên màu. Ghép nhiều lớp cho phép mô hình tổng hợp thông tin từ vùng rộng hơn. ResidualSmall trước hết biến ba kênh RGB thành 48 kênh đặc trưng, xử lý qua sáu residual block, rồi dùng hai tầng \emph{PixelShuffle} để tăng kích thước $2\times2=4$ lần. PixelShuffle sắp xếp các kênh đặc trưng thành vị trí điểm ảnh mới; phần ánh xạ trước bước sắp xếp được học từ dữ liệu.
+\section{ResidualSmall: CNN học phần hiệu chỉnh}
+\subsection{Từ convolution đến residual learning}
+Một convolution $3\times3$ dùng cùng một bộ trọng số ở mọi vị trí. Các kernel đầu có thể phản ứng với cạnh ngang, cạnh dọc hoặc biến thiên màu; khi ghép nhiều lớp, receptive field mở rộng và mạng có thể kết hợp các tín hiệu thành cấu trúc phức tạp hơn. ResidualSmall dùng convolution đầu để biến RGB thành 48 bản đồ đặc trưng:
+\begin{equation}
+F_0=\mathrm{Conv}_{3\times3}^{3\rightarrow48}(I_{\mathrm{LR}}).
+\end{equation}
+Sau đó, sáu residual block liên tiếp xử lý đặc trưng ở độ phân giải LR. Với một block, nhánh chính gồm hai convolution $3\times3$ và một ReLU:
+\begin{equation}
+R(F)=\mathrm{Conv}_{3\times3}\!\left(
+\mathrm{ReLU}(\mathrm{Conv}_{3\times3}(F))\right),\qquad
+F_{\mathrm{out}}=F+R(F).
+\end{equation}
+Phép cộng tắt cho phép block chỉ học phần thay đổi cần thiết, trong khi đặc trưng đầu vào vẫn có đường truyền trực tiếp. Về tối ưu, gradient cũng có thể đi qua phép cộng thay vì bắt buộc xuyên qua mọi convolution; điều này làm mạng residual dễ huấn luyện hơn một chuỗi convolution thuần có cùng độ sâu.
 
-Đầu ra được viết dưới dạng $I_{\mathrm{SR}}=U_{\mathrm{bicubic}}(I_{\mathrm{LR}})+\Delta_\theta(I_{\mathrm{LR}})$. Thành phần đầu cho một ảnh phóng đại hợp lệ ngay cả trước khi mạng học tốt; thành phần $\Delta_\theta$ là phần hiệu chỉnh do CNN dự đoán, chẳng hạn đường biên mắt hoặc sợi tóc. Các kết nối tắt trong residual block cũng giúp thông tin và gradient đi qua mạng sâu dễ hơn. Đây là lý do chọn ResidualSmall làm baseline học sâu: đủ đơn giản để hiểu và đối chứng, nhưng đã có khả năng học từ cặp LR--HR.
+Sau sáu block, một convolution nữa được cộng với đặc trưng nông $F_0$, tạo \emph{long skip} trong thân mạng. Đầu tái tạo gồm hai tầng tăng kích thước gấp đôi. Ở mỗi tầng, convolution đổi tensor $[B,48,H,W]$ thành $[B,192,H,W]$; PixelShuffle với hệ số 2 sắp xếp $192=48\times2^2$ kênh thành tensor $[B,48,2H,2W]$. Như vậy phép học diễn ra chủ yếu trong không gian LR, tiết kiệm tính toán hơn so với phóng ảnh lên từ đầu.
 
-\section{Spatial attention: đặt trọng số khác nhau lên các vị trí}
-Một lớp convolution thông thường áp dụng cùng bộ lọc tại mọi vị trí. Với ảnh mặt, nhu cầu hiệu chỉnh không đồng đều: vùng da phẳng có thể cần ít thay đổi, còn mắt, miệng và đường tóc thường cần nhiều chi tiết. \emph{Spatial attention} tạo một bản đồ trọng số theo vị trí để mô hình có thể điều chỉnh mức đóng góp của đặc trưng tại từng vùng \cite{sparnet}.
+\begin{table}[H]
+\centering
+\small
+\caption[Luồng tensor của ResidualSmall]{Luồng tensor của ResidualSmall với một ảnh LR chuẩn. Kích thước batch $B$ được giữ nguyên.}
+\label{tab:residual-shapes}
+\begin{tabular}{lll}
+\toprule
+Khối & Tensor ra & Ý nghĩa \\
+\midrule
+LR đầu vào & $[B,3,64,64]$ & Ảnh RGB độ phân giải thấp \\
+Conv đầu & $[B,48,64,64]$ & Đặc trưng nông \\
+6 residual block + long skip & $[B,48,64,64]$ & Trích đặc trưng sâu ở miền LR \\
+Conv $48\rightarrow192$ + PixelShuffle2 & $[B,48,128,128]$ & Tăng kích thước lần 1 \\
+Conv $48\rightarrow192$ + PixelShuffle2 & $[B,48,256,256]$ & Tăng kích thước lần 2 \\
+Conv cuối $48\rightarrow3$ & $[B,3,256,256]$ & Phần hiệu chỉnh RGB $\Delta_\theta$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-FaceAttnSR giữ nguyên backbone CNN nhưng thêm một bản đồ chú ý không gian một kênh vào mỗi residual block. Với đặc trưng phần dư $R(F)$, nhánh attention tính $A(F)=\sigma(\mathrm{Conv}_{3\times3}(R(F)))$ rồi cho đầu ra $F+R(F)\odot A(F)$. Ý tưởng chú ý không gian trong Face-SR được gợi mở bởi SPARNet \cite{sparnet}; nhánh một kênh của dự án là biến thể tối giản, \textbf{không phải bản sao kiến trúc SPARNet}.
+Mạng không dự đoán toàn bộ HR từ số 0 mà học phần hiệu chỉnh so với bicubic:
+\begin{equation}
+I_{\mathrm{SR}}=
+U_{\mathrm{bicubic}}(I_{\mathrm{LR}})
++\Delta_\theta(I_{\mathrm{LR}}).
+\end{equation}
+Đường bicubic cung cấp màu và cấu trúc tần số thấp; CNN tập trung vào sai khác còn thiếu như biên mắt hoặc texture tóc. ResidualSmall có 439.109 tham số, đủ nhỏ để làm baseline dễ hiểu và huấn luyện nhanh.
 
-Hàm sigmoid đưa từng trọng số của $A(F)$ về khoảng $(0,1)$; phép nhân $\odot$ làm nhánh phần dư mạnh hay yếu tùy vị trí. Bản đồ này chỉ có \emph{một kênh} và được dùng chung cho các kênh đặc trưng, nên chỉ thêm 2.598 tham số trên toàn mạng. Đây là giả thuyết cần kiểm tra, không phải bảo đảm cải thiện: nếu bản đồ chú ý làm yếu cả tín hiệu hữu ích, chất lượng có thể giữ nguyên hoặc giảm. So sánh với ResidualSmall cùng backbone giúp kiểm tra riêng nhánh nhỏ này tốt hơn so với việc so với một mô hình lớn khác.
+\section{FaceAttnSR: spatial attention tối giản}
+\subsection{Động cơ và phép tính}
+Convolution chia sẻ kernel theo vị trí, trong khi mức độ quan trọng của các vùng mặt không giống nhau. Vùng da phẳng chủ yếu cần giữ màu ổn định; mắt, miệng và ranh giới tóc cần mô hình chú ý nhiều hơn đến cấu trúc. Spatial attention giải quyết điều này bằng một bản đồ trọng số theo tọa độ ảnh \cite{sparnet}.
 
-\section{FaceSwinIR và fine-tune}
-CNN $3\times3$ xử lý thông tin chủ yếu qua lân cận cục bộ. \emph{Self-attention} cho phép một vị trí cân nhắc các vị trí khác dựa trên nội dung ảnh, nhưng attention toàn ảnh tốn bộ nhớ và tính toán. SwinIR xử lý theo các cửa sổ nhỏ; ở block tiếp theo cửa sổ được \emph{dịch đi}, để các vùng từng nằm ở hai cửa sổ khác nhau có thể trao đổi thông tin \cite{swinir}. Điều này có ích về mặt thiết kế cho các cấu trúc trải qua nhiều điểm ảnh, như đường tóc, mép kính hoặc đường viền mặt. Nó không tự bảo đảm mô hình sẽ đoán đúng chi tiết đã mất.
+FaceAttnSR giữ nguyên toàn bộ ResidualSmall và chỉ thay cách tạo đầu ra của mỗi residual block. Từ phần dư $R(F)$ gồm 48 kênh, một convolution $3\times3$ nén số kênh từ 48 xuống 1, sau đó sigmoid tạo bản đồ
+\begin{equation}
+A(F)=\sigma\!\left(\mathrm{Conv}_{3\times3}^{48\rightarrow1}(R(F))\right),
+\qquad A(F)\in(0,1)^{1\times H\times W}.
+\end{equation}
+Bản đồ một kênh được \emph{broadcast} cho cả 48 kênh của $R(F)$, rồi block tính
+\begin{equation}
+F_{\mathrm{out}}=F+R(F)\odot A(F).
+\end{equation}
+Nếu $A(F)$ gần 1 tại một vị trí, phần dư được giữ lại; nếu gần 0, phần hiệu chỉnh tại vị trí đó bị làm yếu. Mỗi nhánh attention chỉ có $48\times1\times3\times3+1=433$ tham số. Sáu block thêm tổng cộng $6\times433=2.598$ tham số, đưa FaceAttnSR lên 441.707 tham số, chỉ lớn hơn ResidualSmall 0,59\%.
 
-FaceSwinIR đi qua ba giai đoạn: convolution đầu trích đặc trưng nông; các \emph{Residual Swin Transformer Block} (RSTB) xử lý đặc trưng sâu bằng attention theo cửa sổ thường và cửa sổ dịch chuyển; đầu tái tạo dùng PixelShuffle x4 để tạo RGB ở độ phân giải cao. Cấu hình của nhóm có sáu RSTB, mỗi nhóm sáu block, đặc trưng 180 chiều, cửa sổ $8\times8$ và sáu attention head. Mô hình cộng thêm ảnh bicubic phóng lớn ở đầu ra, tương tự ý tưởng học phần hiệu chỉnh của baseline CNN. Các kết nối tắt bên trong RSTB và giữa đặc trưng nông với đặc trưng sâu hỗ trợ truyền thông tin khi huấn luyện.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{cnn_blocks_detail.png}
+\caption[Chi tiết residual block và spatial-attention block]{Chi tiết hai block CNN được cài đặt trong dự án. FaceAttnSR không thay backbone hoặc đầu PixelShuffle; nó chỉ dùng bản đồ một kênh $A(F)$ để điều tiết phần dư theo vị trí.}
+\label{fig:cnn-blocks}
+\end{figure}
 
-FaceSwinIR có khoảng 11,9 triệu tham số, lớn hơn nhiều so với hai CNN khoảng 0,44 triệu tham số. Nhóm chọn nó để có một mốc chất lượng mạnh sau khi nhánh spatial attention nhỏ không tạo được cải thiện rõ. Vì vậy, chênh lệch FaceSwinIR--CNN cho thấy hiệu quả của \emph{một hệ thống mô hình lớn hơn}, không tách riêng tác dụng của self-attention khỏi số tham số và compute.
+Thiết kế này giúp tạo một phép đối chứng gần như chỉ thay một biến: có hay không có attention. Tuy nhiên, nó không phải SPARNet hoàn chỉnh. SPARNet dùng các Face Attention Unit giàu hơn và bố trí attention ở nhiều mức đặc trưng \cite{sparnet}; FaceAttnSR chỉ kiểm tra một giả thuyết tối giản. Bản đồ một kênh dùng chung cho mọi channel cũng có giới hạn: nó có thể biết \emph{vị trí nào} cần nhấn mạnh nhưng không chọn riêng được \emph{loại đặc trưng nào} tại vị trí đó. Nếu sigmoid làm yếu cả tín hiệu hữu ích, điểm số có thể không tăng.
+
+\section{SwinIR-M thích nghi cho ảnh mặt}
+\subsection{Nguồn gốc và cách gọi}
+SwinIR là kiến trúc phục hồi ảnh tổng quát dựa trên Swin Transformer, được đề xuất cho classical SR, real-world SR và khử nhiễu \cite{swinir}; bài báo gốc không giới hạn mô hình cho khuôn mặt. Dự án dùng cấu hình trung bình cho classical SR x4: embedding 180 chiều, sáu Residual Swin Transformer Block (RSTB), mỗi RSTB có sáu Swin Transformer block, sáu attention head và cửa sổ $8\times8$. Trong mã nguồn, lớp này được đặt tên \texttt{FaceSwinIR} để thể hiện việc huấn luyện trên CelebAMask-HQ. Vì vậy, tên này nên được hiểu là \emph{SwinIR-M được thích nghi và huấn luyện cho ảnh mặt}, không phải một kiến trúc face-specific mới.
+
+So với cấu hình tham khảo, cài đặt của nhóm làm việc trực tiếp với tensor RGB trong $[0,1]$, không dùng phép trừ RGB mean cố định, và cộng thêm global bicubic skip ở đầu ra. Các thay đổi này làm pipeline thống nhất với hai CNN và cách chuẩn hóa dữ liệu của dự án.
+
+\subsection{Attention theo cửa sổ và cửa sổ dịch chuyển}
+Attention toàn ảnh trên $64\times64=4.096$ token cần ma trận quan hệ $4.096\times4.096$, tốn bộ nhớ theo bình phương số token. SwinIR chia đặc trưng thành các cửa sổ $8\times8$, mỗi cửa sổ chỉ có 64 token. Trong một head, các token được chiếu tuyến tính thành query, key và value; đầu ra là
+\begin{equation}
+\mathrm{Attention}(Q,K,V)=
+\mathrm{Softmax}\!\left(\frac{QK^\top}{\sqrt{d}}+B+M\right)V.
+\end{equation}
+$d=180/6=30$ là số chiều mỗi head; $B$ là độ lệch vị trí tương đối học được giữa các token trong cửa sổ; $M$ là mask dùng khi cửa sổ bị dịch. Sáu head học sáu quan hệ khác nhau rồi được ghép và chiếu về 180 chiều.
+
+Nếu mọi block luôn dùng cùng lưới cửa sổ, token ở hai phía biên cửa sổ không tương tác trực tiếp. Vì vậy các block lẻ dùng Window Multi-head Self-Attention (W-MSA) với cửa sổ thường, còn block chẵn dịch lưới 4 pixel theo cả hai chiều để dùng Shifted-Window MSA (SW-MSA). Sau attention, phép dịch được đảo lại. Qua các block xen kẽ, thông tin truyền qua ranh giới cửa sổ nhưng chi phí vẫn thấp hơn attention toàn ảnh.
+
+Mỗi Swin Transformer block dùng cấu trúc pre-normalization:
+\begin{align}
+\hat X &= X+\mathrm{MSA}(\mathrm{LN}(X)),\\
+X_{\mathrm{out}} &= \hat X+\mathrm{MLP}(\mathrm{LN}(\hat X)).
+\end{align}
+MLP gồm hai lớp tuyến tính $180\rightarrow360\rightarrow180$ với GELU. Hai phép cộng tắt giữ đường truyền đặc trưng và gradient. Stochastic depth tăng dần tối đa đến 0,1 trong 36 block nhằm regularize mạng khi train.
+
+\subsection{RSTB và đầu tái tạo x4}
+Một RSTB xâu chuỗi sáu Swin Transformer block, sau đó chuyển token $[B,HW,180]$ về feature map $[B,180,H,W]$, áp dụng convolution $3\times3$, chuyển lại thành token và cộng với đầu vào RSTB. Residual cục bộ này kết hợp khả năng mô hình hóa quan hệ của Transformer với inductive bias không gian của convolution.
+
+Toàn mô hình hoạt động như sau:
+\begin{enumerate}
+  \item Conv đầu biến $[B,3,64,64]$ thành $[B,180,64,64]$.
+  \item Patch embedding chỉ làm phẳng lưới thành $[B,4096,180]$ và LayerNorm; nó không chia ảnh thành patch lớn nên vẫn giữ một token cho mỗi vị trí LR.
+  \item Sáu RSTB, tổng cộng 36 Swin block, xử lý đặc trưng nhưng giữ nguyên kích thước không gian.
+  \item Conv sau thân và long skip cộng đặc trưng sâu với đặc trưng nông.
+  \item Conv $180\rightarrow64$, hai tầng PixelShuffle2 và conv $64\rightarrow3$ tạo phần hiệu chỉnh ở $256\times256$.
+  \item Ảnh bicubic x4 được cộng vào đầu ra cuối cùng.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{swinir_detail.png}
+\caption[Chi tiết Swin block và cấu trúc SwinIR-M x4]{Từ một Swin Transformer block đến toàn mô hình SwinIR-M x4 của dự án. W-MSA và SW-MSA xen kẽ để trao đổi thông tin qua biên cửa sổ; RSTB thêm một residual bao quanh sáu block.}
+\label{fig:swinir-detail}
+\end{figure}
+
+Mô hình có 11.900.199 tham số, lớn gấp khoảng 27 lần hai CNN. Vì vậy, chênh lệch SwinIR--CNN phản ánh hiệu quả của \emph{cả hệ thống lớn hơn}: biểu diễn 180 chiều, độ sâu 36 block, self-attention và nhiều compute hơn. Thực nghiệm này không cô lập riêng lợi ích của attention như phép so sánh ResidualSmall--FaceAttnSR.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.98\textwidth]{architecture_overview.png}
-\caption[Luồng xử lý của ba mô hình Face-SR]{Luồng xử lý của ba mô hình. Cả ba cùng nhận LR và cộng một ảnh bicubic ở đầu ra; khác biệt chính là phần xử lý đặc trưng giữa đầu vào và PixelShuffle. Spatial attention của FaceAttnSR tạo trọng số theo vị trí, còn shifted window của FaceSwinIR cho các vùng lân cận cửa sổ trao đổi thông tin.}
+\caption[Luồng xử lý tổng quát của ba mô hình Face-SR]{Luồng xử lý tổng quát. Ba mô hình đều nhận LR, tái tạo bằng PixelShuffle và cộng bicubic ở đầu ra; khác biệt nằm chủ yếu ở bộ xử lý đặc trưng.}
 \label{fig:architecture}
 \end{figure}
 
-Checkpoint E3 là FaceSwinIR sau 30.000 bước trên LR bicubic. Từ trọng số EMA của E3, nhóm khởi tạo một lượt fine-tune mới 5.000 bước với blur, thay đổi kích thước trung gian, noise và JPEG. Ý tưởng tạo LR nhiều suy giảm gần với hướng huấn luyện blind SR trên ảnh HR của Real-ESRGAN \cite{realesrgan}; dự án chỉ dùng các phép suy giảm được ghi trong cấu hình, không áp dụng kiến trúc GAN hoặc loss đối kháng của Real-ESRGAN.
+\section{Fine-tune cho blur, noise và JPEG}
+Mô hình SwinIR 30k ban đầu chỉ học LR bicubic sạch. Nó có thể nhầm nhiễu cảm biến, ringing hoặc block JPEG trên ảnh thật thành chi tiết cần khuếch đại. Dự án vì vậy khởi tạo một lượt fine-tune mới từ \emph{trọng số EMA của SwinIR 30k}, rồi train 5.000 bước với hỗn hợp blur, thay đổi kích thước trung gian, noise và JPEG. Ý tưởng dùng nhiều suy giảm tổng hợp gần với hướng blind SR của Real-ESRGAN \cite{realesrgan}, nhưng dự án không dùng generator, discriminator hay loss đối kháng của Real-ESRGAN.
 
-Lý do fine-tune là \emph{khác biệt phân phối đầu vào}. Một mô hình chỉ thấy LR bicubic sạch có thể nhầm hạt nhiễu hoặc ô vuông JPEG trên ảnh thật thành chi tiết cần phóng to. Tạo LR với nhiều kiểu mờ và nén buộc mô hình học cách nhận biết các sai lệch đó. Dù vậy, LR tổng hợp vẫn chỉ là phép mô phỏng; không thể suy ra rằng mọi ảnh từ camera đều được cải thiện.
+Fine-tune không làm thay đổi kiến trúc: đầu vào vẫn là LR $64\times64$, đầu ra vẫn là SR $256\times256$, và số tham số giữ nguyên. Phần thay đổi là phân phối dữ liệu train và trạng thái khởi tạo. Mục tiêu là đánh đổi một phần hiệu năng bicubic sạch để tăng độ bền trước các suy giảm đã mô phỏng. Vì LR vẫn được tổng hợp từ HR, kết quả này chưa đủ để khẳng định tổng quát hóa trên mọi camera ngoài đời.

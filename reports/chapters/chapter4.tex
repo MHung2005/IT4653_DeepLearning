@@ -1,32 +1,86 @@
-\chapter{Kiến trúc và huấn luyện}
+\chapter{Huấn luyện và quản lý checkpoint}
 \label{chap:4}
 
-\section{Mô hình học từ cặp LR--HR như thế nào?}
-Trong mỗi bước train, mô hình nhận một lô ảnh LR, dự đoán SR rồi đối chiếu SR với HR tương ứng. Dự án dùng loss L1, tức trung bình trị tuyệt đối sai số giữa các điểm ảnh. Loss này cung cấp tín hiệu tối ưu cho từng bước cập nhật trọng số; nó khác với PSNR/SSIM là hai chỉ số dùng để \emph{báo cáo và so sánh}. Thuật toán Adam dùng gradient của loss để cập nhật các tham số. Một \emph{step} là một lần cập nhật bằng một lô, không phải một lượt đi hết 24.183 ảnh train; do đó 5.000 step fine-tune không thể đọc thành 5.000 epoch.
+\section{Mô hình học từ cặp LR--HR}
+Trong một bước huấn luyện, mô hình nhận batch LR $\{I_{\mathrm{LR}}^{(i)}\}_{i=1}^{B}$, tạo SR rồi so với HR đúng cặp. Dự án tối ưu loss L1:
+\begin{equation}
+\mathcal L_{\mathrm{L1}}(\theta)=
+\frac{1}{3BHW}\sum_{i,c,h,w}
+\left|f_\theta(I_{\mathrm{LR}}^{(i)})_{c,h,w}
+-I_{\mathrm{HR},c,h,w}^{(i)}\right|.
+\end{equation}
+L1 đo sai lệch tuyệt đối của từng giá trị màu. So với L2, L1 ít làm các sai số lớn chi phối gradient hơn và là lựa chọn phổ biến cho image restoration hướng tới PSNR. Loss tạo tín hiệu để cập nhật trọng số; PSNR và SSIM chỉ được tính khi validation hoặc đánh giá, không trực tiếp được dùng làm hàm loss.
 
-\emph{EMA} (Exponential Moving Average) lưu một bản sao trọng số được làm mượt: $\theta_{\mathrm{EMA}}\leftarrow\alpha\theta_{\mathrm{EMA}}+(1-\alpha)\theta_{\mathrm{online}}$. Với $\alpha=0{,}999$, trọng số EMA thay đổi chậm hơn trọng số đang train, nên kết quả validation có thể ổn định hơn trước dao động của từng lô. EMA không phải một kiến trúc khác; nó là một cách lấy trọng số của cùng mô hình. Nếu mô hình đang cải thiện nhanh, EMA cũng có thể đi sau trọng số online. Bởi vậy checkpoint và báo cáo ghi rõ dùng \emph{EMA} hay \emph{raw}, tránh so nhầm hai phiên bản.
+Sau lan truyền thuận, backpropagation tính gradient $\nabla_\theta\mathcal L$. Adam duy trì trung bình động của gradient bậc nhất và bình phương gradient, nhờ đó mỗi tham số có độ lớn cập nhật thích nghi. Một \emph{step} là một lần cập nhật bằng một batch, không phải một lượt đi hết 24.183 ảnh train. Vì vậy “fine-tune 5k” nghĩa là 5.000 lần cập nhật, không phải 5.000 epoch.
 
 \section{Đối chứng CNN}
-ResidualSmall và FaceAttnSR cùng có 48 kênh, sáu residual block, Adam với learning rate $2\times10^{-4}$, batch 16, seed 42 và 30.000 bước. Hai mô hình sử dụng cùng manifest, Track A và loss L1. Số tham số lần lượt là 439.109 và 441.707, chênh 2.598 tham số (0,59\%). Đây là phép so sánh trực tiếp nhất để kiểm tra nhánh attention nhỏ. Một seed không đủ để kết luận hiệu quả trung bình trên mọi lần khởi tạo.
+ResidualSmall và FaceAttnSR dùng cùng 48 kênh, sáu residual block, Adam với learning rate $2\times10^{-4}$, batch 16, seed 42 và 30.000 bước. Hai mô hình dùng cùng manifest, Track A và loss L1. Số tham số lần lượt là 439.109 và 441.707, chênh 2.598 tham số (0,59\%). Vì backbone và quy trình huấn luyện được giữ gần như cố định, đây là phép so sánh trực tiếp nhất trong dự án để kiểm tra nhánh spatial attention nhỏ.
 
-\section{FaceSwinIR và quy trình fine-tune}
-FaceSwinIR dùng Adam với $\beta=(0{,}9,0{,}99)$, learning rate gốc $2\times10^{-4}$, warmup 2.000 bước, cosine decay và EMA hệ số 0,999. \emph{Learning rate} quyết định độ lớn mỗi bước cập nhật; warmup tăng dần learning rate lúc đầu để tránh thay đổi trọng số quá mạnh, còn cosine decay giảm dần về cuối. E3 có tổng 30.000 bước huấn luyện, bắt đầu từ bước 0 và resume từ checkpoint pilot bước 5.000; đó vẫn là \emph{một tiến trình huấn luyện liên tục} chứ không phải thêm 30.000 bước sau pilot. EMA được dùng cho validation và demo.
+Hai checkpoint CNN lưu trọng số online/raw tại thời điểm validation tốt nhất; chúng không có bản EMA. Mỗi cấu hình chỉ được chạy một seed, nên chênh lệch nhỏ giữa hai CNN phải được diễn giải như kết quả của lần chạy hiện tại, chưa phải ước lượng chắc chắn về trung bình qua nhiều khởi tạo.
 
-Fine-tune 5k bắt đầu từ \emph{trọng số EMA của E3}, nhưng khởi tạo optimizer và lịch learning rate mới, rồi train 5.000 bước ở batch 16 và learning rate gốc $2\times10^{-5}$. Do đó, ký hiệu ``5k'' là số bước \emph{fine-tune}, không phải tổng số bước học từ đầu. Loss chính vẫn là L1 trên cặp LR tổng hợp và HR tương ứng. Các checkpoint lưu model, optimizer, scheduler, EMA, bước train và checksum manifest; demo nạp EMA với kiểm tra strict.
+\section{Lịch học của SwinIR}
+SwinIR dùng Adam với $\beta=(0{,}9,0{,}99)$ và weight decay bằng 0. Learning rate gốc là $2\times10^{-4}$. Trong 2.000 bước đầu, warmup tăng learning rate tuyến tính từ giá trị nhỏ lên learning rate gốc:
+\begin{equation}
+\eta_s=\eta_{\max}\frac{s}{S_{\mathrm{warmup}}}.
+\end{equation}
+Sau warmup, cosine schedule hạ learning rate dần:
+\begin{equation}
+\eta_s=\eta_{\min}+
+\frac{\eta_{\max}-\eta_{\min}}{2}
+\left[1+\cos\left(\pi
+\frac{s-S_{\mathrm{warmup}}}{S_{\mathrm{total}}-S_{\mathrm{warmup}}}\right)\right].
+\end{equation}
+Warmup hạn chế cập nhật quá mạnh khi các biểu diễn Transformer còn chưa ổn định; cosine decay giúp bước cập nhật nhỏ dần ở giai đoạn sau. Cấu hình production đặt chân trời scheduler là 200.000 bước, nhưng thí nghiệm của báo cáo dừng ở bước 30.000. Quá trình này bắt đầu từ bước 0, đi qua pilot 5.000 bước rồi resume liên tục đến 30.000; “30k” là tổng bước của checkpoint, không phải 30.000 bước cộng thêm sau pilot.
+
+Huấn luyện dùng mixed precision BF16 khi GPU hỗ trợ. BF16 giảm bộ nhớ activation và tăng throughput, trong khi khoảng số mũ lớn hơn FP16 giúp giảm nguy cơ overflow. Checkpoint lưu cả model, optimizer, scheduler, scaler khi cần, bước train và checksum manifest; vì vậy resume tiếp tục được trạng thái tối ưu thay vì chỉ nạp trọng số.
+
+\section{EMA là gì và vì sao chỉ xuất hiện ở SwinIR?}
+Trong lúc train, bản \emph{online} được Adam cập nhật sau từng batch nên có thể dao động. Exponential Moving Average (EMA) duy trì một bản sao:
+\begin{equation}
+\theta_{\mathrm{EMA}}^{(s)}
+=\alpha\theta_{\mathrm{EMA}}^{(s-1)}
++(1-\alpha)\theta_{\mathrm{online}}^{(s)},\qquad \alpha=0{,}999.
+\end{equation}
+EMA không có gradient riêng và không phải mô hình thứ hai: kiến trúc, số lớp và số tham số hoàn toàn giống bản online. Nó chỉ là trung bình có trọng số theo thời gian của các trạng thái đã đi qua; trọng số càng gần hiện tại càng có ảnh hưởng lớn. Tác dụng thường gặp là giảm dao động do từng batch và tạo checkpoint ổn định hơn. Ngược lại, khi online model đang cải thiện nhanh, EMA có thể chậm hơn vì còn mang thông tin của các bước cũ.
+
+EMA chỉ xuất hiện ở SwinIR vì hạ tầng này được bổ sung ở giai đoạn phát triển mô hình mạnh, sau khi hai baseline CNN đã được huấn luyện và đóng băng. Đây là khác biệt lịch sử của pipeline, không phải vì CNN không thể dùng EMA. Báo cáo vì thế ghi rõ loại trọng số thay vì gọi chung là “mô hình”:
+\begin{table}[H]
+\centering
+\caption[Loại trọng số dùng khi đánh giá]{Loại trọng số thực sự được nạp khi đánh giá. EMA là một chiến lược lấy trọng số, không phải một tầng kiến trúc.}
+\label{tab:weight-type}
+\small
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Phương pháp & Trọng số báo cáo & Ghi chú \\
+\midrule
+ResidualSmall 30k & Raw/best checkpoint & Không tạo EMA trong lượt train cũ \\
+FaceAttnSR 30k & Raw/best checkpoint & Không tạo EMA trong lượt train cũ \\
+SwinIR 30k & EMA/best checkpoint & Validation và demo ưu tiên EMA \\
+SwinIR fine-tune 5k & EMA tại bước 5.000 & Khởi tạo online từ EMA của SwinIR 30k \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Do đó, so sánh CNN--SwinIR là so sánh các \emph{hệ thống checkpoint tốt nhất đã xây dựng}, không phải ablation hoàn toàn kiểm soát riêng kiến trúc. Muốn cô lập tác dụng của EMA, cần train lại CNN với EMA hoặc báo cáo đồng thời raw và EMA cho mọi mô hình; việc đó nằm ngoài phạm vi lượt thực nghiệm đã đóng băng.
+
+\section{Fine-tune 5k và ý nghĩa của tên gọi}
+Fine-tune bắt đầu bằng cách nạp strict \texttt{ema\_state\_dict} của SwinIR 30k vào online model mới. Optimizer và scheduler được tạo lại từ đầu; vì vậy đây không phải resume lượt train cũ. Mô hình chạy 5.000 bước với batch 16, learning rate gốc $2\times10^{-5}$, warmup 100 bước, cosine decay đến $10^{-6}$ và EMA 0,999. “5k” chỉ số bước fine-tune; tổng lịch sử biểu diễn của mô hình còn kế thừa 30.000 bước trước đó.
 
 \begin{table}[H]
 \centering
-\small
-\caption[Tóm tắt các lượt huấn luyện]{Tóm tắt bốn lượt huấn luyện chính. ``E3 EMA'' là điểm khởi tạo trọng số cho lượt fine-tune mới.}
+\footnotesize
+\caption[Tóm tắt các lượt huấn luyện]{Tóm tắt bốn lượt huấn luyện chính. “SwinIR 30k EMA” là trạng thái khởi tạo trọng số cho lượt fine-tune mới.}
 \label{tab:training}
-\begin{tabular}{lrrll}
+\begin{tabularx}{\textwidth}{lrrlX}
 \toprule
 Mô hình & Bước & Batch & Khởi tạo & LR train \\
 \midrule
 ResidualSmall & 30.000 & 16 & Ngẫu nhiên & Track A \\
 FaceAttnSR & 30.000 & 16 & Ngẫu nhiên & Track A \\
-FaceSwinIR E3 & 30.000 & 32 & Ngẫu nhiên & Track A \\
-Fine-tune 5k & 5.000 & 16 & E3 EMA & 20\% Track A + 80\% suy giảm \\
+SwinIR 30k & 30.000 & 32 & Ngẫu nhiên & Track A \\
+SwinIR fine-tune 5k & 5.000 & 16 & EMA của SwinIR 30k & 20\% Track A + 80\% suy giảm \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
+
+Trong fine-tune, 20\% mẫu vẫn dùng Track A để giữ năng lực nội suy bicubic; 80\% mẫu dùng blur/noise/JPEG. Checkpoint định kỳ chứa cả raw và EMA, nhưng các bảng và demo của fine-tune dùng EMA. Việc kiểm tra strict bảo đảm tên và kích thước mọi tensor khớp kiến trúc; nếu thiếu EMA, chương trình dừng thay vì âm thầm dùng raw.

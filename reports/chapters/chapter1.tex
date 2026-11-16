@@ -12,7 +12,7 @@ Với khuôn mặt, thông tin ở mắt, lông mày, khóe miệng và ranh gi�
 Đầu vào chuẩn là ảnh khuôn mặt đã crop, RGB $64\times64$; đầu ra là RGB $256\times256$. Demo cũng chấp nhận crop LR $128\times128$ và cho ảnh $512\times512$. Hệ thống chưa tự phát hiện hoặc căn chỉnh khuôn mặt. Nhóm thực hiện ba phần chính:
 \begin{enumerate}
   \item Xây dựng cặp CNN đối chứng có cùng số khối, kênh, dữ liệu và số bước train để kiểm tra spatial attention.
-  \item Tích hợp FaceSwinIR với EMA, checkpoint có thể resume, validation định kỳ và bộ đánh giá cố định.
+  \item Thích nghi cấu hình SwinIR-M x4 cho ảnh mặt, bổ sung EMA, checkpoint có thể resume, validation định kỳ và bộ đánh giá cố định.
   \item Fine-tune trên LR tổng hợp nhiều kiểu suy giảm; đối chiếu riêng kết quả có HR và quan sát trên LR chụp thật; đóng gói demo Gradio cùng checkpoint.
 \end{enumerate}
 Hai câu hỏi thực nghiệm dẫn dắt thiết kế: (1) một nhánh chú ý không gian nhỏ có giúp CNN nhìn đúng vùng mặt quan trọng hơn không; (2) sau khi học rất tốt phép giảm bicubic, mô hình có thể chịu được nhiều kiểu LR suy giảm hơn bằng một lượt fine-tune không. Báo cáo tách kết quả trên LR \emph{tổng hợp có HR} khỏi quan sát trên LR \emph{chụp thật không có HR}. Đây là triển khai và đánh giá ứng dụng, không phải tuyên bố phát minh một kiến trúc SR mới.

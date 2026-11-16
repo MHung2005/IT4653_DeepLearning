@@ -52,7 +52,7 @@ def main() -> None:
         (lr, "LR 64 x 64 (phóng gần nhất)"),
         (bicubic, f"Bicubic: {psnr(bicubic):.2f} dB"),
         (baseline, f"ResidualSmall: {psnr(baseline):.2f} dB"),
-        (e3, f"FaceSwinIR E3: {psnr(e3):.2f} dB"),
+        (e3, f"SwinIR 30k (EMA): {psnr(e3):.2f} dB"),
         (finetune, f"Fine-tune 5k: {psnr(finetune):.2f} dB"),
         (target, "HR gốc 256 x 256"),
     ]
