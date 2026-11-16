@@ -1,0 +1,84 @@
+# Kiến trúc của hệ thống Face-SR
+
+## 1. Luồng dữ liệu chung
+
+Đầu vào chính là tensor RGB `B×3×64×64`; đầu ra là `B×3×256×256`. Tất cả model học phần ánh xạ từ LR sang HR. Bicubic không học tham số và được dùng làm mốc tham chiếu.
+
+```text
+HR 256×256 ──degradation──> LR 64×64 ──model──> SR 256×256
+       └──────────────────── target ───────────────┘
+```
+
+Khi suy luận ảnh LR thật, nhánh HR target không tồn tại. Vì vậy ta chỉ có thể xem ảnh, không thể tính PSNR/SSIM đúng nghĩa.
+
+## 2. Bicubic
+
+Bicubic ước lượng mỗi pixel mới từ lân cận 4×4 bằng hàm nội suy bậc ba. Nó nhanh, ổn định và không cần train, nhưng không học được quy luật của mắt, tóc hoặc đường viền khuôn mặt. Bicubic thường cho ảnh mượt nhưng thiếu chi tiết tần số cao.
+
+Trong dự án, Bicubic có hai vai trò:
+
+1. tạo LR sạch (Track A) khi thu nhỏ HR;
+2. làm baseline khi phóng LR trở lại kích thước HR.
+
+## 3. ResidualSmall
+
+`ResidualSmall` là CNN nhỏ gồm lớp trích xuất đặc trưng, chuỗi residual block và bộ phóng đại PixelShuffle ×4. Mỗi residual block học một phần hiệu chỉnh rồi cộng với đầu vào của block:
+
+\[
+\mathbf{y}=\mathbf{x}+F(\mathbf{x}).
+\]
+
+Đường tắt giúp gradient truyền ổn định và cho phép mạng tập trung vào phần chi tiết còn thiếu. PixelShuffle biến kênh đặc trưng thành độ phân giải không gian, tránh phải nội suy đầu ra nhiều lần.
+
+Mô hình có khoảng 0,44 triệu tham số nên dễ train và chạy nhanh, nhưng receptive field và năng lực biểu diễn hạn chế.
+
+## 4. FaceAttnSR
+
+`FaceAttnSR` giữ gần nguyên backbone của ResidualSmall và thêm spatial attention. Từ feature map, nhánh attention tạo mask không gian `A` trong khoảng `[0,1]`; feature được điều chế theo vị trí:
+
+\[
+\mathbf{F}_{out}=\mathbf{F}\odot(1+\mathbf{A}).
+\]
+
+Ý tưởng là tăng trọng số tại vùng hữu ích như mắt, miệng và đường biên. Tuy nhiên attention không tự tạo thêm thông tin đã mất; nếu backbone nhỏ hoặc mask chưa học được ngữ nghĩa mặt, lợi ích có thể rất ít. Kết quả test của dự án cho thấy FaceAttnSR không vượt ResidualSmall, đây là một kết quả âm cần được báo cáo trung thực.
+
+## 5. SwinIR 30k
+
+`FaceSwinIR` trong code là cấu hình SwinIR-M ×4 được huấn luyện trên ảnh mặt, không phải một kiến trúc công bố mới. Mô hình gồm:
+
+1. convolution đầu vào để tạo shallow features;
+2. nhiều Residual Swin Transformer Block (RSTB);
+3. convolution hợp nhất đặc trưng sâu;
+4. PixelShuffle ×4;
+5. global bicubic skip để model học phần dư so với nội suy.
+
+### Window self-attention
+
+Thay vì attention toàn ảnh có chi phí bậc hai theo số pixel, Swin Transformer chia feature map thành cửa sổ 8×8 và chỉ tính attention trong từng cửa sổ. Các block kế tiếp dịch cửa sổ (`shifted window`) để thông tin truyền qua biên cửa sổ.
+
+Với truy vấn `Q`, khóa `K` và giá trị `V`, attention có dạng:
+
+\[
+\operatorname{Attention}(Q,K,V)=\operatorname{Softmax}\left(\frac{QK^T}{\sqrt{d}}+B\right)V,
+\]
+
+trong đó `B` là relative position bias. Cơ chế này giúp mô hình liên kết các vùng xa hơn CNN nhỏ nhưng vẫn giữ chi phí khả thi.
+
+SwinIR dùng trong dự án có khoảng 11,9 triệu tham số, lớn hơn hai CNN khoảng 27 lần. Vì vậy mức tăng chất lượng phản ánh đồng thời kiến trúc transformer, dung lượng mô hình và compute; không nên quy toàn bộ chênh lệch cho attention.
+
+## 6. EMA là gì?
+
+EMA (Exponential Moving Average) không phải model thứ năm. Sau mỗi optimizer step, một bản sao trọng số được cập nhật:
+
+\[
+\theta_{EMA}\leftarrow\beta\theta_{EMA}+(1-\beta)\theta.
+\]
+
+Bản EMA làm mượt dao động giữa các bước train và thường ổn định hơn khi validation. Hạ tầng EMA được bổ sung khi phát triển SwinIR, nên checkpoint ResidualSmall/FaceAttnSR cũ chỉ có raw weights. Trong tài liệu công khai, “SwinIR 30k (EMA)” nghĩa là cùng kiến trúc SwinIR nhưng suy luận bằng `ema_state_dict` ở step 30.000.
+
+## 7. Fine-tune 5k
+
+Fine-tune 5k bắt đầu một run mới từ EMA của SwinIR 30k, nhưng optimizer và scheduler được khởi tạo lại. Nó học với hỗn hợp LR Track A và LR tổng hợp có blur, noise, JPEG. Mục tiêu là tăng robustness, không phải tạo một kiến trúc mới.
+
+Kết quả cho thấy trade-off rõ ràng: tốt hơn trên suy giảm mô phỏng nhưng giảm nhẹ trên bicubic sạch. Khi dùng thực tế, chọn checkpoint theo domain đầu vào thay vì mặc định cho rằng checkpoint mới hơn luôn tốt hơn.
+

@@ -1,39 +1,91 @@
-# Face-SR: tăng độ phân giải ảnh khuôn mặt ×4
+# Face-SR ×4 — tăng độ phân giải ảnh khuôn mặt
 
-Đồ án IT4653 của nhóm xây dựng hệ thống phóng crop mặt từ LR 64×64 lên 256×256 và so sánh Bicubic, CNN phần dư (ResidualSmall), CNN có spatial attention (FaceAttnSR), và FaceSwinIR. Mô hình FaceSwinIR E3 học trên LR bicubic; bản fine-tune 5k học thêm từ LR tổng hợp có blur, noise và JPEG. [Báo cáo PDF](reports/IT4653_FaceSR_Report.pdf) giải thích bài toán, kiến trúc, chỉ số và kết quả bằng tiếng Việt.
+Đây là đồ án IT4653 về bài toán **khôi phục ảnh khuôn mặt độ phân giải thấp**. Hệ thống nhận một crop mặt 64×64 và tạo ảnh 256×256. Nhóm cài đặt, huấn luyện và so sánh bốn phương pháp:
 
-## Thử demo từ gói nộp
+1. **Bicubic** — nội suy cổ điển, không học tham số;
+2. **ResidualSmall** — CNN phần dư nhỏ;
+3. **FaceAttnSR** — CNN phần dư có spatial attention;
+4. **SwinIR 30k (EMA)** — SwinIR-M ×4 được huấn luyện trên ảnh mặt.
 
-Giải nén `face_sr_demo_<commit>.zip`, vào thư mục `face_sr/`, rồi chạy:
+Tên lớp `FaceSwinIR` trong mã chỉ có nghĩa là SwinIR được cấu hình và huấn luyện cho dữ liệu khuôn mặt; đây **không phải** tên một kiến trúc được công bố riêng. Bản **fine-tune 5k** tiếp tục từ trọng số EMA của SwinIR 30k bằng LR tổng hợp có blur, noise và JPEG để tăng độ bền với ảnh suy giảm.
+
+- [Báo cáo PDF tiếng Việt](reports/IT4653_FaceSR_Report.pdf)
+- [Bắt đầu nhanh](docs/GETTING_STARTED.md)
+- [Giải thích kiến trúc](docs/ARCHITECTURE.md)
+- [Dữ liệu, huấn luyện và đánh giá](docs/TRAINING_AND_EVALUATION.md)
+- [Bản đồ mã nguồn](docs/PROJECT_STRUCTURE.md)
+
+## Kết quả chính
+
+Giao thức test dùng 2.824 ảnh CelebAMask-HQ, tạo LR 64×64 bằng bicubic từ HR 256×256. PSNR/SSIM được tính trên RGB, bỏ biên 4 pixel.
+
+| Phương pháp | PSNR (dB) | SSIM |
+| --- | ---: | ---: |
+| Bicubic | 28,4880 | 0,8241 |
+| ResidualSmall 30k | 31,2664 | 0,8786 |
+| FaceAttnSR 30k | 31,2564 | 0,8785 |
+| **SwinIR 30k (EMA)** | **31,8298** | **0,8874** |
+
+Trên benchmark validation 256 ảnh có blur/noise/JPEG tổng hợp, fine-tune 5k cao hơn SwinIR 30k từ **1,4921–1,6651 dB**. Đổi lại, nó thấp hơn **0,2277 dB** trên bicubic sạch. Vì ảnh LR chụp thật không có HR đúng cặp, dự án chỉ so sánh trực quan trên nhóm ảnh đó và không báo PSNR/SSIM giả.
+
+## Chạy nhanh
+
+Yêu cầu Python 3.10 trở lên:
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install -e '.[dev]'
+python -m pytest -q
+```
+
+Kiểm tra demo bằng checkpoint thật:
+
+```bash
 python demo/phase_e_app.py --device cpu --headless-verify
 python demo/phase_e_app.py --device cpu --port 7860
 ```
 
-Mở `http://127.0.0.1:7860`. Bấm ảnh mẫu CC0 kèm gói để thử ngay: có một ảnh HR 256×256 và một ảnh LR 64×64 được thu nhỏ từ chính ảnh đó bằng Track A. Ảnh HR cho phép demo tạo LR và tính PSNR; khi chọn ảnh LR, demo không dùng HR ẩn và không hiển thị PSNR. Bạn cũng có thể đưa ảnh mặt đã crop LR 64×64, LR 128×128 hoặc HR vuông từ 256×256. Demo không tự phát hiện/căn chỉnh khuôn mặt. Gói mã nguồn `face_sr_source_<commit>.zip` không có checkpoint; dùng gói demo để suy luận. [Hướng dẫn gói nộp](SUBMISSION.md) ghi rõ nội dung ZIP và yêu cầu máy.
+Sau đó mở `http://127.0.0.1:7860`. Demo nhận crop mặt LR 64×64, LR 128×128 hoặc ảnh HR vuông từ 256×256. Demo không tự phát hiện/căn chỉnh mặt và không thể khôi phục chắc chắn chi tiết đã mất hoàn toàn.
 
-## Kết quả đã chốt
+Các checkpoint demo mặc định:
 
-| Giao thức | Phương pháp | PSNR | SSIM |
-| --- | --- | ---: | ---: |
-| Test CelebAMask-HQ, LR bicubic tổng hợp, 2.824 ảnh | Bicubic | 28,4880 dB | 0,8241 |
-| Cùng test | ResidualSmall 30k | 31,2664 dB | 0,8786 |
-| Cùng test | FaceAttnSR 30k | 31,2564 dB | 0,8785 |
-| Cùng test | FaceSwinIR E3 EMA 30k | **31,8298 dB** | **0,8874** |
+```text
+runs/final_baseline/best.pt
+runs/phase_e3_30k/best.pt
+runs/phase_e4_finetune_5k/checkpoint_step_5000.pt
+```
 
-Trên 256 ảnh validation với cùng HR và ba mức LR tổng hợp có blur/noise/JPEG, fine-tune 5k cao hơn E3 từ **1,4921 đến 1,6651 dB**. Trên bicubic sạch, fine-tune thấp hơn E3 **0,2277 dB**. Đây là đánh đổi giữa độ bền với suy giảm mô phỏng và chất lượng trên bicubic sạch. Kết quả test ở bảng trên không bao gồm fine-tune 5k. FaceSwinIR lớn hơn CNN nhiều, nên chênh lệch giữa hai mô hình không tách riêng được ảnh hưởng của attention khỏi số tham số và compute.
+Checkpoint và dataset không được lưu trong Git. Xem [GETTING_STARTED.md](docs/GETTING_STARTED.md) nếu thiếu file hoặc muốn chạy train.
 
-Ảnh LR chụp thật trong gallery không có HR đúng cặp. Nhóm chỉ đánh giá trực quan, không báo PSNR/SSIM hay tỷ lệ thắng trên ảnh thật; những ảnh quá mờ vẫn khó phục hồi đúng. Xem [báo cáo cuối](reports/IT4653_FaceSR_Report.pdf) và [tổng kết Phase E](docs/PHASE_E_FINAL_REPORT.md) để biết giao thức, hình minh họa và giới hạn.
+## Cấu trúc ngắn gọn
 
-## Cấu trúc và kiểm tra mã
+```text
+src/face_sr/
+├── checkpoints.py       # lưu, nạp, kiểm tra và tìm checkpoint
+├── training_setup.py    # dataset, resume/init EMA, AMP, seed worker
+├── train.py             # vòng lặp train và CLI
+├── inference.py         # tiền xử lý và suy luận
+├── data/                # manifest, dataset và degradation
+├── models/              # ResidualSmall, FaceAttnSR, SwinIR
+└── metrics.py           # PSNR và SSIM
+```
 
-- `src/face_sr/`: dữ liệu, ba kiến trúc, huấn luyện, suy luận và metric.
-- `configs/`: cấu hình huấn luyện; `demo/phase_e_app.py`: demo cuối; `demo/app.py`: demo MVP cũ.
-- `reports/`: nguồn LaTeX, hình và PDF; `tests/`: kiểm thử; `tools/`: các script benchmark và đóng gói.
-- `demo/examples/`: hai ảnh CC0 dùng để thử giao diện, không phải tập đánh giá.
+`configs/` chứa cấu hình, `demo/` chứa giao diện, `tools/` chứa script benchmark/đóng gói, `tests/` chứa test, và `reports/` chứa nguồn LaTeX cùng PDF. Xem [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) trước khi sửa code.
 
-Sau khi cài `pip install -e '.[dev]'`, chạy `python -m pytest -q` để kiểm tra code; bộ test không cần CelebAMask-HQ. Dataset, checkpoint trung gian và gallery ảnh chụp thật không nằm trong Git. Muốn tái tạo các số liệu, xem [hướng dẫn dữ liệu](LICENSE_AND_DATA.md), [kế hoạch MVP](IMPLEMENTATION_PLAN.md) và [nhật ký kỹ thuật](docs/DEVELOPMENT_HISTORY.md). Việc train lại có thể khác một ít do thứ tự dữ liệu và tính ngẫu nhiên trên GPU.
+## Phạm vi và giới hạn
+
+- LR trong thí nghiệm định lượng là **LR tổng hợp**, không phải cặp camera LR–HR thật.
+- Attention và transformer không thể tự suy ra đúng thông tin không còn trong ảnh quá mờ.
+- SwinIR lớn hơn hai CNN, nên kết quả không phải so sánh tuyệt đối công bằng theo số tham số/compute.
+- EMA là bản trung bình trượt của trọng số SwinIR khi train, không phải một kiến trúc khác.
+- Dataset, checkpoint, log train và gallery ảnh thật được giữ ngoài Git theo [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md).
+
+## Nhóm thực hiện
+
+Lớp 172901 — giảng viên Nguyễn Thị Kim Anh.
+
+- Nguyễn Hùng Anh — 202416113
+- Hoàng Trung Anh — 20235002
+- Nguyễn Minh Khôi — 20235123
+- Lê Mạnh Hùng — 20235096
