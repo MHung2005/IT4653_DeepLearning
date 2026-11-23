@@ -214,7 +214,7 @@ def packaged_examples() -> list[str]:
     return [str(path) for path in paths]
 
 
-def build_app(engine: PhaseE4DemoEngine, examples: list[str], lr_examples: list[str]) -> gr.Blocks:
+def build_app(engine: PhaseE4DemoEngine) -> gr.Blocks:
     with gr.Blocks(title="Face-SR: E3 vs fine-tune 5k") as app:
         gr.Markdown(
             "# Face Super-Resolution ×4\n"
@@ -226,18 +226,6 @@ def build_app(engine: PhaseE4DemoEngine, examples: list[str], lr_examples: list[
             "Demo không tự phát hiện hay căn chỉnh khuôn mặt."
         )
         input_image = gr.Image(type="pil", label="Ảnh mặt đầu vào")
-        gr.Examples(
-            examples=packaged_examples(), inputs=input_image,
-            label="Ảnh CC0 kèm gói: HR 256×256 và LR 64×64 tổng hợp Track A",
-        )
-        gr.Markdown(
-            "Ảnh HR mẫu tạo LR tổng hợp để minh họa PSNR. Ảnh LR mẫu là cùng ảnh đã thu nhỏ; "
-            "khi chọn LR, demo không có HR đầu vào nên không hiển thị PSNR."
-        )
-        if lr_examples:
-            gr.Examples(examples=lr_examples, inputs=input_image, label="Ví dụ LR thật 128×128 (không có HR)")
-        if examples:
-            gr.Examples(examples=examples, inputs=input_image, label="Ví dụ từ validation split")
         run_button = gr.Button("Tạo ảnh SR", variant="primary")
         with gr.Row():
             lr_output = gr.Image(type="pil", label="LR (phóng gần nhất)")
@@ -320,7 +308,7 @@ def main():
         else:
             print("Không có ảnh validation local; đã kiểm tra bằng ảnh fixture HR/LR.")
         return
-    build_app(engine, examples, lr_examples).launch(server_name="127.0.0.1", server_port=args.port)
+    build_app(engine).launch(server_name="127.0.0.1", server_port=args.port)
 
 
 if __name__ == "__main__":

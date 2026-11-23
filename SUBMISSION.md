@@ -31,7 +31,7 @@ python demo/phase_e_app.py --device cpu --port 7860
 
 Mở `http://127.0.0.1:7860`. Tải ảnh khuôn mặt đã crop 64×64 hoặc 128×128 (LR thật) hay 256×256 (HR để chương trình tạo LR Track A). Demo không tự phát hiện/căn chỉnh mặt. CPU chạy được nhưng ảnh 128×128 có thể mất vài giây. Nếu có CUDA và PyTorch tương thích, bỏ `--device cpu` để dùng GPU. Chạy `python -m pytest -q` để kiểm tra mã nguồn; bộ test không cần dataset CelebAMask-HQ.
 
-Trên giao diện, chọn một trong hai ảnh ở mục **Ảnh CC0 kèm gói**: ảnh HR 256×256 cho phép tính PSNR, còn ảnh LR 64×64 được tạo từ chính HR đó và không hiển thị PSNR khi đưa vào như ảnh LR. Hai ảnh này là ví dụ giao diện, không tham gia kết quả đánh giá. Có thể tạo lại bằng `python demo/build_examples.py` từ ảnh nguồn CC0 đã đóng gói.
+Giao diện không hiển thị sẵn ảnh gợi ý; người dùng chủ động tải ảnh lên. Gói vẫn chứa `demo/examples/bodor_hr256.png` và `demo/examples/bodor_lr64_track_a.png` để kiểm tra thủ công: ảnh HR 256×256 cho phép tính PSNR, còn ảnh LR 64×64 không có HR đầu vào nên không hiển thị PSNR. Hai ảnh này không tham gia kết quả đánh giá. Có thể tạo lại bằng `python demo/build_examples.py` từ ảnh nguồn CC0 đã đóng gói.
 
 Trong môi trường nghiệm thu của nhóm: Python 3.13, torch 2.6.0, torchvision 0.21.0, Gradio 6.9.0, Pillow 10.4.0. `pyproject.toml` ghi các yêu cầu tối thiểu; khi cài trên máy khác cần một cặp torch/torchvision tương thích với hệ điều hành và GPU của máy đó.
 
