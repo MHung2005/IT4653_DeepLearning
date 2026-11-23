@@ -120,5 +120,5 @@ Giao thức của dự án: RGB, `data_range=1.0`, `crop_border=4`, trung bình 
 - Ghi rõ raw hay EMA weights.
 - Giữ nguyên seed và danh sách ID của benchmark.
 - Khi resume sau gián đoạn, model/EMA/optimizer/scheduler được khôi phục; thứ tự DataLoader augmentation không bảo đảm bit-exact vì sampler state không được lưu.
-- Không commit `data/`, `runs/` hoặc checkpoint lên Git.
+- Giữ dataset và artifact phát sinh ngoài Git. Xem [danh mục checkpoint](CHECKPOINTS.md) để tải các mốc của nhóm qua Git LFS.
 

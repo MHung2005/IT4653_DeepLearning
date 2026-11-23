@@ -34,7 +34,7 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Datasets and runs (Strictly gitignored per Section 0, 8, 12 of IMPLEMENTATION_PLAN.md)
+# Datasets and generated run artifacts. The archived checkpoints are tracked via Git LFS.
 /data/*
 !/data/benchmarks/
 !/data/benchmarks/**

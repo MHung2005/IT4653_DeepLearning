@@ -39,9 +39,11 @@ python -m pip install -e '.[dev]'
 python -m pytest -q
 ```
 
-Kiểm tra demo bằng checkpoint thật:
+Sau khi cài Git LFS, tải ba checkpoint demo và chạy thử:
 
 ```bash
+git lfs install
+git lfs pull --include="runs/final_baseline/best.pt,runs/phase_e3_30k/best.pt,runs/phase_e4_finetune_5k/checkpoint_step_5000.pt"
 python demo/phase_e_app.py --device cpu --headless-verify
 python demo/phase_e_app.py --device cpu --port 7860
 ```
@@ -56,7 +58,7 @@ runs/phase_e3_30k/best.pt
 runs/phase_e4_finetune_5k/checkpoint_step_5000.pt
 ```
 
-Checkpoint và dataset không được lưu trong Git. Xem [GETTING_STARTED.md](docs/GETTING_STARTED.md) nếu thiếu file hoặc muốn chạy train.
+Dùng [danh mục checkpoint](docs/CHECKPOINTS.md) để tải các mốc train khác. Xem [GETTING_STARTED.md](docs/GETTING_STARTED.md) để chuẩn bị dữ liệu và chạy train.
 
 ## Cấu trúc ngắn gọn
 
@@ -79,7 +81,7 @@ src/face_sr/
 - Attention và transformer không thể tự suy ra đúng thông tin không còn trong ảnh quá mờ.
 - SwinIR lớn hơn hai CNN, nên kết quả không phải so sánh tuyệt đối công bằng theo số tham số/compute.
 - EMA là bản trung bình trượt của trọng số SwinIR khi train, không phải một kiến trúc khác.
-- Dataset, checkpoint, log train và gallery ảnh thật được giữ ngoài Git theo [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md).
+- Dataset, log train và gallery ảnh thật được giữ ngoài Git theo [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md).
 
 ## Nhóm thực hiện
 

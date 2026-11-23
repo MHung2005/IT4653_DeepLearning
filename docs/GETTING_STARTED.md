@@ -81,7 +81,7 @@ which python       # Windows: where python
 
 ### Thiếu checkpoint
 
-Checkpoint bị loại khỏi Git vì dung lượng lớn. Hãy lấy gói demo của nhóm hoặc đặt file đúng đường dẫn ở mục 2. Không đổi tên `best.pt` thành checkpoint khác nếu chưa kiểm tra metadata step và loại trọng số.
+Nếu file `.pt` còn là con trỏ Git LFS, hãy dùng lệnh tải ba checkpoint ở [README](../README.md). Có thể dùng gói demo của nhóm với các file nằm đúng đường dẫn ở mục 2. Xem [danh mục checkpoint](CHECKPOINTS.md) để tìm các mốc train khác.
 
 ### CPU chạy chậm
 
