@@ -1,0 +1,11 @@
+# Reproduction requirements for the main scripts and tests.
+# Exact dependency set used for the official Track B runs is in requirements-lock.txt.
+torch==2.6.0
+torchvision==0.21.0
+numpy>=1.26,<3
+pillow>=10.4
+lpips==0.1.4
+gradio>=6,<7
+modal>=1.6,<2
+matplotlib>=3.10,<4
+pytest>=9,<10

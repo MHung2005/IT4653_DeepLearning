@@ -1,0 +1,34 @@
+
+test_calibration_8_selection_and_tier_allocation (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_calibration_8_selection_and_tier_allocation) ... ok
+test_calibration_image_ids_use_canonical_id_and_match_manifest (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_calibration_image_ids_use_canonical_id_and_match_manifest) ... ok
+test_calibration_order_independence_with_bn_and_spectral_norm (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_calibration_order_independence_with_bn_and_spectral_norm) ... ok
+test_fpn_global_confusion_matrix_metrics (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_fpn_global_confusion_matrix_metrics) ... ok
+test_load_verified_calibrated_lambda_and_rejects_mismatch (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_load_verified_calibrated_lambda_and_rejects_mismatch) ... ok
+test_nonfinite_grad_halts_before_optimizer_step_without_mutating_state (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_nonfinite_grad_halts_before_optimizer_step_without_mutating_state) ... /usr/local/lib/python3.11/site-packages/torch/optim/lr_scheduler.py:217: UserWarning: Seems like `optimizer.step()` has been overridden after learning rate scheduler initialization. Please, make sure to call `optimizer.step()` before `lr_scheduler.step()`. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  warnings.warn(
+ok
+test_real_torchvision_vgg19_relu_indices (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_real_torchvision_vgg19_relu_indices) ... ok
+test_summarize_calibration_intersection_and_stop_rule (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_summarize_calibration_intersection_and_stop_rule) ... ok
+test_summarize_probe_steps_excludes_three_warmup_and_computes_last10 (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_summarize_probe_steps_excludes_three_warmup_and_computes_last10) ... ok
+test_verify_frozen_benchmarks_passes_and_catches_corruption (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_verify_frozen_benchmarks_passes_and_catches_corruption) ... ok
+test_vgg_perceptual_loss_unclamped_fp32_equal_weights (tests.test_track_b_b1.CalibrationAndDiagnosticTests.test_vgg_perceptual_loss_unclamped_fp32_equal_weights) ... ok
+test_clean_tier_matches_track_a_bicubic (tests.test_track_b_b1.TrackBDegradationTests.test_clean_tier_matches_track_a_bicubic) ... ok
+test_gaussian_and_motion_kernels_sum_to_one_and_odd_sizes (tests.test_track_b_b1.TrackBDegradationTests.test_gaussian_and_motion_kernels_sum_to_one_and_odd_sizes) ... ok
+test_output_format_rgb_uint8_128x128_and_tensor_range (tests.test_track_b_b1.TrackBDegradationTests.test_output_format_rgb_uint8_128x128_and_tensor_range) ... ok
+test_probabilities_sum_to_one (tests.test_track_b_b1.TrackBDegradationTests.test_probabilities_sum_to_one) ... ok
+test_real_in_memory_jpeg_encode_decode (tests.test_track_b_b1.TrackBDegradationTests.test_real_in_memory_jpeg_encode_decode) ... ok
+test_resume_same_epoch_and_image_id_matches_uninterrupted_across_workers (tests.test_track_b_b1.TrackBDegradationTests.test_resume_same_epoch_and_image_id_matches_uninterrupted_across_workers) ... ok
+test_seed_and_output_independent_of_python_hashseed (tests.test_track_b_b1.TrackBDegradationTests.test_seed_and_output_independent_of_python_hashseed) ... ok
+test_seed_bit_reproducible (tests.test_track_b_b1.TrackBDegradationTests.test_seed_bit_reproducible) ... ok
+test_tiers_produce_distinct_outputs_and_train_distribution_matches (tests.test_track_b_b1.TrackBDegradationTests.test_tiers_produce_distinct_outputs_and_train_distribution_matches) ... ok
+test_val256_subset_bit_identical_to_val_full_with_same_seed_and_tier (tests.test_track_b_b1.TrackBDegradationTests.test_val256_subset_bit_identical_to_val_full_with_same_seed_and_tier) ... ok
+test_end_to_end_synthetic_b2_pipeline_and_grids (tests.test_track_b_b2.PhaseB2ZeroShotValTests.test_end_to_end_synthetic_b2_pipeline_and_grids) ... ok
+test_estimate_b3_cost_uses_exact_25_periodic_evals (tests.test_track_b_b2.PhaseB2ZeroShotValTests.test_estimate_b3_cost_uses_exact_25_periodic_evals) ... ok
+test_rejects_test_paths_and_wrong_count_and_nonfinite_outputs (tests.test_track_b_b2.PhaseB2ZeroShotValTests.test_rejects_test_paths_and_wrong_count_and_nonfinite_outputs) ... ok
+test_select_deterministic_val_vis_ids_and_reject_test_json (tests.test_track_b_b2.PhaseB2ZeroShotValTests.test_select_deterministic_val_vis_ids_and_reject_test_json) ... ok
+test_step0_candidate_registry_keeps_step0_when_finetune_is_worse (tests.test_track_b_b2.PhaseB2ZeroShotValTests.test_step0_candidate_registry_keeps_step0_when_finetune_is_worse) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 36.098s
+
+OK

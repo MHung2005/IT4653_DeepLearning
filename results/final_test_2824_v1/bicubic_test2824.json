@@ -1,0 +1,24 @@
+{
+  "method": "bicubic",
+  "split": "test",
+  "count": 2824,
+  "psnr_rgb_mean": 30.98328952829693,
+  "ssim_rgb_mean": 0.8461424057232084,
+  "crop_border": 4,
+  "checkpoint": null,
+  "device": "Tesla T4",
+  "inference_ms_mean": 4.4569840297450645,
+  "inference_ms_median": 4.353674000000751,
+  "total_inference_seconds": 12.586522900000066,
+  "peak_vram_gb": null,
+  "eval_peak_vram_gb": 0.072,
+  "lpips_mean": 0.28630924991018036,
+  "lpips_config": {
+    "library": "lpips",
+    "library_version": "unknown",
+    "net": "alex",
+    "version": "0.1",
+    "input_range": "[-1, 1]",
+    "crop_border": 0
+  }
+}

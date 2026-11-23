@@ -6,55 +6,46 @@ import zipfile
 from pathlib import Path
 
 
-CODE_FILES = (
-    "face_sr/__init__.py", "face_sr/pairs.py", "face_sr/source_pairs.py", "face_sr/sparnet.py",
-    "face_sr/metrics.py", "face_sr/hifacegan.py", "face_sr/masked_source_pairs.py",
-    "face_sr/psfrgan.py", "tools/build_pairs.py", "tools/build_face_masks.py",
+# The complete face_sr package is bundled, including the vendored model code in
+# face_sr/models.  Keep this list for the experiment drivers.
+TOOL_FILES = (
+    "tools/build_pairs.py", "tools/build_face_masks.py", "tools/build_track_b_pairs.py",
+    "tools/b1_calibration_and_profile.py", "tools/b1_fpn_diagnostic.py",
+    "tools/b2_zero_shot_val.py", "tools/b3_train.py", "tools/b4_final_test_eval.py",
     "tools/train_sparnet.py", "tools/train_reconstruction.py",
     "tools/train_psfr_parse.py",
     "tools/evaluate.py", "tools/compare_results.py", "tools/make_comparison_grid.py",
-    "tools/fetch_upstreams.py",
+)
+DATA_FILES = (
     "benchmarks/celebahq_val_256.json",
     "benchmarks/celebahq_test_2824.json",
     "benchmarks/celebahq_test_vis_12.json",
     "data/manifest.csv", "data/sources.json",
 )
-UPSTREAM_FILES = ("models/sparnet.py", "models/blocks.py", "LICENSE")
-HIFACE_FILES = (
-    "models/networks/generator.py", "models/networks/normalization.py",
-    "models/networks/architecture.py", "models/networks/base_network.py",
-    "models/networks/sync_batchnorm/__init__.py",
-    "models/networks/sync_batchnorm/batchnorm.py",
-    "models/networks/sync_batchnorm/replicate.py",
-    "models/networks/sync_batchnorm/comm.py",
-    "options/config_hifacegan.py", "LICENSE",
+LICENSE_FILES = (
+    "face_sr/models/hifacegan/LICENSE",
+    "face_sr/models/sparnet/LICENSE",
+    "face_sr/models/psfrgan/LICENSE",
 )
-PSFR_FILES = ("models/networks.py", "models/blocks.py", "models/psfrnet.py", "LICENSE")
+
+
+def _code_files(project: Path) -> list[str]:
+    return sorted(
+        path.relative_to(project).as_posix()
+        for path in (project / "face_sr").rglob("*.py")
+    )
 
 
 def package(project: Path, output: Path) -> dict:
     output.parent.mkdir(parents=True, exist_ok=True)
+    names = _code_files(project) + list(TOOL_FILES) + list(DATA_FILES) + list(LICENSE_FILES)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for name in CODE_FILES:
+        for name in names:
             source = project / name
             if not source.is_file():
                 raise FileNotFoundError(source)
             archive.write(source, arcname=name)
-        upstream = project / "external/Face-SPARNet"
-        for name in UPSTREAM_FILES:
-            archive.write(upstream / name, arcname=f"external/Face-SPARNet/{name}")
-        archive.writestr("external/Face-SPARNet/models/__init__.py", "")
-        hiface = project / "external/Face-Renovation"
-        for name in HIFACE_FILES:
-            archive.write(hiface / name, arcname=f"external/Face-Renovation/{name}")
-        for name in ("models/__init__.py", "models/networks/__init__.py", "data/__init__.py"):
-            archive.writestr(f"external/Face-Renovation/{name}", "")
-        psfr = project / "external/PSFRGAN"
-        for name in PSFR_FILES:
-            archive.write(psfr / name, arcname=f"external/PSFRGAN/{name}")
-    return {"archive": str(output),
-            "files": len(CODE_FILES) + len(UPSTREAM_FILES) + len(HIFACE_FILES) + len(PSFR_FILES) + 4,
-            "bytes": output.stat().st_size}
+    return {"archive": str(output), "files": len(names), "bytes": output.stat().st_size}
 
 
 def main() -> None:

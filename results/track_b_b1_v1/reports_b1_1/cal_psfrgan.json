@@ -1,0 +1,119 @@
+{
+  "architecture": "psfrgan",
+  "runtime_versions": {
+    "python": "3.11.12",
+    "torch": "2.6.0",
+    "torch_full": "2.6.0+cu124",
+    "numpy": "1.26.4",
+    "pillow": "12.3.0"
+  },
+  "device": "Tesla T4",
+  "calibration_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/calibration_8",
+  "calibration_pairs_sha256": "ddf831344e51f986db8bee6fa99d9f11af54ad1fd6a113b68504e2a5817329b2",
+  "calibration_count": 8,
+  "c_min": 0.25,
+  "c_max": 0.5,
+  "target_ratio_reference": 0.35,
+  "optimizer_steps": 0,
+  "status": "OK",
+  "checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+  "checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+  "init_step": 10000,
+  "model_args": {
+    "max_ch": 1024,
+    "use_norm": "spectral_norm"
+  },
+  "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+  "fpn_checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+  "fpn_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+  "fpn_step": 10000,
+  "pass_order": [
+    "l1",
+    "pcp"
+  ],
+  "calibration_seed": 2026,
+  "batch_size": 1,
+  "amp_init_scale": 1024.0,
+  "independent_model_loads": 2,
+  "calibration_image_ids": [
+    "idx_0",
+    "idx_1",
+    "idx_2",
+    "idx_3",
+    "idx_4",
+    "idx_5",
+    "idx_6",
+    "idx_7"
+  ],
+  "state_hash_before_l1": {
+    "parameters_sha256": "c5a834ed21f4dea0a9706b8d744f6d43635b5afd06e9cb24dac020c12bc5e378",
+    "buffers_sha256": "ca9ffa559f90cb5e8ed699efb698779758ccd4292366ce0eeaa771a8d7a0cddd",
+    "mode_sha256": "825a3f63e13052e562e6eafa75eaf7d539e6587a992602cdb3612c2fc41ed43e",
+    "full_state_sha256": "3a82619cbd89e925bdd737ca6f3e597ac83f59243342faf722d70029e357825e",
+    "num_parameters": 241,
+    "num_buffers": 218,
+    "training_flag": true
+  },
+  "state_hash_before_pcp": {
+    "parameters_sha256": "c5a834ed21f4dea0a9706b8d744f6d43635b5afd06e9cb24dac020c12bc5e378",
+    "buffers_sha256": "ca9ffa559f90cb5e8ed699efb698779758ccd4292366ce0eeaa771a8d7a0cddd",
+    "mode_sha256": "825a3f63e13052e562e6eafa75eaf7d539e6587a992602cdb3612c2fc41ed43e",
+    "full_state_sha256": "3a82619cbd89e925bdd737ca6f3e597ac83f59243342faf722d70029e357825e",
+    "num_parameters": 241,
+    "num_buffers": 218,
+    "training_flag": true
+  },
+  "state_hash_after_l1": {
+    "parameters_sha256": "c5a834ed21f4dea0a9706b8d744f6d43635b5afd06e9cb24dac020c12bc5e378",
+    "buffers_sha256": "c12a5e13fe64eb33e9b5b3e9288d49fdf4a06fbd45c39a0d9635c2509e23699e",
+    "mode_sha256": "825a3f63e13052e562e6eafa75eaf7d539e6587a992602cdb3612c2fc41ed43e",
+    "full_state_sha256": "95560229f16901d54015b24e34d3fbf0557aa40d8746a930e37c2c8022637729",
+    "num_parameters": 241,
+    "num_buffers": 218,
+    "training_flag": true
+  },
+  "state_hash_after_pcp": {
+    "parameters_sha256": "c5a834ed21f4dea0a9706b8d744f6d43635b5afd06e9cb24dac020c12bc5e378",
+    "buffers_sha256": "c12a5e13fe64eb33e9b5b3e9288d49fdf4a06fbd45c39a0d9635c2509e23699e",
+    "mode_sha256": "825a3f63e13052e562e6eafa75eaf7d539e6587a992602cdb3612c2fc41ed43e",
+    "full_state_sha256": "95560229f16901d54015b24e34d3fbf0557aa40d8746a930e37c2c8022637729",
+    "num_parameters": 241,
+    "num_buffers": 218,
+    "training_flag": true
+  },
+  "initial_state_bit_exact": true,
+  "buffers_mutated_during_l1_forward": true,
+  "buffers_mutated_during_pcp_forward": true,
+  "mean_l1": 0.0512118493206799,
+  "mean_pcp_raw": 0.5359251089394093,
+  "per_image_l1": [
+    0.04284948110580444,
+    0.03968418389558792,
+    0.05066967010498047,
+    0.04588858783245087,
+    0.040207639336586,
+    0.0485406331717968,
+    0.08903785794973373,
+    0.05281674116849899
+  ],
+  "per_image_pcp_raw": [
+    0.496910035610199,
+    0.480018675327301,
+    0.5449546575546265,
+    0.5012175440788269,
+    0.4652352035045624,
+    0.48447299003601074,
+    0.7812796235084534,
+    0.5333121418952942
+  ],
+  "grad_norm_l1": 0.4370659083251433,
+  "grad_norm_pcp": 1.0876823547122403,
+  "nonfinite_grad_l1": false,
+  "nonfinite_grad_pcp": false,
+  "lambda_min": 0.10045807639326246,
+  "lambda_max": 0.20091615278652492,
+  "lambda_ref_035": 0.14064130695056742,
+  "peak_vram_l1_gb": 1.2686,
+  "peak_vram_pcp_gb": 1.6865,
+  "peak_vram_gb": 1.6865
+}

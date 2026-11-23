@@ -1,0 +1,10 @@
+{
+  "benchmark_pairs_sha256": "7179289a3b1b8006aa4b690f1186ffcd935d3f659f4b5b9dce9b0176ff9f36aa",
+  "train_steps_each": 25000,
+  "train_rows": 24183,
+  "approximate_epochs": 1.033784063184882,
+  "gpu": "T4",
+  "batch_size": 1,
+  "loss": "L1",
+  "status": "one_epoch_reconstruction_stage"
+}

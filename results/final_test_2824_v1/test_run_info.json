@@ -1,0 +1,293 @@
+{
+  "status": "final_test_complete",
+  "output": "/runs/deep_learning_face_sr/final_test_2824_v1",
+  "split": "test",
+  "count": 2824,
+  "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+  "test_benchmark_sha256": "ace1e4f9662fb2a1b0384cf40344d64c75e83c1dd0c5a625d068f028a9095b8d",
+  "vis_12_benchmark_sha256": "8f087b6b3867265a1d3498bf5acee8b2653e08657cb8320cb7d3513b16c36c34",
+  "test_pairs_csv_sha256": "27b1f710783459d429dd6019c0d526ceec6bae7e6acaf3a6d94904a008d645db",
+  "test_pairs_csv_sha256_after": "27b1f710783459d429dd6019c0d526ceec6bae7e6acaf3a6d94904a008d645db",
+  "test_pairs_recipe_sha256": "352dffa4538d42f5469be17722c66b3c4b7d8e6c356d5d4e63a2f4fe8e32e73a",
+  "test_pairs_content_sha256": "b01164ff9e85e064978fe7310e11449ca4a943132b12ae4992339d800806aa2f",
+  "checkpoints": {
+    "sparnet": {
+      "path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+      "sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+      "step": 25000,
+      "identity": {
+        "model": "SPARNet-x4-L1",
+        "model_args": {
+          "min_ch": 32,
+          "max_ch": 128,
+          "res_depth": 10
+        },
+        "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+        "data": {
+          "mode": "source_on_the_fly",
+          "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+          "source_root": "/source/CelebAMask-HQ/CelebA-HQ-img",
+          "pillow_version": "12.3.0"
+        },
+        "seed": 2026,
+        "batch_size": 1,
+        "lr": 0.0002
+      }
+    },
+    "hifacegan": {
+      "path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+      "sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+      "step": 10000,
+      "identity": {
+        "model": "HiFaceGAN-x4-L1",
+        "model_args": {
+          "ngf": 48
+        },
+        "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+        "data": {
+          "mode": "source_on_the_fly",
+          "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+          "source_root": "/source/CelebAMask-HQ/CelebA-HQ-img",
+          "pillow_version": "12.3.0"
+        },
+        "seed": 2026,
+        "batch_size": 1,
+        "lr": 5e-05,
+        "grad_clip": 1.0,
+        "amp_init_scale": 1024.0,
+        "initialization": {
+          "checkpoint_sha256": "6541fccdaa8ee203d6bcc9dd2058af5833e840d6a51dfc2968cf24ff18358581",
+          "parent_step": 5000
+        }
+      }
+    },
+    "psfrgan": {
+      "path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+      "sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+      "step": 10000,
+      "identity": {
+        "model": "PSFRGAN-x4-L1",
+        "model_args": {
+          "max_ch": 1024,
+          "use_norm": "spectral_norm"
+        },
+        "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+        "data": {
+          "mode": "source_on_the_fly",
+          "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+          "source_root": "/source/CelebAMask-HQ/CelebA-HQ-img",
+          "pillow_version": "12.3.0"
+        },
+        "seed": 2026,
+        "batch_size": 1,
+        "lr": 0.0001,
+        "grad_clip": 1.0,
+        "amp_init_scale": 1024.0,
+        "fpn": {
+          "checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+          "step": 10000
+        }
+      }
+    },
+    "psfr_fpn": {
+      "path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+      "sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+      "step": 10000,
+      "identity": {
+        "model": "PSFR-FPN-x4",
+        "model_args": {
+          "in_size": 128,
+          "out_size": 512,
+          "classes": 19
+        },
+        "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+        "data": {
+          "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+          "mask_manifest_sha256": "6f8c10acc8ff77857d52b1bffe8e4a42d48a4f1d7f2442d068b29d2967e486f7"
+        },
+        "seed": 2026,
+        "batch_size": 1,
+        "lr": 0.0002,
+        "parse_weight": 1.0,
+        "image_weight": 1.0,
+        "grad_clip": 1.0,
+        "amp_init_scale": 1024.0
+      }
+    }
+  },
+  "summaries": {
+    "bicubic": {
+      "method": "bicubic",
+      "split": "test",
+      "count": 2824,
+      "psnr_rgb_mean": 30.98328952829693,
+      "ssim_rgb_mean": 0.8461424057232084,
+      "crop_border": 4,
+      "checkpoint": null,
+      "device": "Tesla T4",
+      "inference_ms_mean": 4.4569840297450645,
+      "inference_ms_median": 4.353674000000751,
+      "total_inference_seconds": 12.586522900000066,
+      "peak_vram_gb": null,
+      "eval_peak_vram_gb": 0.072,
+      "lpips_mean": 0.28630924991018036,
+      "lpips_config": {
+        "library": "lpips",
+        "library_version": "unknown",
+        "net": "alex",
+        "version": "0.1",
+        "input_range": "[-1, 1]",
+        "crop_border": 0
+      }
+    },
+    "sparnet": {
+      "method": "sparnet",
+      "split": "test",
+      "count": 2824,
+      "psnr_rgb_mean": 29.915058882632376,
+      "ssim_rgb_mean": 0.821999239389687,
+      "crop_border": 4,
+      "checkpoint": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+      "device": "Tesla T4",
+      "inference_ms_mean": 57.33802823406519,
+      "inference_ms_median": 57.40299949997052,
+      "total_inference_seconds": 161.92259173300016,
+      "peak_vram_gb": 0.3358,
+      "eval_peak_vram_gb": 0.3554,
+      "lpips_mean": 0.2532102959072244,
+      "lpips_config": {
+        "library": "lpips",
+        "library_version": "unknown",
+        "net": "alex",
+        "version": "0.1",
+        "input_range": "[-1, 1]",
+        "crop_border": 0
+      }
+    },
+    "hifacegan": {
+      "method": "hifacegan",
+      "split": "test",
+      "count": 2824,
+      "psnr_rgb_mean": 19.796769280761886,
+      "ssim_rgb_mean": 0.7419725442595421,
+      "crop_border": 4,
+      "checkpoint": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+      "device": "Tesla T4",
+      "inference_ms_mean": 167.1912082570828,
+      "inference_ms_median": 167.1252955,
+      "total_inference_seconds": 472.1479721180016,
+      "peak_vram_gb": 1.2943,
+      "eval_peak_vram_gb": 1.3187,
+      "lpips_mean": 0.32226270302686916,
+      "lpips_config": {
+        "library": "lpips",
+        "library_version": "unknown",
+        "net": "alex",
+        "version": "0.1",
+        "input_range": "[-1, 1]",
+        "crop_border": 0
+      }
+    },
+    "psfrgan": {
+      "method": "psfrgan",
+      "split": "test",
+      "count": 2824,
+      "psnr_rgb_mean": 32.66455744335299,
+      "ssim_rgb_mean": 0.8779609104771452,
+      "crop_border": 4,
+      "checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+      "device": "Tesla T4",
+      "inference_ms_mean": 73.1609398197589,
+      "inference_ms_median": 73.02455600006397,
+      "total_inference_seconds": 206.6064940509992,
+      "peak_vram_gb": 0.7277,
+      "eval_peak_vram_gb": 0.7538,
+      "lpips_mean": 0.18849845622236136,
+      "lpips_config": {
+        "library": "lpips",
+        "library_version": "unknown",
+        "net": "alex",
+        "version": "0.1",
+        "input_range": "[-1, 1]",
+        "crop_border": 0
+      }
+    }
+  },
+  "comparison": {
+    "count": 2824,
+    "bootstrap_repeats": 2000,
+    "seed": 42,
+    "metrics": [
+      "psnr_rgb",
+      "ssim_rgb",
+      "lpips"
+    ],
+    "methods": {
+      "bicubic": {
+        "psnr_rgb_mean": 30.98328952829693,
+        "ssim_rgb_mean": 0.8461424057232084,
+        "lpips_mean": 0.28630924991018036
+      },
+      "sparnet": {
+        "psnr_rgb_mean": 29.915058882632376,
+        "psnr_rgb_delta_vs_bicubic": -1.068230645664551,
+        "psnr_rgb_delta_ci95": [
+          -1.1004079230049029,
+          -1.0381052438438603
+        ],
+        "ssim_rgb_mean": 0.821999239389687,
+        "ssim_rgb_delta_vs_bicubic": -0.02414316633352139,
+        "ssim_rgb_delta_ci95": [
+          -0.02556253100505294,
+          -0.02280394042507025
+        ],
+        "lpips_mean": 0.2532102959072244,
+        "lpips_delta_vs_bicubic": -0.03309895400295599,
+        "lpips_delta_ci95": [
+          -0.033981890004740306,
+          -0.0322478639110316
+        ]
+      },
+      "hifacegan": {
+        "psnr_rgb_mean": 19.796769280761886,
+        "psnr_rgb_delta_vs_bicubic": -11.186520247535043,
+        "psnr_rgb_delta_ci95": [
+          -11.358754903774408,
+          -11.016589785485433
+        ],
+        "ssim_rgb_mean": 0.7419725442595421,
+        "ssim_rgb_delta_vs_bicubic": -0.1041698614636663,
+        "ssim_rgb_delta_ci95": [
+          -0.1079093923544242,
+          -0.10042206699334655
+        ],
+        "lpips_mean": 0.32226270302686916,
+        "lpips_delta_vs_bicubic": 0.03595345311668878,
+        "lpips_delta_ci95": [
+          0.03387273317506331,
+          0.038069977071901344
+        ]
+      },
+      "psfrgan": {
+        "psnr_rgb_mean": 32.66455744335299,
+        "psnr_rgb_delta_vs_bicubic": 1.6812679150560605,
+        "psnr_rgb_delta_ci95": [
+          1.6596027499773085,
+          1.7043422630884866
+        ],
+        "ssim_rgb_mean": 0.8779609104771452,
+        "ssim_rgb_delta_vs_bicubic": 0.03181850475393679,
+        "ssim_rgb_delta_ci95": [
+          0.03139184307222579,
+          0.0322463062457297
+        ],
+        "lpips_mean": 0.18849845622236136,
+        "lpips_delta_vs_bicubic": -0.097810793687819,
+        "lpips_delta_ci95": [
+          -0.09865765396166572,
+          -0.09688528810367886
+        ]
+      }
+    }
+  }
+}

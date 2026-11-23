@@ -56,21 +56,20 @@ def pilot() -> dict:
         if actual != BENCHMARK_PAIRS_SHA256:
             raise ValueError(f"Modal benchmark differs from local frozen set: {actual}")
         for architecture, name, upstream, extra in (
-            ("sparnet", "sparnet", "external/Face-SPARNet",
+            ("sparnet", "sparnet", None,
              ("--max-ch", "128", "--res-depth", "10")),
-            ("hifacegan", "hifacegan", "external/Face-Renovation",
+            ("hifacegan", "hifacegan", None,
              ("--ngf", "48")),
         ):
             model_output = output / name
             run("tools.train_reconstruction", "--architecture", architecture,
-                "--source-root", str(source), "--upstream", upstream,
-                "--output", str(model_output), "--max-steps", "200",
+                "--source-root", str(source), "--output", str(model_output), "--max-steps", "200",
                 "--batch-size", "1", "--workers", "2", "--save-every", "50",
                 "--log-every", "20", *extra)
             runs_volume.commit()
             run("tools.evaluate", "--pairs", str(benchmark), "--method", name,
                 "--checkpoint", str(model_output / "latest.pt"),
-                "--upstream", upstream, "--output", str(output / f"{name}_val256.csv"),
+                "--output", str(output / f"{name}_val256.csv"),
                 "--samples-dir", str(model_output / "samples"))
             runs_volume.commit()
         run("tools.evaluate", "--pairs", str(benchmark), "--method", "bicubic",

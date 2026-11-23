@@ -1,0 +1,16 @@
+{
+  "status": "celeba_only_preflight",
+  "roots": {
+    "celebamask_hq": "data/CelebAMask-HQ/CelebA-HQ-img"
+  },
+  "source_counts": {
+    "celebamask_hq": {
+      "train": 24183,
+      "val": 2993,
+      "test": 2824
+    }
+  },
+  "source_celeba_manifest_sha256": "f970543de6a055815e41166c13e188d130d694433a02d3d69d2e232b7b9dfe40",
+  "combined_manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+  "total_rows": 30000
+}

@@ -65,7 +65,7 @@ This uses one T4. The second T4 is a separate 16 GB device, not extra VRAM for t
         cell("code", """sparnet_dir = Path('/kaggle/working/runs/sparnet_x4_pilot_128_10')
 subprocess.run(['python', '-m', 'tools.train_reconstruction', '--architecture', 'sparnet',
                 '--source-root', str(image_root),
-                '--upstream', 'external/Face-SPARNet', '--output', str(sparnet_dir),
+                '--output', str(sparnet_dir),
                 '--max-steps', '200', '--batch-size', '1', '--workers', '2',
                 '--max-ch', '128', '--res-depth', '10', '--save-every', '50',
                 '--log-every', '10'], check=True)
@@ -78,7 +78,7 @@ This uses the author's collaborative suppression/replenishment generator with `n
 print('Torchvision:', torchvision.__version__)
 hiface_dir = Path('/kaggle/working/runs/hifacegan_x4_pilot_48')
 subprocess.run(['python', '-m', 'tools.train_reconstruction', '--architecture', 'hifacegan',
-                '--source-root', str(image_root), '--upstream', 'external/Face-Renovation',
+                '--source-root', str(image_root),
                 '--output', str(hiface_dir), '--ngf', '48', '--max-steps', '200',
                 '--batch-size', '1', '--workers', '2', '--save-every', '50',
                 '--log-every', '10'], check=True)
@@ -87,15 +87,14 @@ subprocess.run(['python', '-m', 'tools.train_reconstruction', '--architecture', 
 
 Save per-image PSNR/SSIM and a few output images. The held-out test split is reserved until configuration and checkpoint selection are complete.
 """),
-        cell("code", """for method, output_dir, upstream in (
-        ('bicubic', Path('/kaggle/working/runs'), None),
-        ('sparnet', sparnet_dir, 'external/Face-SPARNet'),
-        ('hifacegan', hiface_dir, 'external/Face-Renovation')):
+        cell("code", """for method, output_dir in (
+        ('bicubic', Path('/kaggle/working/runs')),
+        ('sparnet', sparnet_dir),
+        ('hifacegan', hiface_dir)):
     command = ['python', '-m', 'tools.evaluate', '--pairs', str(benchmark_pairs),
                '--method', method, '--output', str(output_dir / f'{method}_val256.csv')]
-    if upstream:
+    if method != 'bicubic':
         command += ['--checkpoint', str(output_dir / 'latest.pt'),
-                    '--upstream', upstream,
                     '--samples-dir', str(output_dir / 'samples')]
     subprocess.run(command, check=True)
 """),

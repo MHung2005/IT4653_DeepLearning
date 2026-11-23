@@ -1,0 +1,12 @@
+{
+  "recipe_version": 1,
+  "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+  "selection": "benchmark",
+  "selected_ids_sha256": "19d8e66ed973032498237487180440c71ac4c4c099ac14ffa303292dc3fdd795",
+  "hr_size": 512,
+  "lr_size": 128,
+  "resize": "Pillow BICUBIC; source to HR, then HR to LR",
+  "pillow_version": "12.3.0",
+  "format": "RGB PNG",
+  "count": 2824
+}

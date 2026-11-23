@@ -76,7 +76,6 @@ def train_one_epoch() -> dict:
             "tools.train_reconstruction",
             "--architecture", "psfrgan",
             "--source-root", str(source),
-            "--upstream", "external/PSFRGAN",
             "--fpn-checkpoint", str(fpn_checkpoint),
             "--output", str(generator_output),
             "--max-steps", str(TARGET_STEPS),
@@ -111,7 +110,6 @@ def train_one_epoch() -> dict:
             "--pairs", str(benchmark),
             "--method", "psfrgan",
             "--checkpoint", str(generator_checkpoint),
-            "--upstream", "external/PSFRGAN",
             "--output", str(result_csv),
             "--samples-dir", str(generator_output / "samples_step25000"),
         )

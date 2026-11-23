@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "phase": "B2_step0_initialized",
+  "selection_metric": "macro_mean_lpips",
+  "selection_direction": "lower_is_better",
+  "bicubic_reference": {
+    "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/bicubic/step000000_val.json",
+    "val_json_sha256": "dbc354b70a7bf5cbc0dfccca288b32f94cac96949ea238f1f4ef7b518df6d0bd",
+    "macro_mean_lpips": 0.48551816801773384,
+    "macro_mean_psnr_rgb": 27.769973988555474,
+    "macro_mean_ssim_rgb": 0.7498908000222096
+  },
+  "models": {
+    "sparnet": {
+      "selection_metric": "macro_mean_lpips",
+      "selection_direction": "lower_is_better",
+      "step0_baseline": {
+        "step": 0,
+        "tag": "step000000_baseline",
+        "is_step0_baseline": true,
+        "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+        "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+        "init_track_a_step": 25000,
+        "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+        "fpn_checkpoint": null,
+        "fpn_checkpoint_sha256": null,
+        "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/sparnet/step000000_val.json",
+        "val_json_sha256": "ffd64a8d411b175c745cb43f53a953e4f17ff71a5b190bce6c27cfa7367409f2",
+        "macro_mean_lpips": 0.42088854829004657,
+        "macro_mean_psnr_rgb": 27.209800609212326,
+        "macro_mean_ssim_rgb": 0.7443151535311093,
+        "per_tier_means": {
+          "val256_mild": {
+            "psnr_rgb": 29.004248961028104,
+            "ssim_rgb": 0.7995228802319616,
+            "lpips": 0.30379373783944175
+          },
+          "val256_medium": {
+            "psnr_rgb": 27.268780001112273,
+            "ssim_rgb": 0.7469676531618461,
+            "lpips": 0.41786167229292914
+          },
+          "val256_severe": {
+            "psnr_rgb": 25.356372865496606,
+            "ssim_rgb": 0.6864549271995202,
+            "lpips": 0.5410102347377688
+          }
+        }
+      },
+      "best_candidate": {
+        "step": 0,
+        "tag": "step000000_baseline",
+        "is_step0_baseline": true,
+        "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+        "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+        "init_track_a_step": 25000,
+        "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+        "fpn_checkpoint": null,
+        "fpn_checkpoint_sha256": null,
+        "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/sparnet/step000000_val.json",
+        "val_json_sha256": "ffd64a8d411b175c745cb43f53a953e4f17ff71a5b190bce6c27cfa7367409f2",
+        "macro_mean_lpips": 0.42088854829004657,
+        "macro_mean_psnr_rgb": 27.209800609212326,
+        "macro_mean_ssim_rgb": 0.7443151535311093,
+        "per_tier_means": {
+          "val256_mild": {
+            "psnr_rgb": 29.004248961028104,
+            "ssim_rgb": 0.7995228802319616,
+            "lpips": 0.30379373783944175
+          },
+          "val256_medium": {
+            "psnr_rgb": 27.268780001112273,
+            "ssim_rgb": 0.7469676531618461,
+            "lpips": 0.41786167229292914
+          },
+          "val256_severe": {
+            "psnr_rgb": 25.356372865496606,
+            "ssim_rgb": 0.6864549271995202,
+            "lpips": 0.5410102347377688
+          }
+        }
+      },
+      "candidates": [
+        {
+          "step": 0,
+          "tag": "step000000_baseline",
+          "is_step0_baseline": true,
+          "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+          "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+          "init_track_a_step": 25000,
+          "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+          "fpn_checkpoint": null,
+          "fpn_checkpoint_sha256": null,
+          "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/sparnet/step000000_val.json",
+          "val_json_sha256": "ffd64a8d411b175c745cb43f53a953e4f17ff71a5b190bce6c27cfa7367409f2",
+          "macro_mean_lpips": 0.42088854829004657,
+          "macro_mean_psnr_rgb": 27.209800609212326,
+          "macro_mean_ssim_rgb": 0.7443151535311093,
+          "per_tier_means": {
+            "val256_mild": {
+              "psnr_rgb": 29.004248961028104,
+              "ssim_rgb": 0.7995228802319616,
+              "lpips": 0.30379373783944175
+            },
+            "val256_medium": {
+              "psnr_rgb": 27.268780001112273,
+              "ssim_rgb": 0.7469676531618461,
+              "lpips": 0.41786167229292914
+            },
+            "val256_severe": {
+              "psnr_rgb": 25.356372865496606,
+              "ssim_rgb": 0.6864549271995202,
+              "lpips": 0.5410102347377688
+            }
+          }
+        }
+      ]
+    },
+    "hifacegan": {
+      "selection_metric": "macro_mean_lpips",
+      "selection_direction": "lower_is_better",
+      "step0_baseline": {
+        "step": 0,
+        "tag": "step000000_baseline",
+        "is_step0_baseline": true,
+        "checkpoint_path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+        "checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+        "init_track_a_step": 10000,
+        "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+        "fpn_checkpoint": null,
+        "fpn_checkpoint_sha256": null,
+        "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/hifacegan/step000000_val.json",
+        "val_json_sha256": "395654097a26b870d88940010f344c15139bf1c5ab8918962cba45d4fcde0841",
+        "macro_mean_lpips": 0.512732802114139,
+        "macro_mean_psnr_rgb": 19.05991069601876,
+        "macro_mean_ssim_rgb": 0.6575126456251988,
+        "per_tier_means": {
+          "val256_mild": {
+            "psnr_rgb": 19.447388028211975,
+            "ssim_rgb": 0.7119460584362969,
+            "lpips": 0.39501820388250053
+          },
+          "val256_medium": {
+            "psnr_rgb": 19.09918855088909,
+            "ssim_rgb": 0.6581967325182632,
+            "lpips": 0.5185744547052309
+          },
+          "val256_severe": {
+            "psnr_rgb": 18.63315550895522,
+            "ssim_rgb": 0.6023951459210366,
+            "lpips": 0.6246057477546856
+          }
+        }
+      },
+      "best_candidate": {
+        "step": 0,
+        "tag": "step000000_baseline",
+        "is_step0_baseline": true,
+        "checkpoint_path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+        "checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+        "init_track_a_step": 10000,
+        "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+        "fpn_checkpoint": null,
+        "fpn_checkpoint_sha256": null,
+        "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/hifacegan/step000000_val.json",
+        "val_json_sha256": "395654097a26b870d88940010f344c15139bf1c5ab8918962cba45d4fcde0841",
+        "macro_mean_lpips": 0.512732802114139,
+        "macro_mean_psnr_rgb": 19.05991069601876,
+        "macro_mean_ssim_rgb": 0.6575126456251988,
+        "per_tier_means": {
+          "val256_mild": {
+            "psnr_rgb": 19.447388028211975,
+            "ssim_rgb": 0.7119460584362969,
+            "lpips": 0.39501820388250053
+          },
+          "val256_medium": {
+            "psnr_rgb": 19.09918855088909,
+            "ssim_rgb": 0.6581967325182632,
+            "lpips": 0.5185744547052309
+          },
+          "val256_severe": {
+            "psnr_rgb": 18.63315550895522,
+            "ssim_rgb": 0.6023951459210366,
+            "lpips": 0.6246057477546856
+          }
+        }
+      },
+      "candidates": [
+        {
+          "step": 0,
+          "tag": "step000000_baseline",
+          "is_step0_baseline": true,
+          "checkpoint_path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+          "checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+          "init_track_a_step": 10000,
+          "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+          "fpn_checkpoint": null,
+          "fpn_checkpoint_sha256": null,
+          "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/hifacegan/step000000_val.json",
+          "val_json_sha256": "395654097a26b870d88940010f344c15139bf1c5ab8918962cba45d4fcde0841",
+          "macro_mean_lpips": 0.512732802114139,
+          "macro_mean_psnr_rgb": 19.05991069601876,
+          "macro_mean_ssim_rgb": 0.6575126456251988,
+          "per_tier_means": {
+            "val256_mild": {
+              "psnr_rgb": 19.447388028211975,
+              "ssim_rgb": 0.7119460584362969,
+              "lpips": 0.39501820388250053
+            },
+            "val256_medium": {
+              "psnr_rgb": 19.09918855088909,
+              "ssim_rgb": 0.6581967325182632,
+              "lpips": 0.5185744547052309
+            },
+            "val256_severe": {
+              "psnr_rgb": 18.63315550895522,
+              "ssim_rgb": 0.6023951459210366,
+              "lpips": 0.6246057477546856
+            }
+          }
+        }
+      ]
+    },
+    "psfrgan": {
+      "selection_metric": "macro_mean_lpips",
+      "selection_direction": "lower_is_better",
+      "step0_baseline": {
+        "step": 0,
+        "tag": "step000000_baseline",
+        "is_step0_baseline": true,
+        "checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+        "checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+        "init_track_a_step": 10000,
+        "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+        "fpn_checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+        "fpn_checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+        "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/psfrgan/step000000_val.json",
+        "val_json_sha256": "b085ab2b20ee718ec0221ae2c6a80e5a7060538b5c02481adc588205b2dc8a53",
+        "macro_mean_lpips": 0.4200121714093257,
+        "macro_mean_psnr_rgb": 27.90614274523699,
+        "macro_mean_ssim_rgb": 0.7429685899987817,
+        "per_tier_means": {
+          "val256_mild": {
+            "psnr_rgb": 30.444965052809362,
+            "ssim_rgb": 0.8196751093491912,
+            "lpips": 0.27901221500360407
+          },
+          "val256_medium": {
+            "psnr_rgb": 27.715017839323924,
+            "ssim_rgb": 0.7391091741155833,
+            "lpips": 0.4308243053383194
+          },
+          "val256_severe": {
+            "psnr_rgb": 25.55844534357769,
+            "ssim_rgb": 0.6701214865315706,
+            "lpips": 0.5501999938860536
+          }
+        }
+      },
+      "best_candidate": {
+        "step": 0,
+        "tag": "step000000_baseline",
+        "is_step0_baseline": true,
+        "checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+        "checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+        "init_track_a_step": 10000,
+        "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+        "fpn_checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+        "fpn_checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+        "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/psfrgan/step000000_val.json",
+        "val_json_sha256": "b085ab2b20ee718ec0221ae2c6a80e5a7060538b5c02481adc588205b2dc8a53",
+        "macro_mean_lpips": 0.4200121714093257,
+        "macro_mean_psnr_rgb": 27.90614274523699,
+        "macro_mean_ssim_rgb": 0.7429685899987817,
+        "per_tier_means": {
+          "val256_mild": {
+            "psnr_rgb": 30.444965052809362,
+            "ssim_rgb": 0.8196751093491912,
+            "lpips": 0.27901221500360407
+          },
+          "val256_medium": {
+            "psnr_rgb": 27.715017839323924,
+            "ssim_rgb": 0.7391091741155833,
+            "lpips": 0.4308243053383194
+          },
+          "val256_severe": {
+            "psnr_rgb": 25.55844534357769,
+            "ssim_rgb": 0.6701214865315706,
+            "lpips": 0.5501999938860536
+          }
+        }
+      },
+      "candidates": [
+        {
+          "step": 0,
+          "tag": "step000000_baseline",
+          "is_step0_baseline": true,
+          "checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+          "checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+          "init_track_a_step": 10000,
+          "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+          "fpn_checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+          "fpn_checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+          "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/psfrgan/step000000_val.json",
+          "val_json_sha256": "b085ab2b20ee718ec0221ae2c6a80e5a7060538b5c02481adc588205b2dc8a53",
+          "macro_mean_lpips": 0.4200121714093257,
+          "macro_mean_psnr_rgb": 27.90614274523699,
+          "macro_mean_ssim_rgb": 0.7429685899987817,
+          "per_tier_means": {
+            "val256_mild": {
+              "psnr_rgb": 30.444965052809362,
+              "ssim_rgb": 0.8196751093491912,
+              "lpips": 0.27901221500360407
+            },
+            "val256_medium": {
+              "psnr_rgb": 27.715017839323924,
+              "ssim_rgb": 0.7391091741155833,
+              "lpips": 0.4308243053383194
+            },
+            "val256_severe": {
+              "psnr_rgb": 25.55844534357769,
+              "ssim_rgb": 0.6701214865315706,
+              "lpips": 0.5501999938860536
+            }
+          }
+        }
+      ]
+    }
+  }
+}

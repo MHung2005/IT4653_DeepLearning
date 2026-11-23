@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "release": {
+    "tag": "checkpoints-v1",
+    "github_base_url": "https://github.com/<owner>/<repo>/releases/download/checkpoints-v1",
+    "huggingface_url_template": "https://huggingface.co/<owner>/face-sr-checkpoints/resolve/main/{path}",
+    "notes": "Full training checkpoints are ~3.6 GB; .pt files are not stored in Git."
+  },
+  "totals": {
+    "required_bytes": 3670176942,
+    "optional_bytes": 958883168,
+    "total_bytes": 4629060110,
+    "required_file_count": 7,
+    "all_file_count": 8
+  },
+  "results": {
+    "track_a_final": "results/final_test_2824_v1/comparison_test2824.json",
+    "track_b_final": "results/track_b_b4_v1/reports/b4_final_test_report.json"
+  },
+  "files": [
+    {
+      "path": "track_a/sparnet_25k.pt",
+      "asset": "sparnet_25k.pt",
+      "track": "A",
+      "model": "sparnet",
+      "step": 25000,
+      "description": "SPARNet-x4-L1, Track A final-test checkpoint (25,000 steps).",
+      "role": "Track A final test; initialization for Track B",
+      "required": true,
+      "model_args": {
+        "min_ch": 32,
+        "max_ch": 128,
+        "res_depth": 10
+      },
+      "expected_outputs": [
+        "results/final_test_2824_v1/sparnet_step25000_test2824.csv"
+      ],
+      "bytes": 145556330,
+      "sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a"
+    },
+    {
+      "path": "track_a/hifacegan_10k.pt",
+      "asset": "hifacegan_10k.pt",
+      "track": "A",
+      "model": "hifacegan",
+      "step": 10000,
+      "description": "HiFaceGAN-x4-L1, Track A final-test checkpoint (10,000 steps, ngf=48).",
+      "role": "Track A final test; initialization for Track B",
+      "required": true,
+      "model_args": {
+        "ngf": 48
+      },
+      "expected_outputs": [
+        "results/final_test_2824_v1/hifacegan_step10000_test2824.csv"
+      ],
+      "bytes": 958872198,
+      "sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab"
+    },
+    {
+      "path": "track_a/psfrgan_10k.pt",
+      "asset": "psfrgan_10k.pt",
+      "track": "A",
+      "model": "psfrgan",
+      "step": 10000,
+      "description": "PSFRGAN-x4-L1, Track A final-test checkpoint; parse_net.* is included. ParseNet weights are also in psfr_fpn_10k.pt.",
+      "role": "Track A final test; generator training initialization (FPN needed only for a stripped generator file)",
+      "required": true,
+      "model_args": {
+        "max_ch": 1024,
+        "use_norm": "spectral_norm"
+      },
+      "expected_outputs": [
+        "results/final_test_2824_v1/psfrgan_step10000_test2824.csv"
+      ],
+      "bytes": 623509798,
+      "sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5"
+    },
+    {
+      "path": "track_a/psfr_fpn_10k.pt",
+      "asset": "psfr_fpn_10k.pt",
+      "track": "A",
+      "model": "psfr_fpn",
+      "step": 10000,
+      "description": "PSFR-FPN-x4, Track A ParseNet checkpoint trained on train-split masks.",
+      "role": "PSFRGAN ParseNet weights for Track A evaluation of a stripped generator",
+      "required": true,
+      "model_args": {
+        "in_size": 128,
+        "out_size": 512,
+        "classes": 19
+      },
+      "expected_outputs": [
+        "results/final_test_2824_v1/psfrgan_step10000_test2824.csv"
+      ],
+      "bytes": 214210898,
+      "sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e"
+    },
+    {
+      "path": "track_b/sparnet_best.pt",
+      "asset": "sparnet_best.pt",
+      "track": "B",
+      "model": "sparnet",
+      "step": 21000,
+      "description": "SPARNet-x4-L1, Track B Phase B3 adaptation; best validation LPIPS (21,000 steps, adapted from Track A step 25,000).",
+      "role": "Track B final test",
+      "required": true,
+      "model_args": {
+        "min_ch": 32,
+        "max_ch": 128,
+        "res_depth": 10
+      },
+      "expected_outputs": [
+        "results/final_test_2824_v1/sparnet_step25000_test2824.csv",
+        "results/track_b_b4_v1/sparnet/test_*.csv"
+      ],
+      "bytes": 145598262,
+      "sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07"
+    },
+    {
+      "path": "track_b/hifacegan_best.pt",
+      "asset": "hifacegan_best.pt",
+      "track": "B",
+      "model": "hifacegan",
+      "step": 25000,
+      "description": "HiFaceGAN-x4-L1, Track B Phase B3 adaptation; best validation LPIPS (25,000 steps, adapted from Track A step 10,000, ngf=48).",
+      "role": "Track B final test",
+      "required": true,
+      "model_args": {
+        "ngf": 48
+      },
+      "expected_outputs": [
+        "results/final_test_2824_v1/hifacegan_step10000_test2824.csv",
+        "results/track_b_b4_v1/hifacegan/test_*.csv"
+      ],
+      "bytes": 958895736,
+      "sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98"
+    },
+    {
+      "path": "track_b/psfrgan_best.pt",
+      "asset": "psfrgan_best.pt",
+      "track": "B",
+      "model": "psfrgan",
+      "step": 21000,
+      "description": "PSFRGAN-x4-L1, Track B Phase B3 adaptation; best validation LPIPS (21,000 steps). Includes parse_net.* and generator.*.",
+      "role": "Track B final test",
+      "required": true,
+      "model_args": {
+        "max_ch": 1024,
+        "use_norm": "spectral_norm"
+      },
+      "expected_outputs": [
+        "results/final_test_2824_v1/psfrgan_step10000_test2824.csv",
+        "results/track_b_b4_v1/psfrgan/test_*.csv"
+      ],
+      "bytes": 623533720,
+      "sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55"
+    },
+    {
+      "path": "track_b/hifacegan_25k_bn_recal.pt",
+      "asset": "hifacegan_25k_bn_recal.pt",
+      "track": "B",
+      "model": "hifacegan",
+      "step": 25000,
+      "description": "HiFaceGAN-x4-L1 with BatchNorm recalibrated statistics; diagnostic-only copy (958.9 MB vs 958.9 MB best). Do not use for final-test metrics.",
+      "role": "BatchNorm diagnostic figure/reproduction; not required for final metrics",
+      "required": false,
+      "model_args": {
+        "ngf": 48
+      },
+      "bytes": 958883168,
+      "sha256": "479de13e27b1f4de6dae14cb4aa794ded921b4f7fd546a457119d67d913ef7fa"
+    }
+  ]
+}

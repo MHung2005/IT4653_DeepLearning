@@ -1,0 +1,531 @@
+{
+  "b3_root": "/runs/deep_learning_face_sr/track_b_b3_v1",
+  "test_touched": false,
+  "models": {
+    "sparnet": {
+      "modal_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+      "file_size_bytes": 145598262,
+      "actual_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+      "checkpoint_keys": [
+        "adaptation_step",
+        "architecture",
+        "base_seed",
+        "consecutive_skips",
+        "epoch",
+        "identity",
+        "last_sample_id",
+        "model_state",
+        "offset",
+        "optimizer_state",
+        "optimizer_steps_completed",
+        "perm_seed_base",
+        "rng_states",
+        "scaler_state",
+        "scheduler_state",
+        "total_skips"
+      ],
+      "checkpoint_metadata": {
+        "architecture": "sparnet",
+        "adaptation_step": 21000,
+        "optimizer_steps_completed": 21000,
+        "epoch": 0,
+        "offset": 21004,
+        "optimizer_state": "<dict len=2>",
+        "scheduler_state": {
+          "T_max": 25000,
+          "eta_min": 1e-05,
+          "base_lrs": [
+            0.0001
+          ],
+          "last_epoch": 21000,
+          "verbose": false,
+          "_step_count": 21001,
+          "_get_lr_called_within_step": false,
+          "_last_lr": [
+            1.5566199398028125e-05
+          ]
+        },
+        "scaler_state": {
+          "scale": 32768.0,
+          "growth_factor": 2.0,
+          "backoff_factor": 0.5,
+          "growth_interval": 2000,
+          "_growth_tracker": 1069
+        },
+        "consecutive_skips": 0,
+        "total_skips": 4,
+        "base_seed": 202611,
+        "perm_seed_base": 2026,
+        "last_sample_id": "celebamask_hq:28214",
+        "identity": {
+          "model": "SPARNet-x4-L1",
+          "architecture": "sparnet",
+          "model_args": {
+            "min_ch": 32,
+            "max_ch": 128,
+            "res_depth": 10
+          },
+          "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+          "init_track_a_step": 25000,
+          "track_a_checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+          "track_b": {
+            "phase": "B3_fine_tuning",
+            "adaptation_step": 21000,
+            "optimizer_steps_completed": 21000,
+            "lambda_pcp": 0.5232924601132359,
+            "lr": 0.0001,
+            "cosine_t_max": 25000,
+            "cosine_eta_min": 1e-05,
+            "grad_clip": 1.0,
+            "amp_init_scale": 1024.0
+          }
+        }
+      },
+      "checkpoint_tensor_dicts": {
+        "model_state": {
+          "num_keys": 1442,
+          "sample_keys": [
+            "decoder.0.att_func.b1_1.conv2d.weight",
+            "decoder.0.att_func.b1_1.norm.norm.bias",
+            "decoder.0.att_func.b1_1.norm.norm.num_batches_tracked",
+            "decoder.0.att_func.b1_1.norm.norm.running_mean",
+            "decoder.0.att_func.b1_1.norm.norm.running_var"
+          ]
+        },
+        "rng_states": {
+          "num_keys": 4,
+          "sample_keys": [
+            "numpy",
+            "python",
+            "torch_cpu",
+            "torch_cuda"
+          ]
+        }
+      },
+      "best_reference": {
+        "architecture": "sparnet",
+        "adaptation_step": 21000,
+        "is_step0_baseline": false,
+        "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+        "checkpoint_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+        "source_track_a_checkpoint": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+        "source_track_a_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+        "init_track_a_step": 25000,
+        "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+        "macro_mean_lpips": 0.34877788393835846,
+        "macro_mean_psnr_rgb": 28.02215810381747,
+        "macro_mean_ssim_rgb": 0.766076902160421,
+        "selection_tolerance": 0.0001,
+        "decision_reason": "strict_improvement"
+      },
+      "arch_registry_best_step": 21000,
+      "arch_registry_best_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+      "merged_registry_best_step": 21000,
+      "merged_registry_best_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+      "official_report_best_step": 21000,
+      "official_report_best_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+      "retained_candidates": [
+        {
+          "adaptation_step": 0,
+          "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+          "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+          "is_step0_baseline": true
+        },
+        {
+          "adaptation_step": 21000,
+          "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+          "checkpoint_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+          "is_step0_baseline": false
+        }
+      ],
+      "checks": {
+        "expected_step_match": true,
+        "arch_match_all": true,
+        "step_match_all": true,
+        "sha256_match_all": true
+      }
+    },
+    "psfrgan": {
+      "modal_path": "/runs/deep_learning_face_sr/track_b_b3_v1/psfrgan/best.pt",
+      "file_size_bytes": 623533720,
+      "actual_sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55",
+      "checkpoint_keys": [
+        "adaptation_step",
+        "architecture",
+        "base_seed",
+        "consecutive_skips",
+        "epoch",
+        "identity",
+        "last_sample_id",
+        "model_state",
+        "offset",
+        "optimizer_state",
+        "optimizer_steps_completed",
+        "perm_seed_base",
+        "rng_states",
+        "scaler_state",
+        "scheduler_state",
+        "total_skips"
+      ],
+      "checkpoint_metadata": {
+        "architecture": "psfrgan",
+        "adaptation_step": 21000,
+        "optimizer_steps_completed": 21000,
+        "epoch": 0,
+        "offset": 21003,
+        "optimizer_state": "<dict len=2>",
+        "scheduler_state": {
+          "T_max": 25000,
+          "eta_min": 1e-05,
+          "base_lrs": [
+            0.0001
+          ],
+          "last_epoch": 21000,
+          "verbose": false,
+          "_step_count": 21001,
+          "_get_lr_called_within_step": false,
+          "_last_lr": [
+            1.5566199398028125e-05
+          ]
+        },
+        "scaler_state": {
+          "scale": 65536.0,
+          "growth_factor": 2.0,
+          "backoff_factor": 0.5,
+          "growth_interval": 2000,
+          "_growth_tracker": 1776
+        },
+        "consecutive_skips": 0,
+        "total_skips": 3,
+        "base_seed": 202611,
+        "perm_seed_base": 2026,
+        "last_sample_id": "celebamask_hq:11167",
+        "identity": {
+          "model": "PSFRGAN-x4-L1",
+          "architecture": "psfrgan",
+          "model_args": {
+            "max_ch": 1024,
+            "use_norm": "spectral_norm"
+          },
+          "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+          "init_track_a_step": 10000,
+          "track_a_checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+          "track_b": {
+            "phase": "B3_fine_tuning",
+            "adaptation_step": 21000,
+            "optimizer_steps_completed": 21000,
+            "lambda_pcp": 0.14064130695056742,
+            "lr": 0.0001,
+            "cosine_t_max": 25000,
+            "cosine_eta_min": 1e-05,
+            "grad_clip": 1.0,
+            "amp_init_scale": 1024.0
+          }
+        }
+      },
+      "checkpoint_tensor_dicts": {
+        "model_state": {
+          "num_keys": 459,
+          "sample_keys": [
+            "generator.body.0.1.bias",
+            "generator.body.0.1.weight_orig",
+            "generator.body.0.1.weight_u",
+            "generator.body.0.1.weight_v",
+            "generator.body.0.2.conv_0.bias"
+          ]
+        },
+        "rng_states": {
+          "num_keys": 4,
+          "sample_keys": [
+            "numpy",
+            "python",
+            "torch_cpu",
+            "torch_cuda"
+          ]
+        }
+      },
+      "best_reference": {
+        "architecture": "psfrgan",
+        "adaptation_step": 21000,
+        "is_step0_baseline": false,
+        "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/psfrgan/best.pt",
+        "checkpoint_sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55",
+        "source_track_a_checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+        "source_track_a_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+        "init_track_a_step": 10000,
+        "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+        "macro_mean_lpips": 0.29214164200432907,
+        "macro_mean_psnr_rgb": 29.00136548029237,
+        "macro_mean_ssim_rgb": 0.7888773280040672,
+        "selection_tolerance": 0.0001,
+        "decision_reason": "strict_improvement"
+      },
+      "arch_registry_best_step": 21000,
+      "arch_registry_best_sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55",
+      "merged_registry_best_step": 21000,
+      "merged_registry_best_sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55",
+      "official_report_best_step": 21000,
+      "official_report_best_sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55",
+      "retained_candidates": [
+        {
+          "adaptation_step": 0,
+          "checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+          "checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+          "is_step0_baseline": true
+        },
+        {
+          "adaptation_step": 21000,
+          "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/psfrgan/best.pt",
+          "checkpoint_sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55",
+          "is_step0_baseline": false
+        }
+      ],
+      "checks": {
+        "expected_step_match": true,
+        "arch_match_all": true,
+        "step_match_all": true,
+        "sha256_match_all": true
+      },
+      "fpn_verification": {
+        "fpn_keys_in_best_pt": [],
+        "fpn_state_keys_in_generator_weights": [],
+        "fpn_weights_embedded_in_best_pt": false,
+        "fpn_checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+        "fpn_checkpoint_exists": true,
+        "ckpt_recorded_fpn_sha256": null,
+        "ckpt_recorded_fpn_state_hash": null,
+        "summary_fpn_checkpoint_sha256": null,
+        "summary_fpn_initial_state_hash": null,
+        "summary_fpn_final_state_hash": null,
+        "summary_fpn_frozen_verified": null,
+        "step0_fpn_checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+        "fpn_actual_file_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+        "fpn_file_size_bytes": 214210898,
+        "fpn_ckpt_keys": [
+          "epoch",
+          "identity",
+          "model_state",
+          "offset",
+          "optimizer_state",
+          "scaler_state",
+          "step"
+        ],
+        "fpn_sha256_matches_step0_and_summary": true
+      }
+    },
+    "hifacegan": {
+      "modal_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/best.pt",
+      "file_size_bytes": 958895736,
+      "actual_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+      "checkpoint_keys": [
+        "adaptation_step",
+        "architecture",
+        "base_seed",
+        "consecutive_skips",
+        "epoch",
+        "identity",
+        "last_sample_id",
+        "model_state",
+        "offset",
+        "optimizer_state",
+        "optimizer_steps_completed",
+        "perm_seed_base",
+        "rng_states",
+        "scaler_state",
+        "scheduler_state",
+        "total_skips"
+      ],
+      "checkpoint_metadata": {
+        "architecture": "hifacegan",
+        "adaptation_step": 25000,
+        "optimizer_steps_completed": 25000,
+        "epoch": 1,
+        "offset": 822,
+        "optimizer_state": "<dict len=2>",
+        "scheduler_state": {
+          "T_max": 25000,
+          "eta_min": 5e-06,
+          "base_lrs": [
+            5e-05
+          ],
+          "last_epoch": 25000,
+          "verbose": false,
+          "_step_count": 25001,
+          "_get_lr_called_within_step": false,
+          "_last_lr": [
+            5e-06
+          ]
+        },
+        "scaler_state": {
+          "scale": 32768.0,
+          "growth_factor": 2.0,
+          "backoff_factor": 0.5,
+          "growth_interval": 2000,
+          "_growth_tracker": 1069
+        },
+        "consecutive_skips": 0,
+        "total_skips": 5,
+        "base_seed": 202611,
+        "perm_seed_base": 2026,
+        "last_sample_id": "celebamask_hq:27233",
+        "identity": {
+          "model": "HiFaceGAN-x4-L1",
+          "architecture": "hifacegan",
+          "model_args": {
+            "ngf": 48
+          },
+          "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+          "init_track_a_step": 10000,
+          "track_a_checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+          "track_b": {
+            "phase": "B3_fine_tuning",
+            "adaptation_step": 25000,
+            "optimizer_steps_completed": 25000,
+            "lambda_pcp": 0.38304681871216395,
+            "lr": 5e-05,
+            "cosine_t_max": 25000,
+            "cosine_eta_min": 5e-06,
+            "grad_clip": 1.0,
+            "amp_init_scale": 1024.0
+          }
+        }
+      },
+      "checkpoint_tensor_dicts": {
+        "model_state": {
+          "num_keys": 230,
+          "sample_keys": [
+            "generator.G_middle_0.conv_0.bias",
+            "generator.G_middle_0.conv_0.weight_orig",
+            "generator.G_middle_0.conv_0.weight_u",
+            "generator.G_middle_0.conv_0.weight_v",
+            "generator.G_middle_0.conv_1.bias"
+          ]
+        },
+        "rng_states": {
+          "num_keys": 4,
+          "sample_keys": [
+            "numpy",
+            "python",
+            "torch_cpu",
+            "torch_cuda"
+          ]
+        }
+      },
+      "best_reference": {
+        "architecture": "hifacegan",
+        "adaptation_step": 25000,
+        "is_step0_baseline": false,
+        "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/best.pt",
+        "checkpoint_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+        "source_track_a_checkpoint": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+        "source_track_a_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+        "init_track_a_step": 10000,
+        "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+        "macro_mean_lpips": 0.4482662637989658,
+        "macro_mean_psnr_rgb": 19.318848385919036,
+        "macro_mean_ssim_rgb": 0.6754644234509518,
+        "selection_tolerance": 0.0001,
+        "decision_reason": "strict_improvement"
+      },
+      "arch_registry_best_step": 25000,
+      "arch_registry_best_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+      "merged_registry_best_step": 25000,
+      "merged_registry_best_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+      "official_report_best_step": 25000,
+      "official_report_best_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+      "retained_candidates": [
+        {
+          "adaptation_step": 0,
+          "checkpoint_path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+          "checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+          "is_step0_baseline": true
+        },
+        {
+          "adaptation_step": 25000,
+          "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/best.pt",
+          "checkpoint_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+          "is_step0_baseline": false
+        }
+      ],
+      "checks": {
+        "expected_step_match": true,
+        "arch_match_all": true,
+        "step_match_all": true,
+        "sha256_match_all": true
+      }
+    }
+  },
+  "psfrgan_7k_search": {
+    "psfrgan_all_files": [
+      "best.pt",
+      "best_reference.json",
+      "candidate_registry_psfrgan.json",
+      "latest.pt",
+      "resume_provenance.json",
+      "safe_pre_val.pt",
+      "train_log.jsonl",
+      "training_summary.json",
+      "val256_medium_val_latest.csv",
+      "val256_mild_val_latest.csv",
+      "val256_severe_val_latest.csv",
+      "val_step_001000.json",
+      "val_step_002000.json",
+      "val_step_003000.json",
+      "val_step_004000.json",
+      "val_step_005000.json",
+      "val_step_006000.json",
+      "val_step_008000.json",
+      "val_step_009000.json",
+      "val_step_010000.json",
+      "val_step_011000.json",
+      "val_step_012000.json",
+      "val_step_013000.json",
+      "val_step_014000.json",
+      "val_step_015000.json",
+      "val_step_016000.json",
+      "val_step_017000.json",
+      "val_step_018000.json",
+      "val_step_019000.json",
+      "val_step_020000.json",
+      "val_step_021000.json",
+      "val_step_022000.json",
+      "val_step_023000.json",
+      "val_step_024000.json",
+      "val_step_025000.json"
+    ],
+    "psfrgan_val_step_files": [
+      "val_step_001000.json",
+      "val_step_002000.json",
+      "val_step_003000.json",
+      "val_step_004000.json",
+      "val_step_005000.json",
+      "val_step_006000.json",
+      "val_step_008000.json",
+      "val_step_009000.json",
+      "val_step_010000.json",
+      "val_step_011000.json",
+      "val_step_012000.json",
+      "val_step_013000.json",
+      "val_step_014000.json",
+      "val_step_015000.json",
+      "val_step_016000.json",
+      "val_step_017000.json",
+      "val_step_018000.json",
+      "val_step_019000.json",
+      "val_step_020000.json",
+      "val_step_021000.json",
+      "val_step_022000.json",
+      "val_step_023000.json",
+      "val_step_024000.json",
+      "val_step_025000.json"
+    ],
+    "val_step_007000_exists": false,
+    "any_7000_files_in_b3_root": [
+      "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/val_step_007000.json",
+      "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/val_step_017000.json",
+      "/runs/deep_learning_face_sr/track_b_b3_v1/psfrgan/val_step_017000.json",
+      "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_007000.json",
+      "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_017000.json"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "method": "hifacegan",
+  "split": "test",
+  "count": 2824,
+  "psnr_rgb_mean": 19.796769280761886,
+  "ssim_rgb_mean": 0.7419725442595421,
+  "crop_border": 4,
+  "checkpoint": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+  "device": "Tesla T4",
+  "inference_ms_mean": 167.1912082570828,
+  "inference_ms_median": 167.1252955,
+  "total_inference_seconds": 472.1479721180016,
+  "peak_vram_gb": 1.2943,
+  "eval_peak_vram_gb": 1.3187,
+  "lpips_mean": 0.32226270302686916,
+  "lpips_config": {
+    "library": "lpips",
+    "library_version": "unknown",
+    "net": "alex",
+    "version": "0.1",
+    "input_range": "[-1, 1]",
+    "crop_border": 0
+  }
+}

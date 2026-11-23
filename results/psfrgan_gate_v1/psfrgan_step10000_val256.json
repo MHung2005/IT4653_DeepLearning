@@ -1,0 +1,9 @@
+{
+  "method": "psfrgan",
+  "split": "val",
+  "count": 256,
+  "psnr_rgb_mean": 32.699258284435224,
+  "ssim_rgb_mean": 0.878854310605675,
+  "crop_border": 4,
+  "checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/latest.pt"
+}

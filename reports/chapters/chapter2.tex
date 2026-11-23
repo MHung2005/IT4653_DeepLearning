@@ -1,0 +1,178 @@
+\chapter{Cơ sở lý thuyết và kiến trúc từng mô hình}
+\label{ch:theory}
+
+Chương này chỉ trình bày các nền tảng kỹ thuật thực sự xuất hiện trong mã nguồn huấn luyện và suy luận của dự án \texttt{deep\_learning\_face\_sr}. Hình~\ref{fig:ch2_pipeline_overview} minh họa luồng thực nghiệm tổng thể hai nhánh Track A và Track B cùng cách đưa ba kiến trúc về chung một giao thức suy luận $128\times128 \rightarrow 512\times512$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{ch2_pipeline_overview.png}
+  \caption[Sơ đồ tổng thể pipeline thực nghiệm Track A và Track B]{Sơ đồ tổng thể pipeline thực nghiệm của dự án \texttt{deep\_learning\_face\_sr}: nhánh Track A (Bicubic L1) cung cấp điểm khởi tạo trọng số cho nhánh Track B ($B1 \rightarrow B2 \rightarrow B3 \rightarrow B4$). Cả hai nhánh đều huấn luyện bộ sinh với \texttt{batch\_size = 1} trên trọng số \emph{raw}, không dùng GAN hay EMA.}
+  \label{fig:ch2_pipeline_overview}
+\end{figure}
+
+\section{Baseline Bicubic và các kỹ thuật cốt lõi được sử dụng}
+\label{sec:core_techniques}
+
+\subsection{Nội suy Bicubic ($\times 4$) làm mốc đối chứng}
+Trong toàn bộ thí nghiệm và demo, phép phóng đại cơ sở \textbf{Bicubic $\times 4$} được cố định bằng cài đặt \path{Image.Resampling.BICUBIC} của thư viện \texttt{Pillow} trong hàm \path{face_sr.evaluation.bicubic}. Khác với láng giềng gần (chỉ lặp nguyên pixel tạo hiệu ứng bậc thang) hay song tuyến tính (\emph{Bilinear}, dùng $2\times 2$ lân cận), nội suy Bicubic ước lượng giá trị tại tọa độ sub-pixel bằng tổ hợp tuyến tính có trọng số trên lưới $4\times 4$ điểm ảnh lân cận theo hàm nhân khối Keys ($a = -0{,}5$):
+\begin{equation}
+  W(d) = \begin{cases}
+    (a+2)|d|^3 - (a+3)|d|^2 + 1, & |d| \le 1, \\
+    a|d|^3 - 5a|d|^2 + 8a|d| - 4a, & 1 < |d| < 2, \\
+    0, & |d| \ge 2.
+  \end{cases}
+  \label{eq:bicubic_kernel}
+\end{equation}
+Do hàm nhân $W(d)$ mang tính chất bộ lọc thông thấp trơn liên tục đạo hàm bậc nhất, Bicubic bảo toàn tốt độ sáng trung bình và đường nét tổng thể nên thường đạt PSNR cao bất ngờ khi ảnh đầu vào sạch hoặc ít nhiễu. Tuy nhiên, nó không thể khôi phục thông tin tần số cao đã mất và cũng không phân biệt nhiễu Gaussian hay khối vuông JPEG với tín hiệu thật: mọi hạt nhiễu ở $128\times128$ đều bị phóng lớn thành đốm loang trên ảnh $512\times512$.
+
+\subsection{Học phần dư (\emph{Residual Learning}) và đường tắt không chuẩn hóa}
+Các mạng sâu xếp chồng nhiều lớp tích chập dễ gặp hiện tượng suy giảm gradient và mất chi tiết tần số thấp từ đầu vào. Cả ba kiến trúc trong dự án đều tổ chức tính toán dưới dạng các khối phần dư (\emph{Residual Block}):
+\begin{equation}
+  y = \mathcal{F}(x; \{W_i\}) + \mathcal{S}(x),
+  \label{eq:resblock}
+\end{equation}
+trong đó $\mathcal{F}(x)$ là nhánh biến đổi phi tuyến học các chi tiết cần hiệu chỉnh/tổng hợp, còn đường tắt (\emph{shortcut}) $\mathcal{S}(x)$ truyền thẳng đặc trưng nền sang đầu ra ($\mathcal{S}(x)=x$ khi cùng số kênh và độ phân giải, hoặc một lớp chiếu tuyến tính $1\times1$/nội suy khi thay đổi kích thước). Chi tiết triển khai đường tắt có khác biệt quan trọng giữa các mô hình: ở \texttt{SPARNet}, lớp chiếu đường tắt khi đổi kênh dùng \texttt{ConvLayer(..., norm='none')} (không qua BatchNorm); trái lại ở \texttt{HiFaceGAN}, khối SPADE dùng lớp chuẩn hóa \texttt{norm\_s} ngay cả trên đường tắt khi $C_{\text{in}} \neq C_{\text{out}}$.
+
+\subsection{Cơ chế chú ý không gian (\emph{Spatial Attention}) dạng đồng hồ cát}
+Trong SPARNet~\cite{sparnet}, không phải mọi vùng trên khung mặt $128\times128$ đều quan trọng ngang nhau: vùng nền trơn cần giữ mịn, còn mắt, lông mày, cánh mũi, môi cần tập trung tái tạo sắc nét. Cơ chế \texttt{HourGlassBlock} xây dựng nhánh chú ý đồng hồ cát giảm dần độ phân giải rồi khôi phục lại, kết hợp hàm kích hoạt \texttt{Sigmoid} để sinh mặt nạ trọng số không gian $M \in [0, 1]^{1\times H \times W}$, sau đó nhân từng phần tử (\emph{element-wise}) vào đầu ra nhánh chính:
+\begin{equation}
+  \tilde{y} = \mathcal{F}(x) \odot \sigma(\text{HG}(\mathcal{F}(x))) + \mathcal{S}(x).
+  \label{eq:spar_att}
+\end{equation}
+Mặt nạ $M$ cho phép mạng tự học điều tiết mức độ khuếch đại đặc trưng theo từng vị trí giải phẫu khuôn mặt mà không cần mặt nạ phân vùng giám sát từ bên ngoài như PSFRGAN.
+
+\subsection{Chuẩn hóa thích nghi theo không gian (\emph{SPADE}) và tiên nghiệm phân vùng mặt}
+Các chuẩn hóa truyền thống (BatchNorm, InstanceNorm) nhân một cặp hệ số co giãn $\gamma, \beta$ đồng nhất trên toàn ảnh hoặc toàn kênh, dễ làm mất thông tin ngữ nghĩa cục bộ (ví dụ vùng mắt cần độ tương phản khác vùng má). Kỹ thuật \textbf{SPADE} (\emph{Spatially-Adaptive Denormalization})~\cite{spade} giữ nguyên bước chuẩn hóa thống kê theo kênh nhưng dự đoán cặp bản đồ $\gamma_{c,y,x}(\mathbf{m})$ và $\beta_{c,y,x}(\mathbf{m})$ riêng tại từng tọa độ không gian $(y,x)$ từ bản đồ điều kiện $\mathbf{m}$:
+\begin{equation}
+  \text{SPADE}(h, \mathbf{m})_{n,c,y,x} = \gamma_{c,y,x}(\mathbf{m}) \cdot \frac{h_{n,c,y,x} - \mu_{n,c}}{\sqrt{\sigma_{n,c}^2 + \epsilon}} + \beta_{c,y,x}(\mathbf{m}),
+  \label{eq:spade_eq}
+\end{equation}
+với $\mu, \sigma^2$ là trung bình và phương sai của đặc trưng chuẩn hóa. Điểm quyết định giữa \textbf{HiFaceGAN} và \textbf{PSFRGAN} chính là cách tính $(\mu, \sigma^2)$ và nguồn điều kiện $\mathbf{m}$:
+\begin{itemize}[leftmargin=1.5em]
+  \item Trong \textbf{PSFRGAN}~\cite{psfrgan}, $\mu_{n,c}, \sigma_{n,c}^2$ được tính bằng \texttt{InstanceNorm2d(affine=False)} (độc lập trên từng ảnh $n$, không lưu \texttt{running\_mean/var}), còn bản đồ điều kiện $\mathbf{m} \in \mathbb{R}^{22\times 512\times 512}$ ghép trực tiếp ảnh Bicubic $3$ kênh với mặt nạ phân vùng $19$ lớp (\emph{Semantic Parsing Prior}) từ mạng \texttt{ParseNet} ở Stage 1.
+  \item Trong \textbf{HiFaceGAN}~\cite{hifacegan}, đặc trưng được chuẩn hóa qua \texttt{Synchronized\allowbreak{}BatchNorm2d\allowbreak{}(affine=False)} (kế thừa cơ chế \texttt{BatchNorm} tích lũy thống kê lô), còn $\mathbf{m}$ là các bản đồ đặc trưng liên tục trích từ bộ mã hóa CAS nội tại chứ không có mặt nạ phân vùng tường minh.
+\end{itemize}
+
+\subsection{Chiến lược phóng đại không gian (\emph{Upsampling}) và chuẩn hóa phổ (\emph{Spectral Normalization})}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Cách phóng đại $128\rightarrow 512$:} \textbf{SPARNet} giữ đầu vào tại $128\times128$, nén xuống $16\times16$ rồi nội suy láng giềng gần (\texttt{nearest}) kết hợp \texttt{Conv2d} ở 5 tầng giải mã từ $16\rightarrow 512$. Ngược lại, cả \textbf{HiFaceGAN} và \textbf{PSFRGAN} đều thực hiện nội suy \texttt{bicubic} từ $128\rightarrow 512$ ở bước tiền xử lý ngay trong \texttt{forward()} rồi chạy bộ mã hóa--giải mã trên lưới $512\times512$.
+  \item \textbf{Spectral Normalization:} \texttt{PSFRGenerator} và các khối giải mã của \texttt{HiFaceGAN} bọc các lớp \texttt{Conv2d} bằng \texttt{spectral\_norm}~\cite{miyato2018}, chia ma trận trọng số $W$ cho giá trị kỳ dị lớn nhất $\sigma(W)$ nhằm kìm hằng số Lipschitz của phép biến đổi, giảm nguy cơ bùng nổ gradient khi sử dụng mất mát tri giác VGG-19 hoặc độ sâu tầng lớn.
+\end{itemize}
+
+\subsection{Mất mát điểm ảnh $L_1$ và mất mát tri giác VGG-19 (\emph{Perceptual Loss})}
+Trong Track A, cả ba bộ sinh được huấn luyện thuần bằng sai số tuyệt đối trung bình (\emph{L1 pixel loss}):
+\begin{equation}
+  \mathcal{L}_{1}(\hat{I}_{\text{SR}}, I_{\text{HR}}) = \frac{1}{3HW} \lVert \hat{I}_{\text{SR}} - I_{\text{HR}} \rVert_1.
+  \label{eq:l1_loss}
+\end{equation}
+Trong Track B giai đoạn B3, hàm mục tiêu được bổ sung mất mát tri giác VGG-19 (\path{face_sr.perceptual_loss.VGG19PerceptualLoss}) trích xuất tại đúng 3 lớp ReLU đóng băng ở FP32 của mạng VGG-19 tiền huấn luyện ImageNet (\path{VGG19_Weights.IMAGENET1K_V1})~\cite{johnson2016,vgg19}: \texttt{features[8]} (\texttt{relu2\_2}), \texttt{features[17]} (\texttt{relu3\_4}) và \texttt{features[26]} (\texttt{relu4\_4}) với trọng số đều $1/3$ trên từng lớp:
+\begin{equation}
+  \mathcal{L}_{\text{VGG19}}(\hat{I}_{\text{SR}}, I_{\text{HR}}) = \frac{1}{3} \sum_{\ell \in \{8, 17, 26\}} \frac{1}{C_\ell H_\ell W_\ell} \left\lVert \phi_\ell\!\left(\mathcal{N}(\hat{I}_{\text{SR}})\right) - \phi_\ell\!\left(\mathcal{N}(I_{\text{HR}})\right) \right\rVert_1,
+  \label{eq:perceptual_loss}
+\end{equation}
+trong đó $\mathcal{N}(x) = ((x+1)/2 - \boldsymbol{\mu}_{\text{IN}})/\boldsymbol{\sigma}_{\text{IN}}$ (với $\boldsymbol{\mu}_{\text{IN}} = (0{,}485; 0{,}456; 0{,}406)$ và $\boldsymbol{\sigma}_{\text{IN}} = (0{,}229; 0{,}224; 0{,}225)$) \textbf{không} kẹp biên $\hat{I}_{\text{SR}}$ trước khi đi qua VGG-19 để bảo toàn gradient mượt nếu đầu ra hơi vượt dải $[-1, 1]$. Tổng mất mát khi fine-tune Track B B3 của mô hình $m$ là:
+\begin{equation}
+  \mathcal{L}_{\text{total}}^{(m)} = \mathcal{L}_{1}(\hat{I}_{\text{SR}}, I_{\text{HR}}) + \lambda_{\text{pcp}}^{(m)} \, \mathcal{L}_{\text{VGG19}}(\hat{I}_{\text{SR}}, I_{\text{HR}}),
+  \label{eq:b3_total_loss}
+\end{equation}
+với hệ số cân bằng gradient $\lambda_{\text{pcp}}^{(m)}$ được hiệu chỉnh riêng cho từng kiến trúc tại pha B1 (Chương~\ref{ch:method}).
+
+\section{Làm rõ phạm vi GAN, Discriminator và EMA trong dự án}
+\label{sec:no_gan_ema}
+
+Dù mã nguồn tham chiếu ban đầu (\emph{upstream}) của \texttt{SPARNet}, \texttt{HiFaceGAN} và \texttt{PSFRGAN} đều mô tả bộ phân biệt (\emph{discriminator}) và mất mát đối nghịch (\emph{adversarial loss}) trong bài báo gốc~\cite{sparnet,hifacegan,psfrgan}, toàn bộ các checkpoint thực sự được huấn luyện và đánh giá trong kho lưu trữ \texttt{deep\_learning\_face\_sr} đều tuân thủ nghiêm ngặt thiết lập sau (được xác minh trực tiếp qua \texttt{tools/train\_reconstruction.py}, \texttt{tools/b3\_train.py} và khóa từ điển trọng số của cả 8 tệp \texttt{.pt}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Không có Discriminator và không có Adversarial Loss:} Không một mạng phân biệt nào được khởi tạo, cập nhật hay lưu trong \texttt{deep\_learning\_face\_sr}. Track A chỉ dùng $\mathcal{L}_1$; Track B chỉ dùng $\mathcal{L}_1 + \lambda_{\text{pcp}} \mathcal{L}_{\text{VGG19}}$~\eqref{eq:b3_total_loss}. Quyết định này xuất phát từ ba lý do kỹ thuật: (i) thiết lập \texttt{batch\_size = 1} trên GPU đơn (T4/L4) khiến chuẩn hóa và ước lượng phân kỳ của GAN dễ dao động hoặc sụp đổ mode; (ii) loại bỏ biến nhiễu từ quá trình chọn cân bằng G/D để so sánh trực tiếp năng lực kiến trúc của ba bộ sinh dưới cùng hàm mất mát tái tạo + tri giác; và (iii) hạn chế rủi ro tạo chi tiết khuôn mặt giả làm méo danh tính.
+  \item \textbf{Không dùng EMA (trọng số đánh giá là \emph{raw}):} Công thức EMA chuẩn $\theta_{\text{EMA}}^{(t)} = \alpha \theta_{\text{EMA}}^{(t-1)} + (1-\alpha)\theta^{(t)}$ giúp làm mượt quỹ đạo trọng số nhưng không được bật trong các script train của dự án; kiểm tra toàn bộ 8 tệp checkpoint xác nhận không có trường \texttt{ema\_state} hay cờ \texttt{has\_ema}. Toàn bộ đánh giá Track A, Track B và Demo đều sử dụng trực tiếp trọng số \texttt{ckpt["model\_state"]} (\emph{raw}).
+\end{enumerate}
+
+\section{Chi tiết kiến trúc từng mô hình theo mã nguồn thực chạy}
+\label{sec:model_architectures}
+
+\subsection{SPARNet-x4 (Mã lớp: \texttt{SPARNet}, tham số: $12.018.709$)}
+\label{subsec:sparnet_arch}
+
+Mô hình được bao bọc bởi \path{face_sr.sparnet.make_sparnet} trỏ tới \path{external/Face-SPARNet} (commit \texttt{b1a09862}). So với cấu hình mặc định trong repo tác giả gốc (\texttt{in\_size=16}, \texttt{out\_size=128} phóng $\times 8$), dự án sửa đổi trực tiếp đầu vào/ra về đúng bài toán $128\rightarrow 512$: \path{in_size=128}, \path{out_size=512}, \path{min_ch=32}, \path{max_ch=128}, \path{min_feat_size=16}, \path{res_depth=10}, \path{norm_type='bn'}, \path{att_name='spar'}, \path{relu_type='leakyrelu'}.
+
+Đường đi của tensor với kích thước lô $B$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Khối trích xuất đầu vào (\texttt{conv\_in}):} $x \in [-1,1]^{B\times 3\times 128\times 128} \xrightarrow{\text{Conv }3\times 3} F_0 \in \mathbb{R}^{B\times 32\times 128\times 128}$.
+  \item \textbf{Bộ mã hóa 3 tầng (\emph{Encoder}):} Lần lượt giảm kích thước $128\rightarrow 64\rightarrow 32\rightarrow 16$ đồng thời tăng kênh $32\rightarrow 64\rightarrow 128\rightarrow 128$, dùng các khối \texttt{ResidualBlock} có \texttt{scale='down'} và chiều sâu đồng hồ cát giảm dần \texttt{hg\_depth = 4, 3, 2}, tạo đặc trưng nén $F_{\text{enc}} \in \mathbb{R}^{B\times 128\times 16\times 16}$.
+  \item \textbf{Thân cổ chai (\emph{Bottleneck}):} $10$ khối \texttt{ResidualBlock} nối tiếp giữ nguyên tensor tại $[B, 128, 16, 16]$ với \texttt{hg\_depth=2} và cơ chế chú ý \texttt{HourGlassBlock}. Tổng cộng mô hình chứa $234$ lớp \texttt{BatchNorm2d}.
+  \item \textbf{Bộ giải mã 5 tầng (\emph{Decoder}):} Lần lượt phóng đại $16\rightarrow 32\rightarrow 64\rightarrow 128\rightarrow 256\rightarrow 512$ và thu kênh $128\rightarrow 64\rightarrow 32$ với độ sâu đồng hồ cát tăng dần \texttt{hg\_depth = 3, 4, 5, 6, 7} (tại các tầng giải mã lớn $256, 512$, kích thước đồng hồ cát lớn giúp mở rộng vùng tiếp nhận không gian nhưng tăng đáng kể số phép tích chập so với độ phân giải $16\times 16$).
+  \item \textbf{Tái tạo đầu ra (\texttt{out\_conv}):} Hai lớp tích chập $3\times 3$ cuối đưa tensor $[B, 32, 512, 512]$ về ảnh RGB $[B, 3, 512, 512]$.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{ch2_sparnet_arch.png}
+  \caption[Kiến trúc SPARNet-x4 ($12.018.709$ tham số, $234$ lớp BN)]{Đường đi tensor và cơ chế chú ý \texttt{HourGlassBlock} trong kiến trúc \textbf{SPARNet-x4} ($12.018.709$ tham số, $234$ lớp BatchNorm, nhánh tắt không chuẩn hóa).}
+  \label{fig:ch2_sparnet_arch}
+\end{figure}
+
+\subsection{HiFaceGAN-x4 (Mã lớp: \texttt{HiFaceGANX4}, \texttt{ngf=48}, tham số: $79.873.084$)}
+\label{subsec:hifacegan_arch}
+
+Mô hình được bao bọc bởi \path{face_sr.hifacegan.make_hifacegan} trỏ tới \path{external/Face-Renovation} (commit \texttt{d7996608}). Để vừa tương thích bài toán $128\rightarrow 512$ vừa khớp giới hạn VRAM $16$ GB của GPU Tesla T4 khi chạy Track A/B1, nhóm giữ các chỉnh sửa quan trọng sau: (i) ở tầng bao bọc \texttt{HiFaceGANX4}, nội suy \path{F.interpolate(lr, size=(512, 512), mode='bicubic', align_corners=False).clamp(-1, 1)} trước khi đưa vào \texttt{HiFaceGANGenerator}; (ii) giảm bề rộng kênh cơ sở \texttt{ngf = 48} (thay cho $64$ mặc định, tránh tràn VRAM); (iii) thiết lập \texttt{train\_phase=3, is\_test=False} với \path{norm_G='spectralspadesyncbatch3x3'}; và (iv) sửa hàm gộp \texttt{lip2d} ép \texttt{exp(logit.float())} ở FP32 kết hợp kẹp \texttt{logit <= 12.0} nhằm ngăn tràn số \texttt{NaN/Inf} dưới chế độ hỗn hợp chính xác AMP FP16.
+
+Đường đi tensor của \texttt{HiFaceGANX4}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Nội suy đầu vào:} $x \in [-1,1]^{B\times 3\times 128\times 128} \xrightarrow{\text{bicubic}} x_{512} \in [-1,1]^{B\times 3\times 512\times 512}$.
+  \item \textbf{Bộ mã hóa triệt nhiễu CAS 6 mức (\emph{Encoder}):} Tầng đầu \texttt{Conv+IN+ReLU} đưa về $[B, 48, 512, 512]$, theo sau bởi $5$ khối hạ mẫu dùng \texttt{SimplifiedLIP(lip2d)} kết hợp \texttt{Conv + InstanceNorm2d}, tạo đồng thời 6 bản đồ đặc trưng đa tỷ lệ từ $48@512\rightarrow 96@256\rightarrow 192@128\rightarrow 384@64\rightarrow 768@32\rightarrow 768@16$. Toàn bộ bộ mã hóa dùng $11$ lớp \texttt{InstanceNorm2d} tùy biến.
+  \item \textbf{Khối ẩn SPADE (\emph{Latent SPADE}):} \texttt{SPADEResBlock} ở tỷ lệ $16\times 16$ ($768$ kênh) xử lý đặc trưng sâu nhất.
+  \item \textbf{Bộ giải mã bổ sung SPADE 5 tầng:} Khối \texttt{SPADEResBlock} lặp lại cùng nội suy phóng đại qua các nấc kênh $768\rightarrow 768\rightarrow 384\rightarrow 192\rightarrow 96\rightarrow 48$ ($16\rightarrow 32\rightarrow 64\rightarrow 128\rightarrow 256\rightarrow 512$), nhận trực tiếp các bản đồ từ Encoder làm tín hiệu điều biến không gian. Toàn bộ nhánh giải mã chứa \textbf{$18$ lớp} \path{SynchronizedBatchNorm2d(affine=False)}---bao gồm cả lớp chuẩn hóa \texttt{norm\_s} trên đường tắt mỗi khi $C_{\text{in}} \neq C_{\text{out}}$.
+  \item \textbf{Đầu ra (\texttt{to\_rgbs}):} Ở \texttt{train\_phase=3}, chỉ đầu ra \texttt{to\_rgbs[3]} + \texttt{Tanh()} được kích hoạt để sinh $[B, 3, 512, 512]$; các nhánh phụ \texttt{to\_rgbs[0..2]} vẫn tồn tại trong đồ thị tham số ($79.873.084$ tổng) nhưng không tham gia bước tiến đầu ra.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{ch2_hifacegan_arch.png}
+  \caption[Kiến trúc HiFaceGAN-x4 (\texttt{ngf=48}, $79.873.084$ tham số)]{Đường đi tensor của \textbf{HiFaceGAN-x4} (\texttt{ngf=48}, $79.873.084$ tham số). Hai nhánh chuẩn hóa tách biệt: $11$ lớp \texttt{InstanceNorm2d} ở Encoder và $18$ lớp \texttt{SyncBN(affine=False)} ở SPADE Decoder (kể cả đường tắt \texttt{norm\_s}) dẫn tới độ nhạy cực mạnh với \texttt{batch\_size = 1}.}
+  \label{fig:ch2_hifacegan_arch}
+\end{figure}
+
+\subsection{PSFRGAN-x4 (Mã lớp: \texttt{PSFRGANX4}, tổng tham số: $63.786.457$)}
+\label{subsec:psfrgan_arch}
+
+Mô hình được ghép qua \path{face_sr.psfrgan.PSFRGANX4} từ hai mạng con trong \path{external/PSFRGAN} (commit \texttt{ab853cdc}), tách bạch rõ thành hai giai đoạn nối tiếp không chung trọng số:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Stage 1 --- \texttt{ParseNet} (\texttt{PSFR-FPN-x4}, $17.829.462$ tham số, $36$ BN):} Trước khi đưa vào bộ giải mã, LR $128\times128$ được nội suy Bicubic lên $x_{512} \in \mathbb{R}^{B\times 3\times 512\times 512}$. Khác cấu hình tác giả gốc mặc định (\path{min_feat_size=32}), dự án thiết lập \path{min_feat_size=16} (\path{in_size=128}, \path{out_size=512}, \path{base_ch=64}, \path{parsing_ch=19}, \path{res_depth=10}, \path{relu_type='LeakyReLU'}, \path{norm_type='bn'}, \path{ch_range=[32, 256]}). \texttt{ParseNet} hạ độ phân giải $512\rightarrow 16$, đi qua $10$ khối \texttt{ResidualBlock} tại $16\times16$, rồi giải mã kiểu U-Net FPN (\texttt{up1..up5}) có kết nối nhảy (\emph{skip connections}) trả ra tensor phân loại \texttt{logits} $\in \mathbb{R}^{B\times 19\times 512\times 512}$ ($19$ lớp giải phẫu khuôn mặt từ nhãn CelebAMask-HQ). Mạng được huấn luyện riêng $10.000$ bước trước Stage 2, sau đó \textbf{đóng băng hoàn toàn ở chế độ \texttt{.eval()}} trong suốt cả Track A, Track B B3 và lúc suy luận. Phép rời rạc hóa \texttt{argmax} + \texttt{one\_hot} tạo mặt nạ $\mathbf{P} \in \{0,1\}^{B\times 19\times 512\times 512}$.
+  \item \textbf{Stage 2 --- \texttt{PSFRGenerator} ($45.956.995$ tham số, $0$ BN, $12$ IN):} Bộ sinh ghép điều kiện $\mathbf{C} = \text{concat}([x_{512}, \mathbf{P}]) \in \mathbb{R}^{B\times 22\times 512\times 512}$. Thay vì bắt đầu trực tiếp từ ảnh LR, mạng khởi phát từ một tensor hằng số học được (\texttt{const\_input} $\in \mathbb{R}^{1\times 1024\times 16\times 16}$, lặp theo batch $B$), rồi đi qua $5$ khối \texttt{SPADEResBlock} tăng dần không gian và thu kênh: $1024@16 \rightarrow 512@32 \rightarrow 256@64 \rightarrow 128@128 \rightarrow 64@256 \rightarrow 32@512$, trước khi đi qua \texttt{out\_conv} + \texttt{Tanh()} thành ảnh $[B, 3, 512, 512]$. Toàn bộ lớp tích chập đều bọc \texttt{spectral\_norm} (\texttt{max\_ch=1024}) và toàn bộ lớp chuẩn hóa bên trong SPADE đều dùng \texttt{InstanceNorm2d(affine=False)} ($12$ lớp IN, \textbf{$0$ lớp BatchNorm}).
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{ch2_psfrgan_arch.png}
+  \caption[Kiến trúc PSFRGAN-x4 ($63.786.457$ tham số, \texttt{ParseNet} + \texttt{PSFRGenerator})]{Kiến trúc hai chặng của \textbf{PSFRGAN-x4} ($63.786.457$ tham số): \texttt{ParseNet} đóng băng trích mặt nạ $19$ lớp làm tiên nghiệm ngữ nghĩa neo giữ đường nét giải phẫu, trong khi \texttt{PSFRGenerator} dùng hoàn toàn chuẩn hóa ảnh đơn (\texttt{InstanceNorm2d}, $0$ lớp BatchNorm) nên miễn nhiễm trước trôi thống kê \texttt{batch\_size = 1}.}
+  \label{fig:ch2_psfrgan_arch}
+\end{figure}
+
+\section{Đối chiếu tham số, chuẩn hóa và chi phí train vs suy luận}
+\label{sec:param_comparison}
+
+Bảng~\ref{tab:ch2_params} đối chiếu trực tiếp toàn bộ thông số kiến trúc đo bằng mã nguồn trên bản checkpoint thực chạy, phân biệt rạch ròi giữa thành phần dùng lúc suy luận và thành phần phụ trợ chỉ tồn tại ở pha huấn luyện Track B.
+
+\begin{table}[htbp]
+\centering
+\setlength{\tabcolsep}{4pt}
+\caption[Đối chiếu tham số, lớp chuẩn hóa và thành phần huấn luyện/suy luận]{Bảng đối chiếu số tham số, lớp chuẩn hóa và thành phần huấn luyện/suy luận của các mô hình trong \texttt{deep\_learning\_face\_sr}.}
+\label{tab:ch2_params}
+\small
+\begin{tabular}{@{}L{2.7cm}R{2.1cm}C{1.5cm}C{1.2cm}L{3.3cm}L{3.1cm}@{}}
+\toprule
+\textbf{Mô hình / Khối} & \textbf{Tổng tham số} & \textbf{Lớp BN} & \textbf{Lớp IN} & \textbf{Vai trò khi suy luận} & \textbf{Thành phần chỉ có khi train} \\
+\midrule
+Bicubic $\times 4$ & $0$ & $0$ & $0$ & Baseline nội suy Pillow trên $128\rightarrow 512$ & Không có \\
+SPARNet-x4 & $12.018.709$ & $234$ & $0$ & Toàn mạng $128\rightarrow 512$ (raw \texttt{model\_state}) & Track B: VGG-19 ($10.585.152$, đóng băng) \\
+HiFaceGAN-x4 (\texttt{ngf=48}) & $79.873.084$ & $18$ (SyncBN) & $11$ & Bicubic nội bộ + CAS Encoder + SPADE (\texttt{to\_rgbs[3]}) & Track B: VGG-19 ($10.585.152$, đóng băng); \texttt{to\_rgbs[0..2]} phụ \\
+\midrule
+\quad PSFRGAN \texttt{ParseNet} & $17.829.462$ & $36$ & $0$ & Stage 1 (đóng băng \texttt{.eval()}), tạo mặt nạ $19$ lớp & Huấn luyện riêng $10$k bước ($CE+L_1$) \\
+\quad PSFRGAN \texttt{Generator} & $45.956.995$ & $0$ & $12$ & Stage 2 sinh SR $512\times512$ điều kiện $22$ kênh & Track B: VGG-19 ($10.585.152$, đóng băng) \\
+\textbf{PSFRGAN-x4 (Tổng)} & $\mathbf{63.786.457}$ & $\mathbf{36}$ & $\mathbf{12}$ & Cả Stage 1 (\texttt{eval}) + Stage 2 ($63{,}79$ triệu tham số) & Không có Discriminator, không có EMA \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Ý nghĩa kỹ thuật từ Bảng~\ref{tab:ch2_params}:}
+(1) Dù \texttt{SPARNet-x4} nhẹ nhất về số tham số ($12{,}02$ triệu, chỉ bằng $15\%$ HiFaceGAN), độ phân giải tầng giải mã cao cộng $234$ lớp chuẩn hóa lô qua cấu trúc đồng hồ cát sâu khiến thời gian suy luận trên T4 ($57{,}3$--$74{,}6$ ms) không quá chênh lệch với \texttt{PSFRGAN-x4} ($73{,}2$--$85{,}0$ ms). (2) Trong khi đó, toàn bộ phần sinh ảnh \texttt{PSFRGenerator} ($45{,}96$ triệu tham số) không chứa bất kỳ lớp BatchNorm nào phụ thuộc kích thước lô, giúp mô hình giữ cân bằng màu/độ sáng ổn định tuyệt đối khi huấn luyện ở \texttt{batch\_size = 1} --- khác hẳn $18$ lớp \texttt{SyncBN(affine=False)} trong \texttt{HiFaceGAN-x4}.

@@ -1,0 +1,117 @@
+{
+  "architecture": "sparnet",
+  "runtime_versions": {
+    "python": "3.11.12",
+    "torch": "2.6.0",
+    "torch_full": "2.6.0+cu124",
+    "numpy": "1.26.4",
+    "pillow": "12.3.0"
+  },
+  "device": "Tesla T4",
+  "calibration_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/calibration_8",
+  "calibration_pairs_sha256": "ddf831344e51f986db8bee6fa99d9f11af54ad1fd6a113b68504e2a5817329b2",
+  "calibration_count": 8,
+  "c_min": 0.25,
+  "c_max": 0.5,
+  "target_ratio_reference": 0.35,
+  "optimizer_steps": 0,
+  "status": "OK",
+  "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+  "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+  "init_step": 25000,
+  "model_args": {
+    "min_ch": 32,
+    "max_ch": 128,
+    "res_depth": 10
+  },
+  "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+  "pass_order": [
+    "l1",
+    "pcp"
+  ],
+  "calibration_seed": 2026,
+  "batch_size": 1,
+  "amp_init_scale": 1024.0,
+  "independent_model_loads": 2,
+  "calibration_image_ids": [
+    "idx_0",
+    "idx_1",
+    "idx_2",
+    "idx_3",
+    "idx_4",
+    "idx_5",
+    "idx_6",
+    "idx_7"
+  ],
+  "state_hash_before_l1": {
+    "parameters_sha256": "bc86449da959eb7b897d9323608636837caf7112f51d5a55062f34adba7c4ec0",
+    "buffers_sha256": "e6d3ad28182ad1b320d40076a70a5b3c65e18d22015ac52098f32eb05c9ebd9d",
+    "mode_sha256": "69f8c43304e3feb9040ade1482444bb9b522ba2e68e088d0b2d237ebc08741b8",
+    "full_state_sha256": "f830a853b4e2235ad777d804d0d863795ce33ae4dbc8486eeb114b5fa7d0e5e7",
+    "num_parameters": 740,
+    "num_buffers": 702,
+    "training_flag": true
+  },
+  "state_hash_before_pcp": {
+    "parameters_sha256": "bc86449da959eb7b897d9323608636837caf7112f51d5a55062f34adba7c4ec0",
+    "buffers_sha256": "e6d3ad28182ad1b320d40076a70a5b3c65e18d22015ac52098f32eb05c9ebd9d",
+    "mode_sha256": "69f8c43304e3feb9040ade1482444bb9b522ba2e68e088d0b2d237ebc08741b8",
+    "full_state_sha256": "f830a853b4e2235ad777d804d0d863795ce33ae4dbc8486eeb114b5fa7d0e5e7",
+    "num_parameters": 740,
+    "num_buffers": 702,
+    "training_flag": true
+  },
+  "state_hash_after_l1": {
+    "parameters_sha256": "bc86449da959eb7b897d9323608636837caf7112f51d5a55062f34adba7c4ec0",
+    "buffers_sha256": "6e0690b75990ae695c54df4e6110cc260726f61cfd907eab4e681c24a0443b7e",
+    "mode_sha256": "69f8c43304e3feb9040ade1482444bb9b522ba2e68e088d0b2d237ebc08741b8",
+    "full_state_sha256": "63f0d9edaf57e21449000ceaafd35fa030a99ee5bfd3f012d9b0eacaa202f710",
+    "num_parameters": 740,
+    "num_buffers": 702,
+    "training_flag": true
+  },
+  "state_hash_after_pcp": {
+    "parameters_sha256": "bc86449da959eb7b897d9323608636837caf7112f51d5a55062f34adba7c4ec0",
+    "buffers_sha256": "6e0690b75990ae695c54df4e6110cc260726f61cfd907eab4e681c24a0443b7e",
+    "mode_sha256": "69f8c43304e3feb9040ade1482444bb9b522ba2e68e088d0b2d237ebc08741b8",
+    "full_state_sha256": "63f0d9edaf57e21449000ceaafd35fa030a99ee5bfd3f012d9b0eacaa202f710",
+    "num_parameters": 740,
+    "num_buffers": 702,
+    "training_flag": true
+  },
+  "initial_state_bit_exact": true,
+  "buffers_mutated_during_l1_forward": true,
+  "buffers_mutated_during_pcp_forward": true,
+  "mean_l1": 0.06039096415042877,
+  "mean_pcp_raw": 0.5434405580163002,
+  "per_image_l1": [
+    0.06464356184005737,
+    0.056136876344680786,
+    0.055264972150325775,
+    0.049110911786556244,
+    0.05042489990592003,
+    0.053713809698820114,
+    0.09418198466300964,
+    0.05965069681406021
+  ],
+  "per_image_pcp_raw": [
+    0.5840756297111511,
+    0.4693666100502014,
+    0.5255212783813477,
+    0.4971993565559387,
+    0.47939300537109375,
+    0.48988115787506104,
+    0.7628636360168457,
+    0.5392237901687622
+  ],
+  "grad_norm_l1": 2.3799436234589564,
+  "grad_norm_pcp": 1.5918063639410835,
+  "nonfinite_grad_l1": false,
+  "nonfinite_grad_pcp": false,
+  "lambda_min": 0.3737803286523114,
+  "lambda_max": 0.7475606573046228,
+  "lambda_ref_035": 0.5232924601132359,
+  "peak_vram_l1_gb": 1.0992,
+  "peak_vram_pcp_gb": 1.5766,
+  "peak_vram_gb": 1.5766
+}

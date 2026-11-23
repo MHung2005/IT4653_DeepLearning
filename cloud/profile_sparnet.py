@@ -24,8 +24,7 @@ def profile(max_ch: int, res_depth: int, steps: int) -> dict:
     from face_sr.sparnet import make_sparnet
 
     torch.backends.cudnn.benchmark = True
-    model = make_sparnet("/root/face_sr_project/external/Face-SPARNet",
-                         max_ch=max_ch, res_depth=res_depth).cuda().train()
+    model = make_sparnet(max_ch=max_ch, res_depth=res_depth).cuda().train()
     optimizer = torch.optim.Adam(model.parameters(), lr=2e-4)
     scaler = torch.amp.GradScaler("cuda")
     torch.cuda.reset_peak_memory_stats()

@@ -1,0 +1,757 @@
+{
+  "calibration_summary": {
+    "status": "STOPPED_EMPTY_SHARED_LAMBDA",
+    "c_min": 0.25,
+    "c_max": 0.5,
+    "shared_interval": [
+      0.3737816472023966,
+      0.2007776315733171
+    ],
+    "lambda_pcp_proposed": null,
+    "models": {
+      "sparnet": {
+        "architecture": "sparnet",
+        "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+        "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+        "init_step": 25000,
+        "model_args": {
+          "min_ch": 32,
+          "max_ch": 128,
+          "res_depth": 10
+        },
+        "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+        "runtime_versions": {
+          "python": "3.11.12",
+          "torch": "2.6.0",
+          "torch_full": "2.6.0+cu124",
+          "numpy": "1.26.4",
+          "pillow": "12.3.0"
+        },
+        "device": "Tesla T4",
+        "calibration_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/calibration_8",
+        "calibration_pairs_sha256": "ddf831344e51f986db8bee6fa99d9f11af54ad1fd6a113b68504e2a5817329b2",
+        "calibration_count": 8,
+        "c_min": 0.25,
+        "c_max": 0.5,
+        "status": "OK",
+        "mean_l1": 0.06039096415042877,
+        "mean_pcp_raw": 0.5434405580163002,
+        "per_image_l1": [
+          0.06464356184005737,
+          0.056136876344680786,
+          0.055264972150325775,
+          0.049110911786556244,
+          0.05042489990592003,
+          0.053713809698820114,
+          0.09418198466300964,
+          0.05965069681406021
+        ],
+        "per_image_pcp_raw": [
+          0.5840756297111511,
+          0.4693666100502014,
+          0.5255212783813477,
+          0.4971993565559387,
+          0.47939300537109375,
+          0.48988115787506104,
+          0.7628636360168457,
+          0.5392237901687622
+        ],
+        "grad_norm_l1": 2.3799429694914345,
+        "grad_norm_pcp": 1.5918003112942665,
+        "nonfinite_grad_l1": false,
+        "nonfinite_grad_pcp": false,
+        "lambda_min": 0.3737816472023966,
+        "lambda_max": 0.7475632944047932,
+        "peak_vram_gb": 1.5766
+      },
+      "hifacegan": {
+        "architecture": "hifacegan",
+        "checkpoint_path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+        "checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+        "init_step": 10000,
+        "model_args": {
+          "ngf": 48
+        },
+        "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+        "runtime_versions": {
+          "python": "3.11.12",
+          "torch": "2.6.0",
+          "torch_full": "2.6.0+cu124",
+          "numpy": "1.26.4",
+          "pillow": "12.3.0"
+        },
+        "device": "Tesla T4",
+        "calibration_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/calibration_8",
+        "calibration_pairs_sha256": "ddf831344e51f986db8bee6fa99d9f11af54ad1fd6a113b68504e2a5817329b2",
+        "calibration_count": 8,
+        "c_min": 0.25,
+        "c_max": 0.5,
+        "status": "OK",
+        "mean_l1": 0.07644357066601515,
+        "mean_pcp_raw": 0.5550144053995609,
+        "per_image_l1": [
+          0.0749891847372055,
+          0.07548759132623672,
+          0.09417693316936493,
+          0.07631821185350418,
+          0.05119223892688751,
+          0.06315664947032928,
+          0.10137061774730682,
+          0.07485713809728622
+        ],
+        "per_image_pcp_raw": [
+          0.573035717010498,
+          0.48854541778564453,
+          0.5696632862091064,
+          0.5288680791854858,
+          0.46835336089134216,
+          0.5058843493461609,
+          0.7542463541030884,
+          0.5515186786651611
+        ],
+        "grad_norm_l1": 0.7602280612742517,
+        "grad_norm_pcp": 0.6946062074676135,
+        "nonfinite_grad_l1": false,
+        "nonfinite_grad_pcp": false,
+        "lambda_min": 0.2736183657377183,
+        "lambda_max": 0.5472367314754366,
+        "peak_vram_gb": 3.5796,
+        "hifacegan_exp_instrumentation": {
+          "lip2d_calls": 80,
+          "other_exp_calls": 0,
+          "input_dtypes": [
+            "float16"
+          ],
+          "output_dtypes": [
+            "float32"
+          ],
+          "logit_min": 0.0,
+          "logit_max": 12.0,
+          "logit_nonfinite_elems": 0,
+          "exp_total_elems": 390070272,
+          "exp_nonfinite_elems": 0,
+          "exp_nonfinite_ratio": 0.0,
+          "exp_max_finite": 162754.796875,
+          "denom_min": 0.4447665810585022,
+          "denom_zero_elems": 0,
+          "denom_nonfinite_elems": 0,
+          "output_nonfinite_elems": 0,
+          "overflow_confirmed": false
+        }
+      },
+      "psfrgan": {
+        "architecture": "psfrgan",
+        "checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+        "checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+        "init_step": 10000,
+        "model_args": {
+          "max_ch": 1024,
+          "use_norm": "spectral_norm"
+        },
+        "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+        "fpn_checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+        "fpn_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+        "fpn_step": 10000,
+        "runtime_versions": {
+          "python": "3.11.12",
+          "torch": "2.6.0",
+          "torch_full": "2.6.0+cu124",
+          "numpy": "1.26.4",
+          "pillow": "12.3.0"
+        },
+        "device": "Tesla T4",
+        "calibration_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/calibration_8",
+        "calibration_pairs_sha256": "ddf831344e51f986db8bee6fa99d9f11af54ad1fd6a113b68504e2a5817329b2",
+        "calibration_count": 8,
+        "c_min": 0.25,
+        "c_max": 0.5,
+        "status": "OK",
+        "mean_l1": 0.0512118493206799,
+        "mean_pcp_raw": 0.5359167270362377,
+        "per_image_l1": [
+          0.04284948110580444,
+          0.03968418389558792,
+          0.05066967010498047,
+          0.04588858783245087,
+          0.040207639336586,
+          0.0485406331717968,
+          0.08903785794973373,
+          0.05281674116849899
+        ],
+        "per_image_pcp_raw": [
+          0.4969078600406647,
+          0.48002058267593384,
+          0.5449439287185669,
+          0.5012115240097046,
+          0.46520745754241943,
+          0.48446524143218994,
+          0.7812716960906982,
+          0.5333055257797241
+        ],
+        "grad_norm_l1": 0.4370659083251433,
+        "grad_norm_pcp": 1.088432772366731,
+        "nonfinite_grad_l1": false,
+        "nonfinite_grad_pcp": false,
+        "lambda_min": 0.10038881578665855,
+        "lambda_max": 0.2007776315733171,
+        "peak_vram_gb": 1.6864
+      }
+    }
+  },
+  "fpn_diagnostic_val256": {
+    "step": 10000,
+    "fpn_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+    "tiers": {
+      "mild": {
+        "pixel_accuracy": 0.8181037455797195,
+        "mean_iou": 0.4698156239272855,
+        "present_classes": 19,
+        "total_pixels": 67108864,
+        "per_class_iou": [
+          {
+            "class_id": 0,
+            "name": "background",
+            "intersection": 15938832,
+            "union": 23314834,
+            "gt_pixels": 19183123,
+            "pred_pixels": 20070543,
+            "iou": 0.6836348052059903
+          },
+          {
+            "class_id": 1,
+            "name": "skin",
+            "intersection": 14675963,
+            "union": 18704695,
+            "gt_pixels": 17235247,
+            "pred_pixels": 16145411,
+            "iou": 0.784613862990014
+          },
+          {
+            "class_id": 2,
+            "name": "nose",
+            "intersection": 966523,
+            "union": 1452156,
+            "gt_pixels": 1382190,
+            "pred_pixels": 1036489,
+            "iou": 0.6655779406620226
+          },
+          {
+            "class_id": 3,
+            "name": "eye_g",
+            "intersection": 15993,
+            "union": 132581,
+            "gt_pixels": 101786,
+            "pred_pixels": 46788,
+            "iou": 0.12062814430423666
+          },
+          {
+            "class_id": 4,
+            "name": "l_eye",
+            "intersection": 102542,
+            "union": 160496,
+            "gt_pixels": 145877,
+            "pred_pixels": 117161,
+            "iou": 0.6389068886451998
+          },
+          {
+            "class_id": 5,
+            "name": "r_eye",
+            "intersection": 102078,
+            "union": 162492,
+            "gt_pixels": 150042,
+            "pred_pixels": 114528,
+            "iou": 0.6282032346207813
+          },
+          {
+            "class_id": 6,
+            "name": "l_brow",
+            "intersection": 203745,
+            "union": 374057,
+            "gt_pixels": 291047,
+            "pred_pixels": 286755,
+            "iou": 0.544689713065121
+          },
+          {
+            "class_id": 7,
+            "name": "r_brow",
+            "intersection": 145264,
+            "union": 317627,
+            "gt_pixels": 293374,
+            "pred_pixels": 169517,
+            "iou": 0.457341472859675
+          },
+          {
+            "class_id": 8,
+            "name": "l_ear",
+            "intersection": 175281,
+            "union": 346203,
+            "gt_pixels": 288317,
+            "pred_pixels": 233167,
+            "iou": 0.5062954393809412
+          },
+          {
+            "class_id": 9,
+            "name": "r_ear",
+            "intersection": 124987,
+            "union": 316874,
+            "gt_pixels": 284117,
+            "pred_pixels": 157744,
+            "iou": 0.39443753668650633
+          },
+          {
+            "class_id": 10,
+            "name": "mouth",
+            "intersection": 152472,
+            "union": 241263,
+            "gt_pixels": 220697,
+            "pred_pixels": 173038,
+            "iou": 0.6319742355852327
+          },
+          {
+            "class_id": 11,
+            "name": "u_lip",
+            "intersection": 146453,
+            "union": 314926,
+            "gt_pixels": 292620,
+            "pred_pixels": 168759,
+            "iou": 0.4650394060826988
+          },
+          {
+            "class_id": 12,
+            "name": "l_lip",
+            "intersection": 316153,
+            "union": 528155,
+            "gt_pixels": 462890,
+            "pred_pixels": 381418,
+            "iou": 0.598598896157378
+          },
+          {
+            "class_id": 13,
+            "name": "hair",
+            "intersection": 18944576,
+            "union": 26491907,
+            "gt_pixels": 21321253,
+            "pred_pixels": 24115230,
+            "iou": 0.71510805167782
+          },
+          {
+            "class_id": 14,
+            "name": "hat",
+            "intersection": 1852,
+            "union": 406358,
+            "gt_pixels": 405364,
+            "pred_pixels": 2846,
+            "iou": 0.004557557621604595
+          },
+          {
+            "class_id": 15,
+            "name": "ear_r",
+            "intersection": 28560,
+            "union": 226275,
+            "gt_pixels": 196911,
+            "pred_pixels": 57924,
+            "iou": 0.12621809744779583
+          },
+          {
+            "class_id": 16,
+            "name": "neck_l",
+            "intersection": 0,
+            "union": 9117,
+            "gt_pixels": 9117,
+            "pred_pixels": 0,
+            "iou": 0.0
+          },
+          {
+            "class_id": 17,
+            "name": "neck",
+            "intersection": 1968020,
+            "union": 3136361,
+            "gt_pixels": 2683531,
+            "pred_pixels": 2420850,
+            "iou": 0.6274851651324577
+          },
+          {
+            "class_id": 18,
+            "name": "cloth",
+            "intersection": 892719,
+            "union": 2679338,
+            "gt_pixels": 2161361,
+            "pred_pixels": 1410696,
+            "iou": 0.3331864064929471
+          }
+        ],
+        "pairs_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/val256_mild",
+        "pairs_csv_sha256": "8a5ddb1aa2be450565db51e8c9f1bd23c86dc05bbd916b24a5a51172f582900e",
+        "tier": "mild",
+        "count": 256
+      },
+      "medium": {
+        "pixel_accuracy": 0.7717627137899399,
+        "mean_iou": 0.40532888906874903,
+        "present_classes": 19,
+        "total_pixels": 67108864,
+        "per_class_iou": [
+          {
+            "class_id": 0,
+            "name": "background",
+            "intersection": 15547872,
+            "union": 25888068,
+            "gt_pixels": 19183123,
+            "pred_pixels": 22252817,
+            "iou": 0.6005806227023198
+          },
+          {
+            "class_id": 1,
+            "name": "skin",
+            "intersection": 13341109,
+            "union": 18683715,
+            "gt_pixels": 17235247,
+            "pred_pixels": 14789577,
+            "iou": 0.7140501233293272
+          },
+          {
+            "class_id": 2,
+            "name": "nose",
+            "intersection": 789311,
+            "union": 1429055,
+            "gt_pixels": 1382190,
+            "pred_pixels": 836176,
+            "iou": 0.5523307360458485
+          },
+          {
+            "class_id": 3,
+            "name": "eye_g",
+            "intersection": 16305,
+            "union": 120782,
+            "gt_pixels": 101786,
+            "pred_pixels": 35301,
+            "iou": 0.1349952807537547
+          },
+          {
+            "class_id": 4,
+            "name": "l_eye",
+            "intersection": 78584,
+            "union": 152651,
+            "gt_pixels": 145877,
+            "pred_pixels": 85358,
+            "iou": 0.5147951864055919
+          },
+          {
+            "class_id": 5,
+            "name": "r_eye",
+            "intersection": 78156,
+            "union": 156030,
+            "gt_pixels": 150042,
+            "pred_pixels": 84144,
+            "iou": 0.500903672370698
+          },
+          {
+            "class_id": 6,
+            "name": "l_brow",
+            "intersection": 174237,
+            "union": 348659,
+            "gt_pixels": 291047,
+            "pred_pixels": 231849,
+            "iou": 0.49973469779928237
+          },
+          {
+            "class_id": 7,
+            "name": "r_brow",
+            "intersection": 111963,
+            "union": 307207,
+            "gt_pixels": 293374,
+            "pred_pixels": 125796,
+            "iou": 0.3644545859957618
+          },
+          {
+            "class_id": 8,
+            "name": "l_ear",
+            "intersection": 153307,
+            "union": 339093,
+            "gt_pixels": 288317,
+            "pred_pixels": 204083,
+            "iou": 0.45210900844311147
+          },
+          {
+            "class_id": 9,
+            "name": "r_ear",
+            "intersection": 86355,
+            "union": 303776,
+            "gt_pixels": 284117,
+            "pred_pixels": 106014,
+            "iou": 0.284271963552091
+          },
+          {
+            "class_id": 10,
+            "name": "mouth",
+            "intersection": 131810,
+            "union": 240458,
+            "gt_pixels": 220697,
+            "pred_pixels": 151571,
+            "iou": 0.548162257026175
+          },
+          {
+            "class_id": 11,
+            "name": "u_lip",
+            "intersection": 123819,
+            "union": 312079,
+            "gt_pixels": 292620,
+            "pred_pixels": 143278,
+            "iou": 0.39675530875195064
+          },
+          {
+            "class_id": 12,
+            "name": "l_lip",
+            "intersection": 271109,
+            "union": 522835,
+            "gt_pixels": 462890,
+            "pred_pixels": 331054,
+            "iou": 0.5185364407509061
+          },
+          {
+            "class_id": 13,
+            "name": "hair",
+            "intersection": 18301359,
+            "union": 27344208,
+            "gt_pixels": 21321253,
+            "pred_pixels": 24324314,
+            "iou": 0.6692956329179474
+          },
+          {
+            "class_id": 14,
+            "name": "hat",
+            "intersection": 2335,
+            "union": 406168,
+            "gt_pixels": 405364,
+            "pred_pixels": 3139,
+            "iou": 0.005748852691497114
+          },
+          {
+            "class_id": 15,
+            "name": "ear_r",
+            "intersection": 11841,
+            "union": 203371,
+            "gt_pixels": 196911,
+            "pred_pixels": 18301,
+            "iou": 0.058223640538719874
+          },
+          {
+            "class_id": 16,
+            "name": "neck_l",
+            "intersection": 0,
+            "union": 9117,
+            "gt_pixels": 9117,
+            "pred_pixels": 0,
+            "iou": 0.0
+          },
+          {
+            "class_id": 17,
+            "name": "neck",
+            "intersection": 1783085,
+            "union": 3063814,
+            "gt_pixels": 2683531,
+            "pred_pixels": 2163368,
+            "iou": 0.5819821307690349
+          },
+          {
+            "class_id": 18,
+            "name": "cloth",
+            "intersection": 789562,
+            "union": 2594523,
+            "gt_pixels": 2161361,
+            "pred_pixels": 1222724,
+            "iou": 0.3043187514622148
+          }
+        ],
+        "pairs_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/val256_medium",
+        "pairs_csv_sha256": "edbc6f6645779b07dbc22c733fd73fa4b3a0368802f94f4aff2de73214512a95",
+        "tier": "medium",
+        "count": 256
+      },
+      "severe": {
+        "pixel_accuracy": 0.6564718931913376,
+        "mean_iou": 0.2709363834364639,
+        "present_classes": 19,
+        "total_pixels": 67108864,
+        "per_class_iou": [
+          {
+            "class_id": 0,
+            "name": "background",
+            "intersection": 13946178,
+            "union": 30870384,
+            "gt_pixels": 19183123,
+            "pred_pixels": 25633439,
+            "iou": 0.4517656145773891
+          },
+          {
+            "class_id": 1,
+            "name": "skin",
+            "intersection": 9581740,
+            "union": 18436580,
+            "gt_pixels": 17235247,
+            "pred_pixels": 10783073,
+            "iou": 0.5197135260444182
+          },
+          {
+            "class_id": 2,
+            "name": "nose",
+            "intersection": 467124,
+            "union": 1398514,
+            "gt_pixels": 1382190,
+            "pred_pixels": 483448,
+            "iou": 0.3340145325681402
+          },
+          {
+            "class_id": 3,
+            "name": "eye_g",
+            "intersection": 6926,
+            "union": 110627,
+            "gt_pixels": 101786,
+            "pred_pixels": 15767,
+            "iou": 0.0626067777305721
+          },
+          {
+            "class_id": 4,
+            "name": "l_eye",
+            "intersection": 41377,
+            "union": 148057,
+            "gt_pixels": 145877,
+            "pred_pixels": 43557,
+            "iou": 0.2794666918821805
+          },
+          {
+            "class_id": 5,
+            "name": "r_eye",
+            "intersection": 41269,
+            "union": 151702,
+            "gt_pixels": 150042,
+            "pred_pixels": 42929,
+            "iou": 0.2720399203701995
+          },
+          {
+            "class_id": 6,
+            "name": "l_brow",
+            "intersection": 110299,
+            "union": 324650,
+            "gt_pixels": 291047,
+            "pred_pixels": 143902,
+            "iou": 0.3397474202987833
+          },
+          {
+            "class_id": 7,
+            "name": "r_brow",
+            "intersection": 54543,
+            "union": 299497,
+            "gt_pixels": 293374,
+            "pred_pixels": 60666,
+            "iou": 0.1821153467313529
+          },
+          {
+            "class_id": 8,
+            "name": "l_ear",
+            "intersection": 101934,
+            "union": 332271,
+            "gt_pixels": 288317,
+            "pred_pixels": 145888,
+            "iou": 0.30677970692597306
+          },
+          {
+            "class_id": 9,
+            "name": "r_ear",
+            "intersection": 41963,
+            "union": 295652,
+            "gt_pixels": 284117,
+            "pred_pixels": 53498,
+            "iou": 0.14193375996103527
+          },
+          {
+            "class_id": 10,
+            "name": "mouth",
+            "intersection": 87000,
+            "union": 236356,
+            "gt_pixels": 220697,
+            "pred_pixels": 102659,
+            "iou": 0.36808881517710573
+          },
+          {
+            "class_id": 11,
+            "name": "u_lip",
+            "intersection": 76242,
+            "union": 305585,
+            "gt_pixels": 292620,
+            "pred_pixels": 89207,
+            "iou": 0.24949523045961025
+          },
+          {
+            "class_id": 12,
+            "name": "l_lip",
+            "intersection": 181956,
+            "union": 504777,
+            "gt_pixels": 462890,
+            "pred_pixels": 223843,
+            "iou": 0.360468087888315
+          },
+          {
+            "class_id": 13,
+            "name": "hair",
+            "intersection": 17443956,
+            "union": 30736829,
+            "gt_pixels": 21321253,
+            "pred_pixels": 26859532,
+            "iou": 0.5675262077294961
+          },
+          {
+            "class_id": 14,
+            "name": "hat",
+            "intersection": 3030,
+            "union": 405759,
+            "gt_pixels": 405364,
+            "pred_pixels": 3425,
+            "iou": 0.0074674868579624855
+          },
+          {
+            "class_id": 15,
+            "name": "ear_r",
+            "intersection": 6537,
+            "union": 205031,
+            "gt_pixels": 196911,
+            "pred_pixels": 14657,
+            "iou": 0.0318829835488292
+          },
+          {
+            "class_id": 16,
+            "name": "neck_l",
+            "intersection": 0,
+            "union": 9117,
+            "gt_pixels": 9117,
+            "pred_pixels": 0,
+            "iou": 0.0
+          },
+          {
+            "class_id": 17,
+            "name": "neck",
+            "intersection": 1295245,
+            "union": 2931130,
+            "gt_pixels": 2683531,
+            "pred_pixels": 1542844,
+            "iou": 0.4418927171432178
+          },
+          {
+            "class_id": 18,
+            "name": "cloth",
+            "intersection": 567764,
+            "union": 2460127,
+            "gt_pixels": 2161361,
+            "pred_pixels": 866530,
+            "iou": 0.2307864593982343
+          }
+        ],
+        "pairs_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/val256_severe",
+        "pairs_csv_sha256": "4c589c3549d42a82b6176c5ac88f12b75caf56e3859432cf822390afe32fb959",
+        "tier": "severe",
+        "count": 256
+      }
+    }
+  },
+  "probes": {}
+}

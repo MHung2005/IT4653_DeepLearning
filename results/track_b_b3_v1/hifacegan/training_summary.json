@@ -1,0 +1,134 @@
+{
+  "architecture": "hifacegan",
+  "phase": "B3_fine_tuning",
+  "status": "COMPLETED",
+  "halt_reason": null,
+  "adaptation_steps_completed": 25000,
+  "optimizer_steps_completed": 25000,
+  "total_skips": 5,
+  "target_steps": 25000,
+  "device": "NVIDIA L4",
+  "runtime_versions": {
+    "python": "3.11.12",
+    "torch": "2.6.0",
+    "torch_full": "2.6.0+cu124",
+    "numpy": "1.26.4",
+    "pillow": "12.3.0"
+  },
+  "init_track_a_step": 10000,
+  "track_a_checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+  "lambda_pcp": 0.38304681871216395,
+  "lr": 5e-05,
+  "best_candidate": {
+    "adaptation_step": 25000,
+    "step": 25000,
+    "tag": "step025000",
+    "is_step0_baseline": false,
+    "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/best.pt",
+    "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/val_step_025000.json",
+    "val_json_sha256": "16ea74da13012a5feaacb3b59f8043ee580529f5bd528cbe5d0272a68296253a",
+    "macro_mean_lpips": 0.4482662637989658,
+    "macro_mean_psnr_rgb": 19.318848385919036,
+    "macro_mean_ssim_rgb": 0.6754644234509518,
+    "per_tier_means": {
+      "val256_mild": {
+        "psnr_rgb": 19.591373601762058,
+        "ssim_rgb": 0.7033630424411967,
+        "lpips": 0.38939472212223336
+      },
+      "val256_medium": {
+        "psnr_rgb": 19.35892401028471,
+        "ssim_rgb": 0.6770973218372092,
+        "lpips": 0.4450501756509766
+      },
+      "val256_severe": {
+        "psnr_rgb": 19.006247545710337,
+        "ssim_rgb": 0.6459329060744494,
+        "lpips": 0.5103538936236873
+      }
+    },
+    "selection_decision_vs_best": {
+      "defeated_best": true,
+      "reason": "strict_improvement",
+      "compared_against_best_step": 21000,
+      "compared_against_best_score": 0.4549392220797017,
+      "score_diff": -0.006672958280735941
+    },
+    "checkpoint_retained": true,
+    "checkpoint_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98"
+  },
+  "step0_baseline": {
+    "adaptation_step": 0,
+    "step": 0,
+    "tag": "step000000_baseline",
+    "is_step0_baseline": true,
+    "checkpoint_path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+    "checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+    "init_track_a_step": 10000,
+    "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+    "fpn_checkpoint": null,
+    "fpn_checkpoint_sha256": null,
+    "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/hifacegan/step000000_val.json",
+    "val_json_sha256": "395654097a26b870d88940010f344c15139bf1c5ab8918962cba45d4fcde0841",
+    "macro_mean_lpips": 0.512732802114139,
+    "macro_mean_psnr_rgb": 19.05991069601876,
+    "macro_mean_ssim_rgb": 0.6575126456251988,
+    "per_tier_means": {
+      "val256_mild": {
+        "psnr_rgb": 19.447388028211975,
+        "ssim_rgb": 0.7119460584362969,
+        "lpips": 0.39501820388250053
+      },
+      "val256_medium": {
+        "psnr_rgb": 19.09918855088909,
+        "ssim_rgb": 0.6581967325182632,
+        "lpips": 0.5185744547052309
+      },
+      "val256_severe": {
+        "psnr_rgb": 18.63315550895522,
+        "ssim_rgb": 0.6023951459210366,
+        "lpips": 0.6246057477546856
+      }
+    }
+  },
+  "num_candidates_registered": 26,
+  "best_checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/best.pt",
+  "best_checkpoint_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+  "latest_checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/latest.pt",
+  "latest_checkpoint_sha256": "2895e86b746843d3ddefe4ed0c3f164afcc7f5de692e89c059c27592168ce45f",
+  "total_wall_seconds": 7360.16,
+  "total_wall_hours": 2.0445,
+  "average_step_seconds": 0.3227,
+  "median_step_seconds": 0.322,
+  "hifacegan_lip2d_monitor": {
+    "lip2d_calls": 104055,
+    "other_exp_calls": 9216,
+    "input_dtypes": [
+      "float16",
+      "float32"
+    ],
+    "output_dtypes": [
+      "float32"
+    ],
+    "logit_min": 0.0,
+    "logit_max": 12.0,
+    "logit_nonfinite_elems": 0,
+    "exp_total_elems": 507359526912,
+    "exp_nonfinite_elems": 0,
+    "exp_nonfinite_ratio": 0.0,
+    "exp_max_finite": 162754.796875,
+    "denom_min": 0.4444499611854553,
+    "denom_zero_elems": 0,
+    "denom_nonfinite_elems": 0,
+    "output_nonfinite_elems": 0,
+    "overflow_confirmed": false
+  },
+  "psfrgan_fpn_verification": null,
+  "guardrails": {
+    "test_inference": 0,
+    "test_metrics": 0,
+    "test_visuals": 0,
+    "ffhq_used": false,
+    "gan_discriminator_used": false
+  }
+}

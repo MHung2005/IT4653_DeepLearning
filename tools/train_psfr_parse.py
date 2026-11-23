@@ -120,7 +120,7 @@ def main() -> None:
     parser.add_argument("--masks-root", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
     parser.add_argument("--sources", type=Path, default=Path("data/sources.json"))
-    parser.add_argument("--upstream", type=Path, default=Path("external/PSFRGAN"))
+    parser.add_argument("--upstream", type=Path, help="Deprecated; model code is bundled in face_sr.models")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-steps", type=int, required=True)
     parser.add_argument("--batch-size", type=int, default=1)

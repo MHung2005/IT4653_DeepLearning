@@ -1,0 +1,55 @@
+{
+  "architecture": "sparnet",
+  "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+  "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+  "init_step": 25000,
+  "model_args": {
+    "min_ch": 32,
+    "max_ch": 128,
+    "res_depth": 10
+  },
+  "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+  "runtime_versions": {
+    "python": "3.11.12",
+    "torch": "2.6.0",
+    "torch_full": "2.6.0+cu124",
+    "numpy": "1.26.4",
+    "pillow": "12.3.0"
+  },
+  "device": "Tesla T4",
+  "calibration_dir": "/runs/deep_learning_face_sr/track_b_b1_v1/benchmarks/calibration_8",
+  "calibration_pairs_sha256": "ddf831344e51f986db8bee6fa99d9f11af54ad1fd6a113b68504e2a5817329b2",
+  "calibration_count": 8,
+  "c_min": 0.25,
+  "c_max": 0.5,
+  "status": "OK",
+  "mean_l1": 0.06039096415042877,
+  "mean_pcp_raw": 0.5434405580163002,
+  "per_image_l1": [
+    0.06464356184005737,
+    0.056136876344680786,
+    0.055264972150325775,
+    0.049110911786556244,
+    0.05042489990592003,
+    0.053713809698820114,
+    0.09418198466300964,
+    0.05965069681406021
+  ],
+  "per_image_pcp_raw": [
+    0.5840756297111511,
+    0.4693666100502014,
+    0.5255212783813477,
+    0.4971993565559387,
+    0.47939300537109375,
+    0.48988115787506104,
+    0.7628636360168457,
+    0.5392237901687622
+  ],
+  "grad_norm_l1": 2.3799429694914345,
+  "grad_norm_pcp": 1.5918003112942665,
+  "nonfinite_grad_l1": false,
+  "nonfinite_grad_pcp": false,
+  "lambda_min": 0.3737816472023966,
+  "lambda_max": 0.7475632944047932,
+  "peak_vram_gb": 1.5766
+}

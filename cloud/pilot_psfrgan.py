@@ -116,7 +116,6 @@ def pilot() -> dict:
             "--pairs", str(benchmark),
             "--method", "psfrgan",
             "--checkpoint", str(gen_output / "latest.pt"),
-            "--upstream", "external/PSFRGAN",
             "--max-samples", "16",
             "--output", str(eval_csv),
             "--samples-dir", str(gen_output / "samples_pilot"),

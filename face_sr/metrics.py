@@ -35,6 +35,40 @@ def ssim_rgb(pred: torch.Tensor, target: torch.Tensor, crop: int = 4) -> float:
     return score.mean().item()
 
 
+def dark_brightness_metrics(pred_01: torch.Tensor, hr_01: torch.Tensor) -> dict[str, float]:
+    """Measure luma error globally and on two masks defined by the HR image.
+
+    Inputs are single CHW RGB images in [0, 1]. If there are no pixels below
+    the absolute dark threshold, that mask's means are NaN. The p20 mask
+    includes ties at the 20th percentile.
+    """
+    y_pred = 0.299 * pred_01[0] + 0.587 * pred_01[1] + 0.114 * pred_01[2]
+    y_hr = 0.299 * hr_01[0] + 0.587 * hr_01[1] + 0.114 * hr_01[2]
+    diff = y_pred - y_hr
+    dark = y_hr < 0.20
+    p20 = y_hr <= torch.quantile(y_hr.flatten(), 0.20)
+    dark_error = diff[dark]
+    dark_mean = dark_error.mean().item()
+    dark_abs = dark_error.abs().mean().item()
+    p20_mean = diff[p20].mean().item()
+    p20_abs = diff[p20].abs().mean().item()
+    return {
+        "global_dy": diff.mean().item(),
+        "global_abs_dy": diff.abs().mean().item(),
+        "dark_lt02_frac": dark.float().mean().item(),
+        "dark_lt02_dy": dark_mean,
+        "dark_lt02_dy_255": dark_mean * 255,
+        "dark_lt02_abs_dy": dark_abs,
+        "dark_lt02_abs_dy_255": dark_abs * 255,
+        "dark_lt02_pred_mean": y_pred[dark].mean().item(),
+        "dark_lt02_hr_mean": y_hr[dark].mean().item(),
+        "dark_p20_dy": p20_mean,
+        "dark_p20_dy_255": p20_mean * 255,
+        "dark_p20_abs_dy": p20_abs,
+        "dark_p20_abs_dy_255": p20_abs * 255,
+    }
+
+
 class LPIPSMetric:
     """Full-image LPIPS perceptual distance wrapper for [0, 1] RGB tensors."""
 

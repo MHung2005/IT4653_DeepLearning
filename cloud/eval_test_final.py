@@ -189,9 +189,9 @@ def run_final_test() -> dict:
 
     methods = (
         ("bicubic", None, None, "bicubic_test2824.csv"),
-        ("sparnet", SPARNET_CKPT, "external/Face-SPARNet", "sparnet_step25000_test2824.csv"),
-        ("hifacegan", HIFACE_CKPT, "external/Face-Renovation", "hifacegan_step10000_test2824.csv"),
-        ("psfrgan", PSFRGAN_CKPT, "external/PSFRGAN", "psfrgan_step10000_test2824.csv"),
+        ("sparnet", SPARNET_CKPT, None, "sparnet_step25000_test2824.csv"),
+        ("hifacegan", HIFACE_CKPT, None, "hifacegan_step10000_test2824.csv"),
+        ("psfrgan", PSFRGAN_CKPT, None, "psfrgan_step10000_test2824.csv"),
     )
 
     try:
@@ -219,8 +219,6 @@ def run_final_test() -> dict:
                 ]
                 if ckpt_path is not None:
                     cmd.extend(["--checkpoint", ckpt_path])
-                if upstream is not None:
-                    cmd.extend(["--upstream", upstream])
                 run(*cmd)
                 runs_volume.commit()
             summaries[method] = json.loads(out_json.read_text(encoding="utf-8"))

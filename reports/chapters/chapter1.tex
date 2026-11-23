@@ -1,0 +1,78 @@
+\chapter{Tổng quan và phát biểu bài toán}
+\label{ch:overview}
+
+\section{Động lực thực tế và mục tiêu của đề tài}
+\label{sec:motivation}
+
+Trong nhiều hệ thống thị giác máy tính thực tiễn như giám sát an ninh, hội nghị truyền hình băng thông thấp, phục dựng ảnh tư liệu cũ hay cắt vùng mặt từ cảnh rộng, ảnh khuôn mặt thu được thường có kích thước nhỏ, mờ nhòe do lệch tiêu cự hoặc chuyển động, nhiễm nhiễu cảm biến và xuất hiện khối vuông do nén JPEG. Khi phóng to bằng các phép nội suy cổ điển như láng giềng gần (\emph{Nearest Neighbor}) hay nội suy bậc ba (\emph{Bicubic}), ảnh trở nên mờ mịn ở vùng lông mày, mi mắt, khóe miệng và ranh giới tóc, khiến cả con người lẫn các bộ nhận diện phía sau khó đọc được cấu trúc khuôn mặt.
+
+Đề tài này giải quyết bài toán \textbf{siêu phân giải khuôn mặt} (\emph{Face Super-Resolution} --- Face-SR) với thiết lập cụ thể của dự án \texttt{deep\_learning\_face\_sr}: phục hồi ảnh khuôn mặt từ đầu vào độ phân giải thấp $128\times128$ điểm ảnh lên ảnh đầu ra $512\times512$ điểm ảnh (hệ số phóng đại $\times 4$ theo mỗi chiều). Thay vì chỉ đánh giá một mạng tích chập đơn lẻ trên suy giảm Bicubic lý tưởng, nhóm đặt mục tiêu xây dựng một quy trình so sánh kiểm soát chặt chẽ giữa mốc nội suy \textbf{Bicubic} và ba kiến trúc chuyên biệt cho ảnh mặt có cơ chế điều hướng khác nhau: \textbf{SPARNet-x4} (chú ý không gian qua mạng đồng hồ cát), \textbf{HiFaceGAN-x4} (nén--bổ sung đa tầng dùng SPADE), và \textbf{PSFRGAN-x4} (dùng tiên nghiệm bản đồ phân vùng khuôn mặt $19$ lớp từ \texttt{ParseNet} kết hợp điều biến SPADE), trên cả điều kiện sạch (\textbf{Track A}) và chuỗi suy giảm tổng hợp nhiều chặng (\textbf{Track B}).
+
+Đối tượng xử lý đầu vào và đầu ra được khóa thống nhất trong toàn bộ mã nguồn:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Đầu vào ($I_{\text{LR}}$):} Ảnh RGB 3 kênh kích thước cố định $128\times128\times3$ ($16.384$ điểm ảnh, tương đương $49.152$ giá trị vô hướng), khi đưa vào mô hình được chuẩn hóa tuyến tính từ kiểu nguyên không dấu $8$-bit $[0, 255]$ về khoảng số thực $[-1, 1]$ theo công thức $x = \text{pixel}/127{,}5 - 1$.
+  \item \textbf{Đầu ra ($I_{\text{SR}}$):} Ảnh RGB 3 kênh kích thước $512\times512\times3$ ($262.144$ điểm ảnh, $786.432$ giá trị vô hướng), xuất ra trên dải $[-1, 1]$ và được kẹp biên (\emph{clamp}) về $[0, 1]$ trước khi lượng tử hóa $8$-bit và tính toán các chỉ số đánh giá.
+\end{itemize}
+
+\section{Phát biểu bài toán, khái niệm và tính đặt không chỉnh}
+\label{sec:problem_formulation}
+
+Cho ảnh chuẩn độ phân giải cao (\emph{High-Resolution} --- HR) $I_{\text{HR}} \in \mathbb{R}^{3\times H \times W}$ với $H=W=512$ và ảnh quan sát độ phân giải thấp (\emph{Low-Resolution} --- LR) $I_{\text{LR}} \in \mathbb{R}^{3\times h \times w}$ với $h=w=128$. Hệ số phóng đại không gian (\emph{upscale factor}) là $r = H/h = W/w = 4$, kéo theo tổng số điểm ảnh đầu ra tăng $r^2 = 16$ lần so với đầu vào. Quá trình hình thành ảnh LR được mô hình hóa thông qua toán tử suy giảm (\emph{degradation operator}) $\mathcal{D}(\cdot\,;\,\phi)$ tham số hóa bởi $\phi$:
+\begin{equation}
+  I_{\text{LR}} = \mathcal{D}(I_{\text{HR}}; \phi),
+  \label{eq:degradation_general}
+\end{equation}
+trong đó:
+\begin{itemize}[leftmargin=1.5em]
+  \item Ở \textbf{Track A} (suy giảm sạch), $\mathcal{D}$ chỉ là phép thu nhỏ \texttt{Pillow} \texttt{Image.Resampling.BICUBIC} từ $512\times512$ xuống $128\times128$ ($\phi$ xác định duy nhất, không có nhiễu hay nén mất mát).
+  \item Ở \textbf{Track B} (suy giảm tổng hợp \texttt{track\_b\_v1}), $\mathcal{D}$ là hợp thành tuần tự 5 chặng gồm làm mờ Gaussian đẳng hướng, làm mờ chuyển động tuyến tính, hạ cỡ qua độ phân giải trung gian bằng bộ lọc ngẫu nhiên, cộng nhiễu Gaussian và nén JPEG lấy mẫu sắc độ 4:2:0; vector tham số $\phi$ được sinh xác định từ bộ sinh số ngẫu nhiên \texttt{PCG64} theo từng ảnh và từng mức độ \emph{clean / mild / medium / severe}.
+\end{itemize}
+
+Mục tiêu của bài toán siêu phân giải là tìm ánh xạ ngược $G_\theta: \mathbb{R}^{3\times 128\times 128} \rightarrow \mathbb{R}^{3\times 512\times 512}$ sao cho ảnh tái tạo (\emph{Super-Resolution} --- SR) $\hat{I}_{\text{SR}} = G_\theta(I_{\text{LR}})$ khôi phục tối đa cấu trúc trung thực và chất lượng tri giác so với $I_{\text{HR}}$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{ch1_problem_scale.png}
+  \caption[Minh họa bài toán $128\times128 \rightarrow 512\times512$ ($\times 4$) trên mẫu \texttt{15535}]{Minh họa tỷ lệ phóng đại $128\times128 \rightarrow 512\times512$ ($\times 4$) trên mẫu kiểm tra \texttt{test\_medium} (\texttt{celebamask\_hq:15535}). Ảnh LR $128\times128$ ($16.384$ điểm ảnh, phóng láng giềng gần để quan sát lưới pixel) bị nhòe và nhiễu khối; nội suy Bicubic làm trơn cạnh mắt và mí trên; PSFRGAN-x4 (Track B B3) khôi phục đường viền mắt--lông mày rõ hơn nhưng vẫn mịn hơn lỗ chân lông và sợi tóc thật ở ảnh HR gốc ($262.144$ điểm ảnh).}
+  \label{fig:ch1_problem_scale}
+\end{figure}
+
+\subsection*{Vì sao bài toán là đặt không chỉnh (\emph{ill-posed})?}
+Phương trình~\eqref{eq:degradation_general} là phép chiếu nhiều--một (\emph{many-to-one}): khi nén không gian xuống $1/16$ số điểm ảnh kết hợp lọc thông thấp (làm mờ Gaussian/motion, nội suy) và lượng tử hóa mất mát (làm tròn \texttt{uint8}, nén khối $8\times8$ JPEG), vô số thành phần tần số cao bị triệt tiêu hoàn toàn khỏi không gian ảnh LR. Khi đó, tồn tại vô hạn ảnh khuôn mặt $I_{\text{HR}}^{(1)}, I_{\text{HR}}^{(2)}, \dots$ khác nhau về lỗ chân lông, hướng sợi tóc, răng hay kết cấu tròng mắt nhưng đều thỏa mãn $\mathcal{D}(I_{\text{HR}}^{(k)}; \phi) \approx I_{\text{LR}}$. Một mô hình $G_\theta$ chỉ nhìn thấy $I_{\text{LR}}$ không có cách nào suy ra duy nhất giá trị thật đã bị mất; mọi phép tái tạo tần số cao thực chất đều là suy luận xác suất dựa trên tri thức học được từ tập huấn luyện (\emph{data prior}).
+
+\subsection*{Đánh đổi tri giác--méo dạng (\emph{Perception--Distortion Trade-off}) và rủi ro sai lệch danh tính}
+Theo kết quả lý thuyết của Blau và Michaeli~\cite{blau2018}, không tồn tại bộ ước lượng nào vừa tối thiểu hóa tuyệt đối sai số theo từng điểm ảnh (\emph{distortion} như MSE/$L_1$, gắn liền với PSNR/SSIM), vừa đưa phân bố ảnh đầu ra khớp hoàn toàn phân bố ảnh tự nhiên sắc nét (\emph{perceptual quality}, phản ánh phần nào qua LPIPS hay đánh giá bằng mắt). Cụ thể:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Một mạng tối ưu thuần $L_1$ hoặc $L_2$ có xu hướng xuất ra giá trị trung bình/trung vị có điều kiện trên tập các nghiệm HR hợp lệ $\mathbb{E}[I_{\text{HR}} \mid I_{\text{LR}}]$, làm biên cạnh sạch hơn Bicubic ở một số ca nhưng đồng thời làm trơn bề mặt da và tóc nếu không đủ năng lực biểu diễn.
+  \item Ngược lại, khi đưa thêm mất mát tri giác (như đặc trưng VGG-19 trong Track B) hoặc dùng các khối điều biến phi tuyến sâu, mạng tạo ra kết cấu vi mô trông \emph{sắc nét hơn} về mặt thị giác (giảm LPIPS), nhưng lại có thể tạo (\emph{hallucinate}) nếp nhăn giả, lệch màu tròng mắt, biến dạng gọng kính hoặc làm lệch cân bằng sáng toàn cục---khiến chỉ số PSNR/SSIM giảm mạnh hoặc làm sai lệch đặc điểm danh tính khuôn mặt so với $I_{\text{HR}}$ gốc. Trong Chương~\ref{ch:results}, hiện tượng này được quan sát trực tiếp trên cả SPARNet (PSNR giảm nhẹ dưới Bicubic ở ảnh sạch/nhẹ dù LPIPS tốt hơn rõ rệt) lẫn HiFaceGAN (lệch thống kê BatchNorm làm lệch độ sáng vùng tối nặng dù biên mắt nhìn nét hơn ở vùng mặt sáng).
+\end{enumerate}
+
+\section{Các câu hỏi thí nghiệm, phạm vi và đóng góp của nhóm}
+\label{sec:rqs}
+
+Để lý giải rõ hành vi của từng kiến trúc dưới cùng một quy chuẩn kỹ thuật, báo cáo xoay quanh bốn câu hỏi thực nghiệm sau:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{RQ1 (Hiệu năng trên suy giảm sạch vs tổng hợp):} Trên dữ liệu khuôn mặt $128\rightarrow 512$, khi giữ công thức mất mát tái tạo và kiểm soát \texttt{batch\_size = 1} không dùng GAN, kiến trúc chú ý không gian (\textbf{SPARNet}), kiến trúc nén--bổ sung SPADE (\textbf{HiFaceGAN}), và kiến trúc dùng bản đồ phân vùng ngữ nghĩa mặt (\textbf{PSFRGAN}) thể hiện ra sao trên suy giảm Bicubic sạch (Track A) và suy giảm phức hợp 5 chặng (Track B)?
+  \item \textbf{RQ2 (Khả năng thích nghi sau fine-tune Track B):} Việc chuyển đổi trọng số từ Track A sang tinh chỉnh với mất mát $L_1 + \lambda_{\text{pcp}} \mathcal{L}_{\text{VGG19}}$ trên chuỗi suy giảm \texttt{track\_b\_v1} (giai đoạn B3) giúp thu hẹp mức sụt giảm zero-shot (B2) ở từng mức \emph{mild / medium / severe} tới mức nào?
+  \item \textbf{RQ3 (Cơ chế nội tại quyết định độ ổn định):} Nguyên nhân kiến trúc nào giúp PSFRGAN vượt trội rõ rệt cả về chỉ số pixel lẫn tri giác, trong khi HiFaceGAN sụt giảm nghiêm trọng ($-11{,}19$ dB trên Track A và $-8{,}28$ dB trên Track B B4) dù có nhiều tham số nhất ($79{,}87$ triệu)?
+  \item \textbf{RQ4 (Độ tin cậy khi suy luận trực tiếp trên ảnh người dùng):} Hệ thống demo cần ràng buộc kích thước, tiền xử lý và tách bạch chế độ đánh giá thế nào để người dùng không hiểu nhầm chất lượng phục hồi trên ảnh LR thật (không có HR đối chiếu)?
+\end{enumerate}
+
+\subsection*{Phạm vi và giới hạn chủ động}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Giới hạn nguồn dữ liệu:} Toàn bộ huấn luyện, validation và test chỉ sử dụng CelebAMask-HQ ($30.000$ ảnh $1024\times1024$ được thu về $512\times512$). Bộ FFHQ ($70.000$ ảnh) được hỗ trợ trong cấu trúc manifest nhưng \textbf{không} được sử dụng trong bất kỳ lần chạy nào của dự án; mọi chia tách \emph{train/val/test} chỉ đảm bảo tách theo mã ảnh (\emph{image-level split}), \textbf{chưa xác minh được} có tách tuyệt đối theo danh tính cá nhân hay không.
+  \item \textbf{Giới hạn hàm mất mát:} Để kiểm soát chi phí GPU đơn lẻ (T4/L4) và tránh hiện tượng sụp đổ mode hoặc bất ổn hội tụ khi \texttt{batch\_size = 1}, nhóm chủ động không huấn luyện bộ phân biệt GAN, không dùng mất mát đối nghịch và không duy trì bản sao EMA; các tên gọi ``HiFaceGAN'' và ``PSFRGAN'' trong báo cáo phản ánh kiến trúc bộ sinh từ mã nguồn gốc tương ứng.
+  \item \textbf{Giới hạn kiểm chứng ngoài phòng thí nghiệm:} Chưa có tập cặp LR--HR chụp thực tế từ hai cảm biến hoặc hai tiêu cự song song; mọi kết quả định lượng ngoài bộ test tổng hợp \texttt{CelebAMask-HQ} đều được ghi nhận rõ là \emph{chưa đo}.
+\end{itemize}
+
+\subsection*{Đóng góp thực tế của nhóm}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Chuẩn hóa hoàn chỉnh bộ bao bọc (\emph{adapter}), giao thức đánh giá thống nhất $128\rightarrow 512$ (cắt viền $4$ pixel đối với PSNR/SSIM, cố định AlexNet v0.1 cho LPIPS) và quy trình sinh suy giảm xác định \texttt{track\_b\_v1} kèm bộ kiểm thử tự động ($70$ ca unit test trong \texttt{tests/}).
+  \item Tiến hành đầy đủ thực nghiệm Track A ($n=2.824$) và quy trình 4 pha Track B (B1 hiệu chỉnh $\lambda_{\text{pcp}}$ không giao khoảng chung; B2 baseline zero-shot; B3 fine-tune $25.000$ bước có resume xác định và lưu vết SHA-256; B4 kiểm định cuối trên $8.472$ lượt đánh giá mỗi mô hình với khoảng tin cậy bootstrap $95\%$).
+  \item Thực hiện thí nghiệm chẩn đoán cô lập lỗi suy giảm độ sáng vùng tối của HiFaceGAN (so sánh \emph{Saved BN}, \emph{Train-BN recalibration bs=4} và \emph{Per-image BN bs=1} trên \texttt{val256}), giải thích trực tiếp cơ chế lệch thống kê \texttt{SynchronizedBatchNorm2d(affine=False)} khi \texttt{batch\_size = 1}.
+  \item Xây dựng ứng dụng demo Gradio (\texttt{demo/app.py}) chạy bằng checkpoint thật với cơ chế cô lập namespace khi nạp đồng thời cả ba upstream, kiểm tra chặt SHA-256/kiến trúc/trọng số \emph{raw}, hỗ trợ upload/webcam/clipboard và chế độ bật/tắt \emph{Per-image BN}.
+\end{enumerate}
+
+\section{Bố cục báo cáo}
+\label{sec:structure}
+Báo cáo được tổ chức thành năm chương và phần phụ lục: \textbf{Chương~\ref{ch:overview}} phát biểu bài toán, khái niệm và câu hỏi thí nghiệm; \textbf{Chương~\ref{ch:theory}} trình bày cơ sở lý thuyết, đường đi tensor chi tiết theo mã nguồn của SPARNet-x4, HiFaceGAN-x4, PSFRGAN-x4 và phân tích sự thiếu vắng GAN/EMA; \textbf{Chương~\ref{ch:method}} mô tả dữ liệu, chuỗi suy giảm 5 chặng, cấu hình huấn luyện từng lần chạy và quy ước metric; \textbf{Chương~\ref{ch:results}} trình bày kết quả định lượng Track A, Track B (B1--B4), phân tích định tính kèm ca lỗi và chẩn đoán BatchNorm; \textbf{Chương~\ref{ch:demo_conclusion}} giới thiệu hệ thống demo Gradio, tổng kết các câu hỏi nghiên cứu, hạn chế cần minh bạch và hướng mở rộng. Phụ lục tổng hợp bảng đối chiếu mã nguồn--checkpoint SHA-256, tham số suy giảm đầy đủ, các hạng mục chưa đo và câu lệnh tái lập toàn bộ.

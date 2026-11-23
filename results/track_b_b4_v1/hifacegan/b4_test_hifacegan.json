@@ -1,0 +1,182 @@
+{
+  "phase": "B4_final_test_evaluation",
+  "method": "hifacegan",
+  "timestamp": "2026-11-20T02:18:37Z",
+  "device": "NVIDIA L4",
+  "runtime_versions": {
+    "python": "3.11.12",
+    "torch": "2.6.0",
+    "torch_full": "2.6.0+cu124",
+    "numpy": "1.26.4",
+    "pillow": "12.3.0"
+  },
+  "protocol": {
+    "precision": "fp32_eval",
+    "amp_enabled": false,
+    "range_conversion": "[-1, 1] -> [0, 1] clamped",
+    "psnr_rgb_crop": 4,
+    "ssim_rgb_crop": 4,
+    "lpips_config": {
+      "library": "lpips",
+      "library_version": "unknown",
+      "net": "alex",
+      "version": "0.1",
+      "input_range": "[-1, 1]",
+      "crop_border": 0
+    }
+  },
+  "model": {
+    "architecture": "hifacegan",
+    "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/best.pt",
+    "checkpoint_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+    "locked_sha256_verified": true,
+    "adaptation_step": 25000,
+    "optimizer_steps_completed": 25000,
+    "init_track_a_step": 10000,
+    "track_a_checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+    "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+    "model_args": {
+      "ngf": 48
+    }
+  },
+  "psfrgan_fpn_verification": null,
+  "benchmark_verification": {
+    "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+    "b1_benchmarks_index_sha256": "a433c452e7f7d7b7fbd4bea1285de66026ec61c79957c163a6494a3de7b1b8c4",
+    "expected_count_per_tier": 2824,
+    "tiers": {
+      "test_mild": {
+        "count": 2824,
+        "pairs_csv_sha256": "39af8c6e760a23f91f61b3d284b3f12c9669402a2c7179a4d8b853791dbca2db",
+        "recipe_json_sha256": "44463857615f2a098b19156095c226e8e7e607c6ac1fc8906c9a40d441e2da7a"
+      },
+      "test_medium": {
+        "count": 2824,
+        "pairs_csv_sha256": "95d69bdee608ecede38c386c995e8ed0e1c90069c66440e6198ec3c9c35369c7",
+        "recipe_json_sha256": "df5fcb4ad7a821afb34aa2e442c27688aa1ed817d8cf81147287879e57da07b0"
+      },
+      "test_severe": {
+        "count": 2824,
+        "pairs_csv_sha256": "059497b90ce3f3964ebf5abe40151f1bc5102010053b9e104826ff580cac1395",
+        "recipe_json_sha256": "d575844783923cb39750ba94bc88c31e9275b9a35b238af9e609ea424432d8ff"
+      }
+    }
+  },
+  "macro_mean": {
+    "weighting": "unweighted_equal_3_tiers",
+    "tiers_included": [
+      "test_mild",
+      "test_medium",
+      "test_severe"
+    ],
+    "images_per_tier": 2824,
+    "total_evaluations": 8472,
+    "psnr_rgb_mean": 19.466109661436935,
+    "ssim_rgb_mean": 0.6724461201627627,
+    "lpips_mean": 0.44465870718182376,
+    "primary_metric": "macro_mean_lpips",
+    "primary_direction": "lower_is_better"
+  },
+  "per_tier": {
+    "test_mild": {
+      "tier": "mild",
+      "benchmark_name": "test_mild",
+      "split": "test",
+      "count": 2824,
+      "unique_id_count": 2824,
+      "all_metrics_finite": true,
+      "psnr_rgb_mean": 19.725787946224074,
+      "psnr_rgb_std": 3.6843356207642564,
+      "psnr_rgb_median": 19.658256397147742,
+      "psnr_rgb_min": 9.101552287352487,
+      "psnr_rgb_max": 30.8289703039585,
+      "ssim_rgb_mean": 0.6990952160388823,
+      "ssim_rgb_std": 0.10984650917098661,
+      "ssim_rgb_median": 0.7199691236019135,
+      "ssim_rgb_min": 0.24322089552879333,
+      "ssim_rgb_max": 0.9126094579696655,
+      "lpips_mean": 0.3881359400053538,
+      "lpips_std": 0.07582146146569423,
+      "lpips_median": 0.38570211827754974,
+      "lpips_min": 0.19775862991809845,
+      "lpips_max": 0.7317832708358765,
+      "inference_seconds": 222.728,
+      "metric_seconds": 79.3325,
+      "wall_seconds": 306.5601,
+      "inference_ms_mean": 78.8697,
+      "inference_ms_median": 78.5382,
+      "metric_ms_mean": 28.0922,
+      "eval_peak_vram_gb": 1.3144,
+      "csv_path": "/runs/deep_learning_face_sr/track_b_b4_v1/hifacegan/test_mild_hifacegan.csv",
+      "csv_sha256": "c82f889f77497d101705c95be248c52da136015df71d5b375145d30cce7926a4"
+    },
+    "test_medium": {
+      "tier": "medium",
+      "benchmark_name": "test_medium",
+      "split": "test",
+      "count": 2824,
+      "unique_id_count": 2824,
+      "all_metrics_finite": true,
+      "psnr_rgb_mean": 19.50817029096142,
+      "psnr_rgb_std": 3.524061327307786,
+      "psnr_rgb_median": 19.468689483349632,
+      "psnr_rgb_min": 8.97571210962923,
+      "psnr_rgb_max": 29.56883479617919,
+      "ssim_rgb_mean": 0.6738686332579374,
+      "ssim_rgb_std": 0.10919368361805519,
+      "ssim_rgb_median": 0.6927257478237152,
+      "ssim_rgb_min": 0.2305978536605835,
+      "ssim_rgb_max": 0.9167382717132568,
+      "lpips_mean": 0.44135841231782613,
+      "lpips_std": 0.07982190386214603,
+      "lpips_median": 0.43882593512535095,
+      "lpips_min": 0.2001105397939682,
+      "lpips_max": 0.7643776535987854,
+      "inference_seconds": 223.8383,
+      "metric_seconds": 80.5455,
+      "wall_seconds": 308.795,
+      "inference_ms_mean": 79.2629,
+      "inference_ms_median": 79.2145,
+      "metric_ms_mean": 28.5218,
+      "eval_peak_vram_gb": 1.3146,
+      "csv_path": "/runs/deep_learning_face_sr/track_b_b4_v1/hifacegan/test_medium_hifacegan.csv",
+      "csv_sha256": "c8961b7da6cb6fb1334129debcd29cb969c43045f3c10d9bb343069260d103c6"
+    },
+    "test_severe": {
+      "tier": "severe",
+      "benchmark_name": "test_severe",
+      "split": "test",
+      "count": 2824,
+      "unique_id_count": 2824,
+      "all_metrics_finite": true,
+      "psnr_rgb_mean": 19.16437074712531,
+      "psnr_rgb_std": 3.2935290910190282,
+      "psnr_rgb_median": 19.215605717462005,
+      "psnr_rgb_min": 9.031378010073993,
+      "psnr_rgb_max": 27.743337987954433,
+      "ssim_rgb_mean": 0.6443745111914684,
+      "ssim_rgb_std": 0.1067229445596186,
+      "ssim_rgb_median": 0.6607721447944641,
+      "ssim_rgb_min": 0.22383934259414673,
+      "ssim_rgb_max": 0.9053753018379211,
+      "lpips_mean": 0.5044817692222913,
+      "lpips_std": 0.080164099907838,
+      "lpips_median": 0.5027893483638763,
+      "lpips_min": 0.26837411522865295,
+      "lpips_max": 0.7841429114341736,
+      "inference_seconds": 224.1794,
+      "metric_seconds": 78.8918,
+      "wall_seconds": 307.4509,
+      "inference_ms_mean": 79.3836,
+      "inference_ms_median": 79.3363,
+      "metric_ms_mean": 27.9362,
+      "eval_peak_vram_gb": 1.3145,
+      "csv_path": "/runs/deep_learning_face_sr/track_b_b4_v1/hifacegan/test_severe_hifacegan.csv",
+      "csv_sha256": "2c4ee7d3615d87b9a777a010890c301411824005b6c4e27a4b6336e87defdfd8"
+    }
+  },
+  "eval_peak_vram_gb": 1.3146,
+  "total_inference_seconds": 670.7457,
+  "total_metric_seconds": 238.7698,
+  "total_wall_seconds": 923.0031
+}

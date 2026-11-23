@@ -1,0 +1,212 @@
+# Reproducing the official results
+
+This is the shortest path to recreate the public result snapshots: download the released checkpoints, rebuild the Track A test pairs, and evaluate the frozen 2,824-image test set.  Full Track B reproduction is described at the end.
+
+```bash
+git clone <repo-url>
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements-lock.txt
+python -m tools.fetch_checkpoints --base-url https://github.com/<owner>/<repo>/releases/download/checkpoints-v1
+```
+
+All paths below are relative to the repository root.
+
+## 1. Get and verify data
+
+Follow [`docs/DATA.md`](DATA.md).  The tracked frozen split is:
+
+```
+data/manifest.csv                         # split, expected sha256 = 1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7
+data/sources.json                         # root: data/CelebAMask-HQ/CelebA-HQ-img
+data/pairs_celebahq_128_512_v1/{pairs.csv,recipe.json}
+data/celebamaskhq_labels_512/{masks.csv,recipe.json}
+data/benchmarks/celebahq_val_256.json
+benchmarks/celebahq_val_256.json          # frozen validation IDs
+benchmarks/celebahq_test_2824.json        # frozen test IDs
+```
+
+Rebuild the Track A test benchmark if needed:
+
+```bash
+python -m tools.build_pairs \
+  --manifest data/manifest.csv --sources data/sources.json \
+  --benchmark benchmarks/celebahq_test_2824.json \
+  --output-dir data/benchmarks/celebahq_test_2824_pairs --workers 4
+```
+
+## 2. Quick evaluation path
+
+For Track A, evaluate the released Track A checkpoints on the official 2,824-image test benchmark:
+
+```bash
+for pair in \
+  "bicubic" \
+  "sparnet runs/checkpoints/track_a/sparnet_25k.pt" \
+  "hifacegan runs/checkpoints/track_a/hifacegan_10k.pt" \
+  "psfrgan runs/checkpoints/track_a/psfrgan_10k.pt"
+do
+  set -- $pair
+  method=$1
+  ckpt=${2:-}
+  args=()
+  if [ -n "$ckpt" ]; then args=(--checkpoint "$ckpt"); fi
+  python -m tools.evaluate \
+    --pairs data/benchmarks/celebahq_test_2824_pairs --split test \
+    --method "$method" --lpips --workers 4 --output "runs/reproduce_track_a/${method}.csv" "${args[@]}"
+done
+```
+
+Expected Track A macro mean on the official 2,824 test set:
+
+| Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
+| --- | ---: | ---: | ---: |
+| Bicubic | 30.98 | 0.8461 | 0.2863 |
+| SPARNet-x4 | 29.92 | 0.8220 | 0.2532 |
+| HiFaceGAN-x4 | 19.80 | 0.7420 | 0.3223 |
+| PSFRGAN-x4 | 32.66 | 0.8780 | 0.1885 |
+
+For a quick Track B evaluation, evaluate the released Track B checkpoints on the same official test benchmark:
+
+```bash
+for pair in \
+  "sparnet runs/checkpoints/track_b/sparnet_best.pt" \
+  "psfrgan runs/checkpoints/track_b/psfrgan_best.pt" \
+  "hifacegan runs/checkpoints/track_b/hifacegan_best.pt"
+do
+  method=$1; ckpt=$2
+  python -m tools.evaluate \
+    --pairs data/benchmarks/celebahq_test_2824_pairs --split test \
+    --method "$method" --checkpoint "$ckpt" --lpips --workers 4 \
+    --output "runs/reproduce_track_b/${method}.csv"
+done
+```
+
+Expected Track B macro mean on the official 2,824 test set:
+
+| Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
+| --- | ---: | ---: | ---: |
+| Bicubic | 27.75 | 0.7478 | 0.4825 |
+| SPARNet-x4 | 28.03 | 0.7639 | 0.3483 |
+| HiFaceGAN-x4 | 19.47 | 0.6724 | 0.4447 |
+| PSFRGAN-x4 | 29.01 | 0.7872 | 0.2942 |
+
+These are the same numbers published in `results/final_test_2824_v1/comparison_test2824.json` and `results/track_b_b4_v1/reports/b4_final_test_report.json`.  Outputs should match within small floating-point tolerance; exact bitwise reproduction also requires the locked CPU/CUDA stack and GPU.
+
+## 3. Smoke checks
+
+```bash
+python -m pytest -q tests
+python -m tools.package_code
+python - <<'PY'
+import torch
+from face_sr.sparnet import make_sparnet
+from face_sr.hifacegan import make_hifacegan
+from face_sr.psfrgan import PSFRGANX4, make_psfr_parse, make_psfr_generator
+
+for model in (make_sparnet(), make_hifacegan(), PSFRGANX4(make_psfr_parse(), make_psfr_generator())):
+    model.eval()
+    print(model(torch.zeros(1, 3, 128, 128)).shape)
+PY
+```
+
+Expected: SPARNet `[1, 3, 512, 512]`, HiFaceGAN `[1, 3, 512, 512]`, PSFRGAN `[1, 3, 512, 512]`.
+
+## 4. Demo
+
+```bash
+python demo/app.py --track track_b --device auto --headless-verify
+```
+
+If you do not have a tracked sample, point `--verify-image` to any ≥512 px CelebAMask-HQ source image you downloaded (the experiment used `data/CelebAMask-HQ/CelebA-HQ-img/15535.jpg`).
+
+## 5. Optional: retrain Track A
+
+These commands are equivalent to the project’s Track A training protocol on the frozen metadata:
+
+```bash
+# SPARNet-x4-L1
+python -m tools.train_reconstruction \
+  --architecture sparnet \
+  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --output runs/reproduce_track_a/sparnet --max-steps 25000 --batch-size 1 \
+  --max-ch 128 --res-depth 10 --lr 2e-4 --save-every 5000 --workers 2
+
+# PSFR-FPN-x4 (Train A)
+python -m tools.train_psfr_parse \
+  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --masks-root data/celebamaskhq_labels_512 \
+  --output runs/reproduce_track_a/psfr_fpn --max-steps 10000 --lr 2e-4 --workers 2
+
+# PSFRGAN-x4-L1 (Train A)
+python -m tools.train_reconstruction \
+  --architecture psfrgan \
+  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --fpn-checkpoint runs/reproduce_track_a/psfr_fpn/latest.pt \
+  --output runs/reproduce_track_a/psfrgan --max-steps 10000 --lr 1e-4 \
+  --psfr-max-ch 1024 --psfr-norm spectral_norm --workers 2
+
+# HiFaceGAN-x4-L1
+python -m tools.train_reconstruction \
+  --architecture hifacegan \
+  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --output runs/reproduce_track_a/hifacegan --max-steps 5000 --batch-size 1 \
+  --ngf 48 --lr 2e-4 --save-every 5000 --workers 2
+python -m tools.train_reconstruction \
+  --architecture hifacegan \
+  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --output runs/reproduce_track_a/hifacegan_stable \
+  --max-steps 10000 --batch-size 1 --ngf 48 --lr 5e-5 --grad-clip 1.0 --workers 2 \
+  --init-checkpoint runs/reproduce_track_a/hifacegan/latest.pt
+```
+
+The official HiFaceGAN artifact (`hifacegan_10k.pt`) was warmed/stabilized from a step-5000 parent, but that parent was not released as a required Track A checkpoint.  If you need to reproduce its exact initialization hash, reproduce the same pilot stage locally and compare against the `initialization.checkpoint_sha256` recorded in `runs/checkpoints/track_a/hifacegan_10k.pt`.  Otherwise, the released `hifacegan_best.pt` is the official Track B result.
+
+## 6. Optional: retrain Track B
+
+The reference Track B path is Modal.  After building Track B benchmarks:
+
+```bash
+# Prepare degraded benchmarks and do a short probe.
+modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_1
+
+# Zero-shot validation, then fine-tune, then final evaluation.
+modal run -m cloud.validate_before_finetuning::app.main
+modal run -m cloud.finetune_on_degraded_faces::app.main
+modal run -m cloud.evaluate_degraded_test::app.main
+```
+
+On one local GPU, the equivalent coarse entry point is `tools.b3_train`.  Example for SPARNet (T4 class):
+
+```bash
+python -m tools.b3_train \
+  --architecture sparnet \
+  --checkpoint runs/checkpoints/track_a/sparnet_25k.pt \
+  --manifest data/manifest.csv --sources data/sources.json \
+  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --benchmarks-root data/track_b_b1_benchmarks \
+  --step0-val-json runs/track_b_b2_v1/baseline_val/sparnet/step000000_val.json \
+  --output-dir runs/reproduce_track_b/sparnet_v1 --target-steps 25000 --val-interval 1000 \
+  --expected-val-count 256 --workers 2
+```
+
+Use the same command with `--architecture hifacegan --checkpoint runs/checkpoints/track_a/hifacegan_10k.pt --step0-val-json runs/track_b_b2_v1/baseline_val/hifacegan/step000000_val.json`.  For PSFRGAN, add `--architecture psfrgan --checkpoint runs/checkpoints/track_a/psfrgan_10k.pt --step0-val-json runs/track_b_b2_v1/baseline_val/psfrgan/step000000_val.json`.
+
+B1 calibration/probe and B2 are referenced by the Modal runner and tools; use `--help` or `docs/EXPERIMENT_PROTOCOL.md` for exact phase commands.  Result snapshots for the official run are in `results/`.
+
+## 7. Verify releases
+
+```bash
+python -m tools.fetch_checkpoints --verify-only
+python -m tools.fetch_checkpoints --files track_a/sparnet_25k.pt track_b/psfrgan_best.pt
+sha256sum data/manifest.csv                         # 1b3c0a29...
+sha256sum runs/checkpoints/track_a/sparnet_25k.pt   # from checkpoints/manifest.json
+```
+
+Use `requirements-lock.txt` (Python 3.11) for the closest reproduction of the official Pair/CVE metrics; `requirements.txt` is the lighter install for local development.
+
+## 8. Where results are published
+
+- `results/` contains the tracked small reports, CSV summaries, validation logs, and B4 reports.
+- `checkpoints/manifest.json` + `checkpoints/README.md` define the release assets and hashes.
+- `docs/DATA.md` defines the frozen data recipe.
+- `THIRD_PARTY_NOTICES.md` defines vendored provenance.

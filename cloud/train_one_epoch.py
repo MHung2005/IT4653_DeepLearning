@@ -55,9 +55,9 @@ def train_one_epoch() -> dict:
         raise ValueError(f"Benchmark differs from frozen validation set: {actual}")
 
     for architecture, name, upstream, extra in (
-        ("sparnet", "sparnet", "external/Face-SPARNet",
+        ("sparnet", "sparnet", None,
          ("--max-ch", "128", "--res-depth", "10")),
-        ("hifacegan", "hifacegan", "external/Face-Renovation",
+        ("hifacegan", "hifacegan", None,
          ("--ngf", "48")),
     ):
         model_output = output / name
@@ -66,14 +66,12 @@ def train_one_epoch() -> dict:
             shutil.copyfile(model_output / "latest.pt", milestone)
             runs_volume.commit()
         run("tools.train_reconstruction", "--architecture", architecture,
-            "--source-root", str(source), "--upstream", upstream,
-            "--output", str(model_output), "--max-steps", str(TARGET_STEPS),
+            "--source-root", str(source), "--output", str(model_output), "--max-steps", str(TARGET_STEPS),
             "--batch-size", "1", "--workers", "2", "--save-every", "500",
             "--log-every", "500", "--resume", *extra)
         runs_volume.commit()
         run("tools.evaluate", "--pairs", str(benchmark), "--method", name,
             "--checkpoint", str(model_output / "latest.pt"),
-            "--upstream", upstream,
             "--output", str(output / f"{name}_step25000_val256.csv"),
             "--samples-dir", str(model_output / "samples_step25000"))
         runs_volume.commit()

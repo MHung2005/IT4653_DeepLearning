@@ -1,0 +1,24 @@
+{
+  "method": "sparnet",
+  "split": "test",
+  "count": 2824,
+  "psnr_rgb_mean": 29.915058882632376,
+  "ssim_rgb_mean": 0.821999239389687,
+  "crop_border": 4,
+  "checkpoint": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+  "device": "Tesla T4",
+  "inference_ms_mean": 57.33802823406519,
+  "inference_ms_median": 57.40299949997052,
+  "total_inference_seconds": 161.92259173300016,
+  "peak_vram_gb": 0.3358,
+  "eval_peak_vram_gb": 0.3554,
+  "lpips_mean": 0.2532102959072244,
+  "lpips_config": {
+    "library": "lpips",
+    "library_version": "unknown",
+    "net": "alex",
+    "version": "0.1",
+    "input_range": "[-1, 1]",
+    "crop_border": 0
+  }
+}

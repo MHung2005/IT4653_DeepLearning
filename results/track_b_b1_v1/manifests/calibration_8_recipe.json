@@ -1,0 +1,263 @@
+{
+  "benchmark_name": "calibration_8",
+  "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+  "selected_ids_sha256": "fff320871b1decd8a765b4cc2986ccf1560e074eee338f17ceb9d0f52f91b5f7",
+  "count": 8,
+  "splits": [
+    "train"
+  ],
+  "epoch": 0,
+  "recipe_version": "track_b_v1",
+  "hr_size": 512,
+  "lr_size": 128,
+  "seed_derivation": "sha256('{base_seed}:{epoch}:{image_id}') little-endian uint64 + PCG64",
+  "base_seed": 99001,
+  "forced_tier": "per_row_calibration",
+  "train_tier_weights": {
+    "clean": 0.1,
+    "mild": 0.18,
+    "medium": 0.45,
+    "severe": 0.27
+  },
+  "noise_model": "additive_gaussian_only_no_poisson",
+  "blur_composition": "independent_gaussian_then_motion_blur_joint_defocus_and_motion",
+  "jpeg_spec": {
+    "library": "Pillow",
+    "subsampling": 2,
+    "subsampling_label": "4:2:0",
+    "rgb_to_ycbcr": "Pillow JPEG encoder internal RAWMODE RGB->YCbCr",
+    "offline_storage": "lossless RGB PNG"
+  },
+  "tier_specs": {
+    "mild": {
+      "p_gblur": 0.5,
+      "g_k": 7,
+      "g_sigma": [
+        0.4,
+        1.0
+      ],
+      "p_mblur": 0.15,
+      "m_ks": [
+        3,
+        5
+      ],
+      "p_mid_resize": 0.25,
+      "mid_scale": [
+        0.25,
+        0.45
+      ],
+      "interp_names": [
+        "BICUBIC",
+        "BILINEAR",
+        "LANCZOS"
+      ],
+      "interp_probs": [
+        0.5,
+        0.35,
+        0.15
+      ],
+      "p_noise": 0.5,
+      "noise_sigma": [
+        1.0,
+        4.0
+      ],
+      "p_jpeg": 0.6,
+      "jpeg_q_low": 75,
+      "jpeg_q_high_excl": 96
+    },
+    "medium": {
+      "p_gblur": 0.75,
+      "g_k": 13,
+      "g_sigma": [
+        0.8,
+        2.0
+      ],
+      "p_mblur": 0.25,
+      "m_ks": [
+        5,
+        7,
+        9
+      ],
+      "p_mid_resize": 0.55,
+      "mid_scale": [
+        0.18,
+        0.4
+      ],
+      "interp_names": [
+        "BILINEAR",
+        "BICUBIC",
+        "LANCZOS",
+        "BOX"
+      ],
+      "interp_probs": [
+        0.4,
+        0.35,
+        0.15,
+        0.1
+      ],
+      "p_noise": 0.8,
+      "noise_sigma": [
+        3.0,
+        9.0
+      ],
+      "p_jpeg": 0.85,
+      "jpeg_q_low": 45,
+      "jpeg_q_high_excl": 75
+    },
+    "severe": {
+      "p_gblur": 0.85,
+      "g_k": 21,
+      "g_sigma": [
+        1.5,
+        3.2
+      ],
+      "p_mblur": 0.35,
+      "m_ks": [
+        7,
+        9,
+        11,
+        13
+      ],
+      "p_mid_resize": 0.8,
+      "mid_scale": [
+        0.125,
+        0.35
+      ],
+      "interp_names": [
+        "BILINEAR",
+        "BICUBIC",
+        "BOX",
+        "NEAREST",
+        "LANCZOS"
+      ],
+      "interp_probs": [
+        0.4,
+        0.25,
+        0.2,
+        0.1,
+        0.05
+      ],
+      "p_noise": 0.9,
+      "noise_sigma": [
+        7.0,
+        16.0
+      ],
+      "p_jpeg": 0.95,
+      "jpeg_q_low": 25,
+      "jpeg_q_high_excl": 45
+    }
+  },
+  "runtime_versions": {
+    "python": "3.11.12",
+    "torch": "2.6.0",
+    "torch_full": "2.6.0+cu124",
+    "numpy": "1.26.4",
+    "pillow": "12.3.0"
+  },
+  "calibration_selection": {
+    "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+    "hash_template": "track_b_calibration:2026:<source>:<image_id>",
+    "split": "train",
+    "count": 8,
+    "base_seed": 99001,
+    "epoch": 0,
+    "tier_allocation": {
+      "clean": 1,
+      "mild": 1,
+      "medium": 4,
+      "severe": 2
+    },
+    "ids": [
+      "celebamask_hq:25749",
+      "celebamask_hq:5782",
+      "celebamask_hq:22958",
+      "celebamask_hq:21509",
+      "celebamask_hq:20362",
+      "celebamask_hq:19615",
+      "celebamask_hq:20460",
+      "celebamask_hq:20259"
+    ],
+    "entries": [
+      {
+        "rank": 0,
+        "canonical_id": "celebamask_hq:25749",
+        "source": "celebamask_hq",
+        "image_id": "25749",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:25749",
+        "selection_sha256": "0002c90ba53a7361f019fb555a29d2b7c378b61ae3bcd499b9b7266f00c45c55",
+        "assigned_tier": "clean"
+      },
+      {
+        "rank": 1,
+        "canonical_id": "celebamask_hq:5782",
+        "source": "celebamask_hq",
+        "image_id": "5782",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:5782",
+        "selection_sha256": "000a3f4dfe2884f047cc98485eaceb4950d325001e2c9a387aa6a3f2595d0bca",
+        "assigned_tier": "mild"
+      },
+      {
+        "rank": 2,
+        "canonical_id": "celebamask_hq:22958",
+        "source": "celebamask_hq",
+        "image_id": "22958",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:22958",
+        "selection_sha256": "00118cd6d9a9cc17a13203765e322b6a81fdfb4081d6e7f0d56eab4501defa32",
+        "assigned_tier": "medium"
+      },
+      {
+        "rank": 3,
+        "canonical_id": "celebamask_hq:21509",
+        "source": "celebamask_hq",
+        "image_id": "21509",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:21509",
+        "selection_sha256": "00136b41eb4df4ef76ff7d87b0b3ba5eda82b6ce2f533881d3a867a24986f392",
+        "assigned_tier": "medium"
+      },
+      {
+        "rank": 4,
+        "canonical_id": "celebamask_hq:20362",
+        "source": "celebamask_hq",
+        "image_id": "20362",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:20362",
+        "selection_sha256": "001781b4279498bb5ed986ced076979b266c3e5f58ed849f84a92bfcfe2e604f",
+        "assigned_tier": "medium"
+      },
+      {
+        "rank": 5,
+        "canonical_id": "celebamask_hq:19615",
+        "source": "celebamask_hq",
+        "image_id": "19615",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:19615",
+        "selection_sha256": "0017c7a46664cf0984d6e2890e114f1e384d30e07e01829c73fbf32599c9dfed",
+        "assigned_tier": "medium"
+      },
+      {
+        "rank": 6,
+        "canonical_id": "celebamask_hq:20460",
+        "source": "celebamask_hq",
+        "image_id": "20460",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:20460",
+        "selection_sha256": "001d0dc1648dab83f188da3d7f183feb01e15ad6dca5f0e533eafa2a4e01c282",
+        "assigned_tier": "severe"
+      },
+      {
+        "rank": 7,
+        "canonical_id": "celebamask_hq:20259",
+        "source": "celebamask_hq",
+        "image_id": "20259",
+        "split": "train",
+        "hash_input": "track_b_calibration:2026:celebamask_hq:20259",
+        "selection_sha256": "001e36ebfd6ab44beb43b6b9e6ad847f44c9df5153379d9d02459d66acedcdd4",
+        "assigned_tier": "severe"
+      }
+    ]
+  }
+}

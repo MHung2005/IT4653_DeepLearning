@@ -1,0 +1,112 @@
+{
+  "architecture": "sparnet",
+  "phase": "B3_fine_tuning",
+  "status": "COMPLETED",
+  "halt_reason": null,
+  "adaptation_steps_completed": 25000,
+  "optimizer_steps_completed": 25000,
+  "total_skips": 5,
+  "target_steps": 25000,
+  "device": "Tesla T4",
+  "runtime_versions": {
+    "python": "3.11.12",
+    "torch": "2.6.0",
+    "torch_full": "2.6.0+cu124",
+    "numpy": "1.26.4",
+    "pillow": "12.3.0"
+  },
+  "init_track_a_step": 25000,
+  "track_a_checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+  "lambda_pcp": 0.5232924601132359,
+  "lr": 0.0001,
+  "best_candidate": {
+    "adaptation_step": 21000,
+    "step": 21000,
+    "tag": "step021000",
+    "is_step0_baseline": false,
+    "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+    "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_021000.json",
+    "val_json_sha256": "e715e49f093bb455053dbb87a869899de6ac68888c9eec3951e406ebd80a6c5a",
+    "macro_mean_lpips": 0.34877788393835846,
+    "macro_mean_psnr_rgb": 28.02215810381747,
+    "macro_mean_ssim_rgb": 0.766076902160421,
+    "per_tier_means": {
+      "val256_mild": {
+        "psnr_rgb": 29.38127394189012,
+        "ssim_rgb": 0.7982849159743637,
+        "lpips": 0.29406726406887174
+      },
+      "val256_medium": {
+        "psnr_rgb": 28.20050727232626,
+        "ssim_rgb": 0.7696524148341268,
+        "lpips": 0.3438912047422491
+      },
+      "val256_severe": {
+        "psnr_rgb": 26.484693097236036,
+        "ssim_rgb": 0.7302933756727725,
+        "lpips": 0.4083751830039546
+      }
+    },
+    "selection_decision_vs_best": {
+      "defeated_best": true,
+      "reason": "strict_improvement",
+      "compared_against_best_step": 18000,
+      "compared_against_best_score": 0.34893265397598344,
+      "score_diff": -0.00015477003762498498
+    },
+    "checkpoint_retained": true,
+    "checkpoint_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07"
+  },
+  "step0_baseline": {
+    "adaptation_step": 0,
+    "step": 0,
+    "tag": "step000000_baseline",
+    "is_step0_baseline": true,
+    "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+    "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+    "init_track_a_step": 25000,
+    "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+    "fpn_checkpoint": null,
+    "fpn_checkpoint_sha256": null,
+    "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/sparnet/step000000_val.json",
+    "val_json_sha256": "ffd64a8d411b175c745cb43f53a953e4f17ff71a5b190bce6c27cfa7367409f2",
+    "macro_mean_lpips": 0.42088854829004657,
+    "macro_mean_psnr_rgb": 27.209800609212326,
+    "macro_mean_ssim_rgb": 0.7443151535311093,
+    "per_tier_means": {
+      "val256_mild": {
+        "psnr_rgb": 29.004248961028104,
+        "ssim_rgb": 0.7995228802319616,
+        "lpips": 0.30379373783944175
+      },
+      "val256_medium": {
+        "psnr_rgb": 27.268780001112273,
+        "ssim_rgb": 0.7469676531618461,
+        "lpips": 0.41786167229292914
+      },
+      "val256_severe": {
+        "psnr_rgb": 25.356372865496606,
+        "ssim_rgb": 0.6864549271995202,
+        "lpips": 0.5410102347377688
+      }
+    }
+  },
+  "num_candidates_registered": 26,
+  "best_checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+  "best_checkpoint_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+  "latest_checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/latest.pt",
+  "latest_checkpoint_sha256": "137dfcd636983a7fb69a3edd015a991d608a6425c3e7ab571d4b907654d01e63",
+  "total_wall_seconds": 6827.71,
+  "total_wall_hours": 1.8966,
+  "average_step_seconds": 0.3584,
+  "median_step_seconds": 0.3557,
+  "hifacegan_lip2d_monitor": null,
+  "psfrgan_fpn_verification": null,
+  "guardrails": {
+    "test_inference": 0,
+    "test_metrics": 0,
+    "test_visuals": 0,
+    "ffhq_used": false,
+    "gan_discriminator_used": false
+  }
+}

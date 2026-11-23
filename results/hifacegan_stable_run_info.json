@@ -1,0 +1,12 @@
+{
+  "benchmark_pairs_sha256": "7179289a3b1b8006aa4b690f1186ffcd935d3f659f4b5b9dce9b0176ff9f36aa",
+  "parent_checkpoint": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/hifacegan/step005000.pt",
+  "parent_step": 5000,
+  "target_step": 10000,
+  "lr": 5e-05,
+  "grad_clip": 1.0,
+  "amp_init_scale": 1024,
+  "batch_size": 1,
+  "gpu": "T4",
+  "status": "guarded_stability_gate"
+}

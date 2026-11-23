@@ -64,8 +64,7 @@ def train_gate() -> dict:
 
     command = [
         "tools.train_reconstruction", "--architecture", "hifacegan",
-        "--source-root", str(source), "--upstream", "external/Face-Renovation",
-        "--output", str(model_output), "--max-steps", str(TARGET_STEPS),
+        "--source-root", str(source), "--output", str(model_output), "--max-steps", str(TARGET_STEPS),
         "--batch-size", "1", "--workers", "2", "--save-every", "250",
         "--log-every", "250", "--ngf", "48", "--lr", "5e-5",
         "--grad-clip", "1.0", "--amp-init-scale", "1024",
@@ -80,7 +79,7 @@ def train_gate() -> dict:
     result_csv = output / "hifacegan_step10000_val256.csv"
     run("tools.evaluate", "--pairs", str(benchmark), "--method", "hifacegan",
         "--checkpoint", str(model_output / "latest.pt"),
-        "--upstream", "external/Face-Renovation", "--output", str(result_csv),
+"--output", str(result_csv),
         "--samples-dir", str(model_output / "samples_step10000"))
     runs_volume.commit()
     run("tools.compare_results", "--bicubic", str(source_run / "bicubic_val256.csv"),

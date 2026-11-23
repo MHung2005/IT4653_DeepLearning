@@ -72,13 +72,13 @@ def train(args: argparse.Namespace) -> None:
         model_name = "SPARNet-x4-L1"
         model_args = {"min_ch": args.min_ch, "max_ch": args.max_ch,
                       "res_depth": args.res_depth}
-        upstream = args.upstream or Path("external/Face-SPARNet")
+        upstream = args.upstream
         model = make_sparnet(upstream, **model_args).to(device)
         upstream_commit = SPARNET_COMMIT
     elif args.architecture == "hifacegan":
         model_name = "HiFaceGAN-x4-L1"
         model_args = {"ngf": args.ngf}
-        upstream = args.upstream or Path("external/Face-Renovation")
+        upstream = args.upstream
         model = make_hifacegan(upstream, **model_args).to(device)
         upstream_commit = HIFACEGAN_COMMIT
     else:
@@ -95,7 +95,7 @@ def train(args: argparse.Namespace) -> None:
                 raise ValueError("FPN checkpoint was trained on a different source manifest")
         model_name = "PSFRGAN-x4-L1"
         model_args = {"max_ch": args.psfr_max_ch, "use_norm": args.psfr_norm}
-        upstream = args.upstream or Path("external/PSFRGAN")
+        upstream = args.upstream
         upstream_commit = PSFRGAN_COMMIT
         parse_net = make_psfr_parse(upstream)
         parse_net.load_state_dict(fpn_ckpt["model_state"])
@@ -227,7 +227,7 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
     parser.add_argument("--sources", type=Path, default=Path("data/sources.json"))
     parser.add_argument("--architecture", choices=("sparnet", "hifacegan", "psfrgan"), default="sparnet")
-    parser.add_argument("--upstream", type=Path)
+    parser.add_argument("--upstream", type=Path, help="Deprecated; model code is bundled in face_sr.models")
     parser.add_argument("--fpn-checkpoint", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-steps", type=int, required=True)

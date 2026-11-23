@@ -1,0 +1,17 @@
+{
+  "masks_manifest_sha256": "6f8c10acc8ff77857d52b1bffe8e4a42d48a4f1d7f2442d068b29d2967e486f7",
+  "benchmark_pairs_sha256": "7179289a3b1b8006aa4b690f1186ffcd935d3f659f4b5b9dce9b0176ff9f36aa",
+  "fpn_steps": 10000,
+  "fpn_lr": 0.0002,
+  "fpn_val256": {
+    "pixel_accuracy": 0.8339171856641769,
+    "mean_iou": 0.49206933422565796
+  },
+  "psfrgan_steps": 10000,
+  "psfrgan_lr": 0.0001,
+  "grad_clip": 1.0,
+  "amp_init_scale": 1024,
+  "batch_size": 1,
+  "gpu": "T4",
+  "status": "psfrgan_gate_complete"
+}

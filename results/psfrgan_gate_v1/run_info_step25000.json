@@ -1,0 +1,13 @@
+{
+  "benchmark_pairs_sha256": "7179289a3b1b8006aa4b690f1186ffcd935d3f659f4b5b9dce9b0176ff9f36aa",
+  "fpn_steps": 10000,
+  "fpn_frozen_during_generator_training": true,
+  "psfrgan_steps": 25000,
+  "train_rows": 24183,
+  "approximate_generator_epochs": 1.033784063184882,
+  "psfrgan_lr": 0.0001,
+  "grad_clip": 1.0,
+  "batch_size": 1,
+  "gpu": "T4",
+  "status": "one_epoch_reconstruction_stage_complete"
+}

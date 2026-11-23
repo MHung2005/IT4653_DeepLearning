@@ -1,0 +1,157 @@
+{
+  "sparnet": {
+    "gpu": "Tesla T4",
+    "rate_usd_per_hr_estimate": 0.59,
+    "segments": [
+      {
+        "segment": "Initial B3 (steps 1..14061)",
+        "lines": [
+          1,
+          14061
+        ],
+        "train_step_seconds": 4808.58,
+        "val_wall_seconds": 1119.07,
+        "combined_gpu_seconds": 5927.64,
+        "combined_gpu_hours": 1.6466,
+        "estimated_cost_usd": 0.9715
+      },
+      {
+        "segment": "B3.1 Resume #1 (steps 14061..15220, preempted)",
+        "lines": [
+          14062,
+          15222
+        ],
+        "train_step_seconds": 426.17,
+        "val_wall_seconds": 86.54,
+        "combined_gpu_seconds": 512.71,
+        "combined_gpu_hours": 0.1424,
+        "estimated_cost_usd": 0.084
+      },
+      {
+        "segment": "B3.1 Resume #2 (steps 15201..25000, 20 dup steps)",
+        "lines": [
+          15223,
+          25025
+        ],
+        "train_step_seconds": 3513.57,
+        "val_wall_seconds": 816.67,
+        "combined_gpu_seconds": 4330.24,
+        "combined_gpu_hours": 1.2028,
+        "estimated_cost_usd": 0.7097
+      }
+    ],
+    "initial_b3_hours_from_logs": 1.6466,
+    "initial_b3_cost_usd_estimate": 0.97,
+    "b31_hours_from_logs": 1.3453,
+    "b31_cost_usd_estimate": 0.79,
+    "cumulative_b3_plus_b31_hours": 2.9918,
+    "cumulative_b3_plus_b31_cost_usd_estimate": 1.77,
+    "summary_final_resumed_run_wall_hours": 1.8966,
+    "summary_final_resumed_run_cost_usd_estimate": 1.12
+  },
+  "psfrgan": {
+    "gpu": "Tesla T4",
+    "rate_usd_per_hr_estimate": 0.59,
+    "segments": [
+      {
+        "segment": "Initial B3 part 1 (steps 1..7000, preempted before val 7k)",
+        "lines": [
+          1,
+          7000
+        ],
+        "train_step_seconds": 1791.84,
+        "val_wall_seconds": 557.44,
+        "combined_gpu_seconds": 2349.29,
+        "combined_gpu_hours": 0.6526,
+        "estimated_cost_usd": 0.385
+      },
+      {
+        "segment": "Initial B3 part 2 (steps 7001..14866, auto-resumed)",
+        "lines": [
+          7001,
+          14866
+        ],
+        "train_step_seconds": 2039.14,
+        "val_wall_seconds": 641.55,
+        "combined_gpu_seconds": 2680.69,
+        "combined_gpu_hours": 0.7446,
+        "estimated_cost_usd": 0.4393
+      },
+      {
+        "segment": "B3.1 Resume #1 (steps 14866..15603, preempted)",
+        "lines": [
+          14867,
+          15604
+        ],
+        "train_step_seconds": 199.45,
+        "val_wall_seconds": 98.5,
+        "combined_gpu_seconds": 297.96,
+        "combined_gpu_hours": 0.0828,
+        "estimated_cost_usd": 0.0488
+      },
+      {
+        "segment": "B3.1 Resume #2 (steps 15601..25000, 3 dup steps)",
+        "lines": [
+          15605,
+          25007
+        ],
+        "train_step_seconds": 2435.43,
+        "val_wall_seconds": 950.12,
+        "combined_gpu_seconds": 3385.56,
+        "combined_gpu_hours": 0.9404,
+        "estimated_cost_usd": 0.5549
+      }
+    ],
+    "initial_b3_hours_from_logs": 1.3972,
+    "initial_b3_cost_usd_estimate": 0.82,
+    "b31_hours_from_logs": 1.0232,
+    "b31_cost_usd_estimate": 0.6,
+    "cumulative_b3_plus_b31_hours": 2.4204,
+    "cumulative_b3_plus_b31_cost_usd_estimate": 1.43,
+    "summary_final_resumed_run_wall_hours": 1.8828,
+    "summary_final_resumed_run_cost_usd_estimate": 1.11
+  },
+  "hifacegan": {
+    "gpu": "NVIDIA L4",
+    "rate_usd_per_hr_estimate": 0.8,
+    "segments": [
+      {
+        "segment": "Initial B3 (steps 1..13410)",
+        "lines": [
+          1,
+          13410
+        ],
+        "train_step_seconds": 4235.94,
+        "val_wall_seconds": 1636.12,
+        "combined_gpu_seconds": 5872.06,
+        "combined_gpu_hours": 1.6311,
+        "estimated_cost_usd": 1.3049
+      },
+      {
+        "segment": "B3.1 Resume #1 (steps 13410..25000, 0 dup steps)",
+        "lines": [
+          13411,
+          25005
+        ],
+        "train_step_seconds": 3741.91,
+        "val_wall_seconds": 1514.97,
+        "combined_gpu_seconds": 5256.88,
+        "combined_gpu_hours": 1.4602,
+        "estimated_cost_usd": 1.1682
+      }
+    ],
+    "initial_b3_hours_from_logs": 1.6311,
+    "initial_b3_cost_usd_estimate": 1.3,
+    "b31_hours_from_logs": 1.4602,
+    "b31_cost_usd_estimate": 1.17,
+    "cumulative_b3_plus_b31_hours": 3.0914,
+    "cumulative_b3_plus_b31_cost_usd_estimate": 2.47,
+    "summary_final_resumed_run_wall_hours": 2.0445,
+    "summary_final_resumed_run_cost_usd_estimate": 1.64
+  },
+  "totals_estimate": {
+    "initial_b3_usd_estimate": 3.1,
+    "b31_usd_estimate": 2.57,
+    "cumulative_b3_plus_b31_usd_estimate": 5.67
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "method": "psfrgan",
+  "split": "test",
+  "count": 2824,
+  "psnr_rgb_mean": 32.66455744335299,
+  "ssim_rgb_mean": 0.8779609104771452,
+  "crop_border": 4,
+  "checkpoint": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+  "device": "Tesla T4",
+  "inference_ms_mean": 73.1609398197589,
+  "inference_ms_median": 73.02455600006397,
+  "total_inference_seconds": 206.6064940509992,
+  "peak_vram_gb": 0.7277,
+  "eval_peak_vram_gb": 0.7538,
+  "lpips_mean": 0.18849845622236136,
+  "lpips_config": {
+    "library": "lpips",
+    "library_version": "unknown",
+    "net": "alex",
+    "version": "0.1",
+    "input_range": "[-1, 1]",
+    "crop_border": 0
+  }
+}

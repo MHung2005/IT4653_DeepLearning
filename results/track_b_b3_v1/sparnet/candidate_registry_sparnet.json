@@ -1,0 +1,1067 @@
+{
+  "schema_version": 2,
+  "architecture": "sparnet",
+  "phase": "B3_fine_tuning",
+  "selection_metric": "macro_mean_lpips",
+  "selection_direction": "lower_is_better",
+  "selection_tolerance": 0.0001,
+  "step0_baseline": {
+    "adaptation_step": 0,
+    "step": 0,
+    "tag": "step000000_baseline",
+    "is_step0_baseline": true,
+    "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+    "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+    "init_track_a_step": 25000,
+    "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+    "fpn_checkpoint": null,
+    "fpn_checkpoint_sha256": null,
+    "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/sparnet/step000000_val.json",
+    "val_json_sha256": "ffd64a8d411b175c745cb43f53a953e4f17ff71a5b190bce6c27cfa7367409f2",
+    "macro_mean_lpips": 0.42088854829004657,
+    "macro_mean_psnr_rgb": 27.209800609212326,
+    "macro_mean_ssim_rgb": 0.7443151535311093,
+    "per_tier_means": {
+      "val256_mild": {
+        "psnr_rgb": 29.004248961028104,
+        "ssim_rgb": 0.7995228802319616,
+        "lpips": 0.30379373783944175
+      },
+      "val256_medium": {
+        "psnr_rgb": 27.268780001112273,
+        "ssim_rgb": 0.7469676531618461,
+        "lpips": 0.41786167229292914
+      },
+      "val256_severe": {
+        "psnr_rgb": 25.356372865496606,
+        "ssim_rgb": 0.6864549271995202,
+        "lpips": 0.5410102347377688
+      }
+    }
+  },
+  "best_candidate": {
+    "adaptation_step": 21000,
+    "step": 21000,
+    "tag": "step021000",
+    "is_step0_baseline": false,
+    "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+    "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_021000.json",
+    "val_json_sha256": "e715e49f093bb455053dbb87a869899de6ac68888c9eec3951e406ebd80a6c5a",
+    "macro_mean_lpips": 0.34877788393835846,
+    "macro_mean_psnr_rgb": 28.02215810381747,
+    "macro_mean_ssim_rgb": 0.766076902160421,
+    "per_tier_means": {
+      "val256_mild": {
+        "psnr_rgb": 29.38127394189012,
+        "ssim_rgb": 0.7982849159743637,
+        "lpips": 0.29406726406887174
+      },
+      "val256_medium": {
+        "psnr_rgb": 28.20050727232626,
+        "ssim_rgb": 0.7696524148341268,
+        "lpips": 0.3438912047422491
+      },
+      "val256_severe": {
+        "psnr_rgb": 26.484693097236036,
+        "ssim_rgb": 0.7302933756727725,
+        "lpips": 0.4083751830039546
+      }
+    },
+    "selection_decision_vs_best": {
+      "defeated_best": true,
+      "reason": "strict_improvement",
+      "compared_against_best_step": 18000,
+      "compared_against_best_score": 0.34893265397598344,
+      "score_diff": -0.00015477003762498498
+    },
+    "checkpoint_retained": true,
+    "checkpoint_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07"
+  },
+  "candidates": [
+    {
+      "adaptation_step": 0,
+      "step": 0,
+      "tag": "step000000_baseline",
+      "is_step0_baseline": true,
+      "checkpoint_path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+      "checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+      "init_track_a_step": 25000,
+      "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+      "fpn_checkpoint": null,
+      "fpn_checkpoint_sha256": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b2_v1/baseline_val/sparnet/step000000_val.json",
+      "val_json_sha256": "ffd64a8d411b175c745cb43f53a953e4f17ff71a5b190bce6c27cfa7367409f2",
+      "macro_mean_lpips": 0.42088854829004657,
+      "macro_mean_psnr_rgb": 27.209800609212326,
+      "macro_mean_ssim_rgb": 0.7443151535311093,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.004248961028104,
+          "ssim_rgb": 0.7995228802319616,
+          "lpips": 0.30379373783944175
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.268780001112273,
+          "ssim_rgb": 0.7469676531618461,
+          "lpips": 0.41786167229292914
+        },
+        "val256_severe": {
+          "psnr_rgb": 25.356372865496606,
+          "ssim_rgb": 0.6864549271995202,
+          "lpips": 0.5410102347377688
+        }
+      },
+      "checkpoint_retained": true
+    },
+    {
+      "adaptation_step": 1000,
+      "step": 1000,
+      "tag": "step001000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_001000.json",
+      "val_json_sha256": "bfbfe521ea8a944526a6a709bdd9b50dcce72d74cfe76a3d0fb56a8446262807",
+      "macro_mean_lpips": 0.38373953082676354,
+      "macro_mean_psnr_rgb": 27.59739488626162,
+      "macro_mean_ssim_rgb": 0.7580400548952942,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.7648451193252,
+          "ssim_rgb": 0.7864701764192432,
+          "lpips": 0.3273223845171742
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.752838254246516,
+          "ssim_rgb": 0.7604204281233251,
+          "lpips": 0.3799509286764078
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.27450128521314,
+          "ssim_rgb": 0.7272295601433143,
+          "lpips": 0.4439452792867087
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 0,
+        "compared_against_best_score": 0.42088854829004657,
+        "score_diff": -0.03714901746328303
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 2000,
+      "step": 2000,
+      "tag": "step002000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_002000.json",
+      "val_json_sha256": "d7ea2c5ced0e1308b8da41aec2e6e04bba7589611c09ce433b6fceaf050c1c1e",
+      "macro_mean_lpips": 0.38755169258608174,
+      "macro_mean_psnr_rgb": 27.638058070158028,
+      "macro_mean_ssim_rgb": 0.7595633523305878,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.800884172675072,
+          "ssim_rgb": 0.7876429560128599,
+          "lpips": 0.3317580878501758
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.777086860917116,
+          "ssim_rgb": 0.7614742858568206,
+          "lpips": 0.3851807862520218
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.3362031768819,
+          "ssim_rgb": 0.7295728151220828,
+          "lpips": 0.4457162036560476
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 1000,
+        "compared_against_best_score": 0.38373953082676354,
+        "score_diff": 0.0038121617593182
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 3000,
+      "step": 3000,
+      "tag": "step003000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_003000.json",
+      "val_json_sha256": "8af8f5e145ea8d286c57b9d8070803bbc0e9384b3da0d771fcbbeb4c07fe6933",
+      "macro_mean_lpips": 0.38393254900195944,
+      "macro_mean_psnr_rgb": 27.607983433969896,
+      "macro_mean_ssim_rgb": 0.7555920435891798,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.793016837330253,
+          "ssim_rgb": 0.7834713615011424,
+          "lpips": 0.33158405747963116
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.764183980032406,
+          "ssim_rgb": 0.7579927970655262,
+          "lpips": 0.3799199663917534
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.26674948454703,
+          "ssim_rgb": 0.7253119722008705,
+          "lpips": 0.44029362313449383
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 1000,
+        "compared_against_best_score": 0.38373953082676354,
+        "score_diff": 0.00019301817519590259
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 4000,
+      "step": 4000,
+      "tag": "step004000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_004000.json",
+      "val_json_sha256": "45741f857343f73b024905b684ba9b35f4f598ace67c027c01f78d743c354c74",
+      "macro_mean_lpips": 0.37862873149182025,
+      "macro_mean_psnr_rgb": 27.806691893232312,
+      "macro_mean_ssim_rgb": 0.7638899862843876,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.121037130720133,
+          "ssim_rgb": 0.7950402670539916,
+          "lpips": 0.31862459128024057
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.950716593861127,
+          "ssim_rgb": 0.7664226838387549,
+          "lpips": 0.3739615640952252
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.348321955115672,
+          "ssim_rgb": 0.7302070079604164,
+          "lpips": 0.44330003909999505
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 1000,
+        "compared_against_best_score": 0.38373953082676354,
+        "score_diff": -0.0051107993349432945
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 5000,
+      "step": 5000,
+      "tag": "step005000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_005000.json",
+      "val_json_sha256": "59b4a2e2ce21c725a53bccd86b59948d6cba5c4a5e2c4ee05ff595d9be54ca60",
+      "macro_mean_lpips": 0.3755588762384529,
+      "macro_mean_psnr_rgb": 27.589464721583454,
+      "macro_mean_ssim_rgb": 0.759438688827989,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.742732156896647,
+          "ssim_rgb": 0.7857312853448093,
+          "lpips": 0.32113469601608813
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.736879711744784,
+          "ssim_rgb": 0.7613714057952166,
+          "lpips": 0.3715126843890175
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.28878229610893,
+          "ssim_rgb": 0.7312133753439412,
+          "lpips": 0.434029248310253
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 4000,
+        "compared_against_best_score": 0.37862873149182025,
+        "score_diff": -0.0030698552533673373
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 6000,
+      "step": 6000,
+      "tag": "step006000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_006000.json",
+      "val_json_sha256": "53ebb939d563a90ca326c60a9c1d3689335aaf8d1422c48464ffe5721dd61f17",
+      "macro_mean_lpips": 0.3722053104429506,
+      "macro_mean_psnr_rgb": 27.66682745659806,
+      "macro_mean_ssim_rgb": 0.7627873754827306,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.833697934070624,
+          "ssim_rgb": 0.790424283593893,
+          "lpips": 0.31918373773805797
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.809747390639806,
+          "ssim_rgb": 0.7652296259766445,
+          "lpips": 0.3687290648231283
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.35703704508375,
+          "ssim_rgb": 0.7327082168776542,
+          "lpips": 0.4287031287676655
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 5000,
+        "compared_against_best_score": 0.3755588762384529,
+        "score_diff": -0.0033535657955023335
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 7000,
+      "step": 7000,
+      "tag": "step007000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_007000.json",
+      "val_json_sha256": "88243989b1de0d91e35978626b1ea395e101bc9dd0ded24527a43b10aa9f7a43",
+      "macro_mean_lpips": 0.3702043264444607,
+      "macro_mean_psnr_rgb": 27.787981439417607,
+      "macro_mean_ssim_rgb": 0.7627675771169985,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.931372633607488,
+          "ssim_rgb": 0.790995754301548,
+          "lpips": 0.32090138288913295
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.96246724801158,
+          "ssim_rgb": 0.7656198085751384,
+          "lpips": 0.3659141106181778
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.470104436633747,
+          "ssim_rgb": 0.7316871684743091,
+          "lpips": 0.42379748582607135
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 6000,
+        "compared_against_best_score": 0.3722053104429506,
+        "score_diff": -0.002000983998489858
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 8000,
+      "step": 8000,
+      "tag": "step008000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_008000.json",
+      "val_json_sha256": "49908ef45e29586232e816661d4e58de0f5a5d00d41f8049f24bbe9f2e670c5d",
+      "macro_mean_lpips": 0.36575355631066486,
+      "macro_mean_psnr_rgb": 27.65472765332968,
+      "macro_mean_ssim_rgb": 0.7605721027357504,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.70187929501674,
+          "ssim_rgb": 0.7837601490318775,
+          "lpips": 0.3178158438531682
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.817077759011084,
+          "ssim_rgb": 0.7627952953334898,
+          "lpips": 0.361864484322723
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.44522590596121,
+          "ssim_rgb": 0.7351608638418838,
+          "lpips": 0.4175803407561034
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 7000,
+        "compared_against_best_score": 0.3702043264444607,
+        "score_diff": -0.004450770133795856
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 9000,
+      "step": 9000,
+      "tag": "step009000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_009000.json",
+      "val_json_sha256": "62e047fe5da4804338c52afd0ed051d2560e3f810a8e6db93b52e0c36306625a",
+      "macro_mean_lpips": 0.3651316240429878,
+      "macro_mean_psnr_rgb": 27.771696480324746,
+      "macro_mean_ssim_rgb": 0.7645641691051424,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.926588289231606,
+          "ssim_rgb": 0.7915142308920622,
+          "lpips": 0.31513291905866936
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.94281781446114,
+          "ssim_rgb": 0.7677075816318393,
+          "lpips": 0.36144757590955123
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.44568333728149,
+          "ssim_rgb": 0.7344706947915256,
+          "lpips": 0.4188143771607429
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 8000,
+        "compared_against_best_score": 0.36575355631066486,
+        "score_diff": -0.0006219322676770389
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 10000,
+      "step": 10000,
+      "tag": "step010000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_010000.json",
+      "val_json_sha256": "df35b0e482d9acb739c76b24a0c1cb62faac7465c31433034ad605a7aa1b3ab1",
+      "macro_mean_lpips": 0.3618080905871466,
+      "macro_mean_psnr_rgb": 27.8809294213131,
+      "macro_mean_ssim_rgb": 0.7657495153446993,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.110192722093444,
+          "ssim_rgb": 0.7933782571926713,
+          "lpips": 0.30967639060691
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.04727680632509,
+          "ssim_rgb": 0.7689586584456265,
+          "lpips": 0.35712895391043276
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.485318735520764,
+          "ssim_rgb": 0.7349116303957999,
+          "lpips": 0.418618927244097
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 9000,
+        "compared_against_best_score": 0.3651316240429878,
+        "score_diff": -0.0033235334558412433
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 11000,
+      "step": 11000,
+      "tag": "step011000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_011000.json",
+      "val_json_sha256": "4210cd50482707f7e98674a71b7090f296af1e07755f9793a70940faeb359659",
+      "macro_mean_lpips": 0.36552335422796506,
+      "macro_mean_psnr_rgb": 27.800452382412818,
+      "macro_mean_ssim_rgb": 0.7614484392106533,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.952080146671324,
+          "ssim_rgb": 0.7883576531894505,
+          "lpips": 0.3197401601355523
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.97805227257355,
+          "ssim_rgb": 0.7644346854649484,
+          "lpips": 0.36140048736706376
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.471224727993576,
+          "ssim_rgb": 0.731552978977561,
+          "lpips": 0.4154294151812792
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 10000,
+        "compared_against_best_score": 0.3618080905871466,
+        "score_diff": 0.003715263640818478
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 12000,
+      "step": 12000,
+      "tag": "step012000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_012000.json",
+      "val_json_sha256": "68a9152645e45313181e5dcf72245cbcf61710a6712d53ebd61510e885386878",
+      "macro_mean_lpips": 0.3646537301829085,
+      "macro_mean_psnr_rgb": 27.800142927981025,
+      "macro_mean_ssim_rgb": 0.763103095193704,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.09890751026938,
+          "ssim_rgb": 0.7935228541027755,
+          "lpips": 0.30986654036678374
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.959308237352424,
+          "ssim_rgb": 0.766236069612205,
+          "lpips": 0.3605650126701221
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.342213036321272,
+          "ssim_rgb": 0.7295503618661314,
+          "lpips": 0.4235296375118196
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 10000,
+        "compared_against_best_score": 0.3618080905871466,
+        "score_diff": 0.002845639595761895
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 13000,
+      "step": 13000,
+      "tag": "step013000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_013000.json",
+      "val_json_sha256": "aa69f913adb7302730080a553c9ef350547e7b69f1b1a9a64e8d0df84c7ce9a9",
+      "macro_mean_lpips": 0.35538087562114623,
+      "macro_mean_psnr_rgb": 27.9384837390879,
+      "macro_mean_ssim_rgb": 0.7643304543647295,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.06314341221958,
+          "ssim_rgb": 0.7922682291828096,
+          "lpips": 0.30987620732048526
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.13772884488177,
+          "ssim_rgb": 0.7675575972534716,
+          "lpips": 0.3512181772966869
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.614578960162348,
+          "ssim_rgb": 0.7331655366579071,
+          "lpips": 0.40504824224626645
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 10000,
+        "compared_against_best_score": 0.3618080905871466,
+        "score_diff": -0.00642721496600035
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 14000,
+      "step": 14000,
+      "tag": "step014000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_014000.json",
+      "val_json_sha256": "8cd9ffe692bf26a931940536cc12af77751ae5397a0a049779bfc8b3c0f49ada",
+      "macro_mean_lpips": 0.36505458771716803,
+      "macro_mean_psnr_rgb": 27.88499298093673,
+      "macro_mean_ssim_rgb": 0.7627956789995854,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.052668589937195,
+          "ssim_rgb": 0.7903150115162134,
+          "lpips": 0.3180093070259318
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.06940869914159,
+          "ssim_rgb": 0.7659611414419487,
+          "lpips": 0.3607737724087201
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.532901653731404,
+          "ssim_rgb": 0.7321108840405941,
+          "lpips": 0.4163806837168522
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 13000,
+        "compared_against_best_score": 0.35538087562114623,
+        "score_diff": 0.009673712096021803
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 15000,
+      "step": 15000,
+      "tag": "step015000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_015000.json",
+      "val_json_sha256": "75eac3d23dd32581d56bb83395afe8e8887553f97c25179dfec4af3362ac1e50",
+      "macro_mean_lpips": 0.3498351703165099,
+      "macro_mean_psnr_rgb": 27.859988457762118,
+      "macro_mean_ssim_rgb": 0.7629906718696778,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.965595900316305,
+          "ssim_rgb": 0.7892335520591587,
+          "lpips": 0.30584057309897617
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.053032909366344,
+          "ssim_rgb": 0.7664054378401488,
+          "lpips": 0.34561977884732187
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.5613365636037,
+          "ssim_rgb": 0.7333330257097259,
+          "lpips": 0.3980451590032317
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 13000,
+        "compared_against_best_score": 0.35538087562114623,
+        "score_diff": -0.005545705304636328
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 16000,
+      "step": 16000,
+      "tag": "step016000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_016000.json",
+      "val_json_sha256": "49df9aa6d3436c815e6dee7243134d3df4b8aecee76c18fa8999290adb953f8f",
+      "macro_mean_lpips": 0.365469251642935,
+      "macro_mean_psnr_rgb": 27.94233157549441,
+      "macro_mean_ssim_rgb": 0.7656350627075881,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.27918464481515,
+          "ssim_rgb": 0.7970885480754077,
+          "lpips": 0.30950451514218
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.106309233052333,
+          "ssim_rgb": 0.768954292871058,
+          "lpips": 0.36083182657603174
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.44150084861575,
+          "ssim_rgb": 0.7308623471762985,
+          "lpips": 0.42607141321059316
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 15000,
+        "compared_against_best_score": 0.3498351703165099,
+        "score_diff": 0.015634081326425076
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 17000,
+      "step": 17000,
+      "tag": "step017000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_017000.json",
+      "val_json_sha256": "d68932b32e5a78dd29089642e34d2498d2d038ae2ae42f633d72b5dc84d6ab42",
+      "macro_mean_lpips": 0.370013706444297,
+      "macro_mean_psnr_rgb": 27.79473882890797,
+      "macro_mean_ssim_rgb": 0.7622002841283878,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 28.99414580188846,
+          "ssim_rgb": 0.7897449398878962,
+          "lpips": 0.32024936890229583
+        },
+        "val256_medium": {
+          "psnr_rgb": 27.95840477267407,
+          "ssim_rgb": 0.7652410180307925,
+          "lpips": 0.3663822259986773
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.431665912161385,
+          "ssim_rgb": 0.7316148944664747,
+          "lpips": 0.4234095244319178
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 15000,
+        "compared_against_best_score": 0.3498351703165099,
+        "score_diff": 0.020178536127787083
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 18000,
+      "step": 18000,
+      "tag": "step018000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_018000.json",
+      "val_json_sha256": "70d23926be948c5ef0aa2d5e062d21907e9629a6e354b39e4c28f3cff43b425c",
+      "macro_mean_lpips": 0.34893265397598344,
+      "macro_mean_psnr_rgb": 28.01129204213901,
+      "macro_mean_ssim_rgb": 0.7667424370301887,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.301243506732032,
+          "ssim_rgb": 0.7974787596613169,
+          "lpips": 0.29509505594614893
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.19692310840778,
+          "ssim_rgb": 0.770682725822553,
+          "lpips": 0.3436700531747192
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.535709511277222,
+          "ssim_rgb": 0.7320658256066963,
+          "lpips": 0.40803285280708224
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 15000,
+        "compared_against_best_score": 0.3498351703165099,
+        "score_diff": -0.0009025163405264602
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 19000,
+      "step": 19000,
+      "tag": "step019000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_019000.json",
+      "val_json_sha256": "2fb7a1d39681afcb8b332c033360587d8b9a4c916c2126fa5bedee0c42db29ec",
+      "macro_mean_lpips": 0.36769612269320834,
+      "macro_mean_psnr_rgb": 27.929247454348793,
+      "macro_mean_ssim_rgb": 0.7657147946301848,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.099204822206907,
+          "ssim_rgb": 0.7931025370489806,
+          "lpips": 0.31906135141616687
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.109521992618845,
+          "ssim_rgb": 0.7689607442589477,
+          "lpips": 0.36423638212727383
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.579015548220628,
+          "ssim_rgb": 0.735081102582626,
+          "lpips": 0.41979063453618437
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 18000,
+        "compared_against_best_score": 0.34893265397598344,
+        "score_diff": 0.018763468717224896
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 20000,
+      "step": 20000,
+      "tag": "step020000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_020000.json",
+      "val_json_sha256": "cead559f4a09186f27896afc42f3a110eadcdb797ab68cb11ffc1c84f3121b85",
+      "macro_mean_lpips": 0.35902431060094386,
+      "macro_mean_psnr_rgb": 27.9888028994081,
+      "macro_mean_ssim_rgb": 0.7668106042547151,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.164275577713603,
+          "ssim_rgb": 0.7945144800469279,
+          "lpips": 0.31128330039791763
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.184543615635693,
+          "ssim_rgb": 0.7705223124939948,
+          "lpips": 0.35453314235201105
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.617589504875,
+          "ssim_rgb": 0.7353950202232227,
+          "lpips": 0.4112564890529029
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 18000,
+        "compared_against_best_score": 0.34893265397598344,
+        "score_diff": 0.010091656624960421
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 21000,
+      "step": 21000,
+      "tag": "step021000",
+      "is_step0_baseline": false,
+      "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_021000.json",
+      "val_json_sha256": "e715e49f093bb455053dbb87a869899de6ac68888c9eec3951e406ebd80a6c5a",
+      "macro_mean_lpips": 0.34877788393835846,
+      "macro_mean_psnr_rgb": 28.02215810381747,
+      "macro_mean_ssim_rgb": 0.766076902160421,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.38127394189012,
+          "ssim_rgb": 0.7982849159743637,
+          "lpips": 0.29406726406887174
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.20050727232626,
+          "ssim_rgb": 0.7696524148341268,
+          "lpips": 0.3438912047422491
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.484693097236036,
+          "ssim_rgb": 0.7302933756727725,
+          "lpips": 0.4083751830039546
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": true,
+        "reason": "strict_improvement",
+        "compared_against_best_step": 18000,
+        "compared_against_best_score": 0.34893265397598344,
+        "score_diff": -0.00015477003762498498
+      },
+      "checkpoint_retained": true,
+      "checkpoint_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07"
+    },
+    {
+      "adaptation_step": 22000,
+      "step": 22000,
+      "tag": "step022000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_022000.json",
+      "val_json_sha256": "7acd97d85af4b6297297c117e925920641aaf0c40bc9313ad607b32f28e24283",
+      "macro_mean_lpips": 0.3567370764212683,
+      "macro_mean_psnr_rgb": 27.952385716295833,
+      "macro_mean_ssim_rgb": 0.7659528595395386,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.12246961579698,
+          "ssim_rgb": 0.7931997671257704,
+          "lpips": 0.31014427106129006
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.144724155447715,
+          "ssim_rgb": 0.7697357127908617,
+          "lpips": 0.3527104383101687
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.589963377642807,
+          "ssim_rgb": 0.7349230987019837,
+          "lpips": 0.4073565198923461
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 21000,
+        "compared_against_best_score": 0.34877788393835846,
+        "score_diff": 0.007959192482909827
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 23000,
+      "step": 23000,
+      "tag": "step023000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_023000.json",
+      "val_json_sha256": "2eb6bb7c4851e1f8e5e6a6b784d3afb6920692668c3ec11155c4ffe7fa9c6882",
+      "macro_mean_lpips": 0.35676835304669413,
+      "macro_mean_psnr_rgb": 27.948736773716067,
+      "macro_mean_ssim_rgb": 0.7656300177720065,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.106071856588066,
+          "ssim_rgb": 0.7923243714030832,
+          "lpips": 0.31090770463924855
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.140265832226905,
+          "ssim_rgb": 0.7692856314824894,
+          "lpips": 0.35283262154553086
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.59987263233323,
+          "ssim_rgb": 0.7352800504304469,
+          "lpips": 0.40656473295530304
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 21000,
+        "compared_against_best_score": 0.34877788393835846,
+        "score_diff": 0.007990469108335674
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 24000,
+      "step": 24000,
+      "tag": "step024000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_024000.json",
+      "val_json_sha256": "7d674bb17a909000d50cf4da12692fec202da7e826016a5465555a54097e15b9",
+      "macro_mean_lpips": 0.35855473709913593,
+      "macro_mean_psnr_rgb": 27.962087886967034,
+      "macro_mean_ssim_rgb": 0.7655457080885147,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.279709884588275,
+          "ssim_rgb": 0.7960261793341488,
+          "lpips": 0.30428311455762014
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.125237283456674,
+          "ssim_rgb": 0.768992368481122,
+          "lpips": 0.35445601027458906
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.481316492856152,
+          "ssim_rgb": 0.7316185764502734,
+          "lpips": 0.41692508646519855
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 21000,
+        "compared_against_best_score": 0.34877788393835846,
+        "score_diff": 0.009776853160777477
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    },
+    {
+      "adaptation_step": 25000,
+      "step": 25000,
+      "tag": "step025000",
+      "is_step0_baseline": false,
+      "checkpoint_path": null,
+      "val_json": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/val_step_025000.json",
+      "val_json_sha256": "59b1be646c9ce832ea96d73f4a9d7747f27f74e1e42f90d870bb3b50abd2c8b5",
+      "macro_mean_lpips": 0.353950668417383,
+      "macro_mean_psnr_rgb": 27.992962793346788,
+      "macro_mean_ssim_rgb": 0.7653860693098977,
+      "per_tier_means": {
+        "val256_mild": {
+          "psnr_rgb": 29.279731052388165,
+          "ssim_rgb": 0.7956762164831161,
+          "lpips": 0.3023549700155854
+        },
+        "val256_medium": {
+          "psnr_rgb": 28.174233194228197,
+          "ssim_rgb": 0.7689000965328887,
+          "lpips": 0.34923703206004575
+        },
+        "val256_severe": {
+          "psnr_rgb": 26.524924133424,
+          "ssim_rgb": 0.7315818949136883,
+          "lpips": 0.4102600031765178
+        }
+      },
+      "selection_decision_vs_best": {
+        "defeated_best": false,
+        "reason": "regression",
+        "compared_against_best_step": 21000,
+        "compared_against_best_score": 0.34877788393835846,
+        "score_diff": 0.005172784479024528
+      },
+      "checkpoint_retained": false,
+      "checkpoint_sha256": null
+    }
+  ]
+}

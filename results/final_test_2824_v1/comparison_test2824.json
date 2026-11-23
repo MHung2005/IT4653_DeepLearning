@@ -1,0 +1,77 @@
+{
+  "count": 2824,
+  "bootstrap_repeats": 2000,
+  "seed": 42,
+  "metrics": [
+    "psnr_rgb",
+    "ssim_rgb",
+    "lpips"
+  ],
+  "methods": {
+    "bicubic": {
+      "psnr_rgb_mean": 30.98328952829693,
+      "ssim_rgb_mean": 0.8461424057232084,
+      "lpips_mean": 0.28630924991018036
+    },
+    "sparnet": {
+      "psnr_rgb_mean": 29.915058882632376,
+      "psnr_rgb_delta_vs_bicubic": -1.068230645664551,
+      "psnr_rgb_delta_ci95": [
+        -1.1004079230049029,
+        -1.0381052438438603
+      ],
+      "ssim_rgb_mean": 0.821999239389687,
+      "ssim_rgb_delta_vs_bicubic": -0.02414316633352139,
+      "ssim_rgb_delta_ci95": [
+        -0.02556253100505294,
+        -0.02280394042507025
+      ],
+      "lpips_mean": 0.2532102959072244,
+      "lpips_delta_vs_bicubic": -0.03309895400295599,
+      "lpips_delta_ci95": [
+        -0.033981890004740306,
+        -0.0322478639110316
+      ]
+    },
+    "hifacegan": {
+      "psnr_rgb_mean": 19.796769280761886,
+      "psnr_rgb_delta_vs_bicubic": -11.186520247535043,
+      "psnr_rgb_delta_ci95": [
+        -11.358754903774408,
+        -11.016589785485433
+      ],
+      "ssim_rgb_mean": 0.7419725442595421,
+      "ssim_rgb_delta_vs_bicubic": -0.1041698614636663,
+      "ssim_rgb_delta_ci95": [
+        -0.1079093923544242,
+        -0.10042206699334655
+      ],
+      "lpips_mean": 0.32226270302686916,
+      "lpips_delta_vs_bicubic": 0.03595345311668878,
+      "lpips_delta_ci95": [
+        0.03387273317506331,
+        0.038069977071901344
+      ]
+    },
+    "psfrgan": {
+      "psnr_rgb_mean": 32.66455744335299,
+      "psnr_rgb_delta_vs_bicubic": 1.6812679150560605,
+      "psnr_rgb_delta_ci95": [
+        1.6596027499773085,
+        1.7043422630884866
+      ],
+      "ssim_rgb_mean": 0.8779609104771452,
+      "ssim_rgb_delta_vs_bicubic": 0.03181850475393679,
+      "ssim_rgb_delta_ci95": [
+        0.03139184307222579,
+        0.0322463062457297
+      ],
+      "lpips_mean": 0.18849845622236136,
+      "lpips_delta_vs_bicubic": -0.097810793687819,
+      "lpips_delta_ci95": [
+        -0.09865765396166572,
+        -0.09688528810367886
+      ]
+    }
+  }
+}

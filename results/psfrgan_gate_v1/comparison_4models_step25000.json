@@ -1,0 +1,53 @@
+{
+  "count": 256,
+  "bootstrap_repeats": 2000,
+  "seed": 42,
+  "methods": {
+    "bicubic": {
+      "psnr_rgb_mean": 31.064838914303714,
+      "ssim_rgb_mean": 0.8473496306687593
+    },
+    "sparnet": {
+      "psnr_rgb_mean": 29.91015846644624,
+      "psnr_rgb_delta_vs_bicubic": -1.154680447857472,
+      "psnr_rgb_delta_ci95": [
+        -1.295452659568192,
+        -1.0211993824040873
+      ],
+      "ssim_rgb_mean": 0.8260615738108754,
+      "ssim_rgb_delta_vs_bicubic": -0.02128805685788393,
+      "ssim_rgb_delta_ci95": [
+        -0.025474746123654766,
+        -0.017504969093715773
+      ]
+    },
+    "hifacegan": {
+      "psnr_rgb_mean": 19.619569168707773,
+      "psnr_rgb_delta_vs_bicubic": -11.445269745595938,
+      "psnr_rgb_delta_ci95": [
+        -12.052493664238806,
+        -10.847154089437849
+      ],
+      "ssim_rgb_mean": 0.7454457866260782,
+      "ssim_rgb_delta_vs_bicubic": -0.10190384404268116,
+      "ssim_rgb_delta_ci95": [
+        -0.11352057850454003,
+        -0.09099087894428522
+      ]
+    },
+    "psfrgan": {
+      "psnr_rgb_mean": 32.576062088488904,
+      "psnr_rgb_delta_vs_bicubic": 1.5112231741851878,
+      "psnr_rgb_delta_ci95": [
+        1.430406362572463,
+        1.5938382455773759
+      ],
+      "ssim_rgb_mean": 0.8731319096405059,
+      "ssim_rgb_delta_vs_bicubic": 0.025782278971746564,
+      "ssim_rgb_delta_ci95": [
+        0.022850851336261257,
+        0.0286346091364976
+      ]
+    }
+  }
+}

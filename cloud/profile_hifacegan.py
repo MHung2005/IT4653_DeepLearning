@@ -22,7 +22,7 @@ def profile(ngf: int, steps: int) -> dict:
     sys.path.insert(0, "/root/face_sr_project")
     from face_sr.hifacegan import make_hifacegan
 
-    model = make_hifacegan("/root/face_sr_project/external/Face-Renovation", ngf=ngf).cuda().train()
+    model = make_hifacegan(ngf=ngf).cuda().train()
     optimizer = torch.optim.Adam(model.parameters(), lr=2e-4)
     scaler = torch.amp.GradScaler("cuda")
     torch.cuda.reset_peak_memory_stats()

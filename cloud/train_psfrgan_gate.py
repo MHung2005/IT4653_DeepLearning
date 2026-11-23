@@ -49,7 +49,7 @@ def _evaluate_fpn_val256(project_dir, source_dir, masks_dir, fpn_checkpoint, out
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(fpn_checkpoint, map_location="cpu", weights_only=False)
-    parse_net = make_psfr_parse(project_dir / "external/PSFRGAN")
+    parse_net = make_psfr_parse()
     parse_net.load_state_dict(ckpt["model_state"])
     parse_net.to(device).eval()
 
@@ -185,7 +185,6 @@ def train_gate() -> dict:
             "tools.train_reconstruction",
             "--architecture", "psfrgan",
             "--source-root", str(source),
-            "--upstream", "external/PSFRGAN",
             "--fpn-checkpoint", str(fpn_output / "latest.pt"),
             "--output", str(gen_output),
             "--max-steps", str(GEN_TARGET_STEPS),
@@ -222,7 +221,6 @@ def train_gate() -> dict:
             "--pairs", str(benchmark),
             "--method", "psfrgan",
             "--checkpoint", str(gen_output / "latest.pt"),
-            "--upstream", "external/PSFRGAN",
             "--output", str(psfr_csv),
             "--samples-dir", str(gen_output / "samples_step10000"),
         )

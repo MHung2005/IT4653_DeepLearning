@@ -1,0 +1,217 @@
+{
+  "phase": "B2_zero_shot_val_gate",
+  "split": "val",
+  "test_visuals": 0,
+  "selected_val_ids_json": "/runs/deep_learning_face_sr/track_b_b2_v1/visuals/selected_val_ids.json",
+  "selected_val_ids_sha256": "4419f0a4bfee64213994c1e83dfd7e29d6159b97697377e6af2d959d7157f469",
+  "vis_ids": [
+    "celebamask_hq:4246",
+    "celebamask_hq:15585"
+  ],
+  "grids": {
+    "val256_mild": {
+      "tier": "mild",
+      "benchmark_name": "val256_mild",
+      "split": "val",
+      "grid_png": "/runs/deep_learning_face_sr/track_b_b2_v1/visuals/val256_mild_grid.png",
+      "grid_png_sha256": "182975b1055d0ff36f6ac30c084a779acb817b4ee2a3db247d8564e6541ac6c1",
+      "width": 2624,
+      "height": 1288,
+      "columns": [
+        "lr_bicubic",
+        "sparnet",
+        "hifacegan",
+        "psfrgan",
+        "hr"
+      ],
+      "samples": [
+        {
+          "id": "celebamask_hq:4246",
+          "metrics": {
+            "lr_bicubic": {
+              "psnr_rgb": 29.013217069363687,
+              "ssim_rgb": 0.8424341082572937,
+              "lpips": 0.3186398148536682
+            },
+            "sparnet": {
+              "psnr_rgb": 28.63016548680382,
+              "ssim_rgb": 0.8312288522720337,
+              "lpips": 0.2684357762336731
+            },
+            "hifacegan": {
+              "psnr_rgb": 22.489017530214362,
+              "ssim_rgb": 0.7826316952705383,
+              "lpips": 0.3044343590736389
+            },
+            "psfrgan": {
+              "psnr_rgb": 31.126912362559906,
+              "ssim_rgb": 0.876171350479126,
+              "lpips": 0.20750021934509277
+            }
+          }
+        },
+        {
+          "id": "celebamask_hq:15585",
+          "metrics": {
+            "lr_bicubic": {
+              "psnr_rgb": 39.16649748908433,
+              "ssim_rgb": 0.9469924569129944,
+              "lpips": 0.1864183247089386
+            },
+            "sparnet": {
+              "psnr_rgb": 33.79758260833475,
+              "ssim_rgb": 0.9256556034088135,
+              "lpips": 0.19720661640167236
+            },
+            "hifacegan": {
+              "psnr_rgb": 13.582911756513889,
+              "ssim_rgb": 0.6300053000450134,
+              "lpips": 0.3879200220108032
+            },
+            "psfrgan": {
+              "psnr_rgb": 40.467446368252396,
+              "ssim_rgb": 0.9573542475700378,
+              "lpips": 0.13077659904956818
+            }
+          }
+        }
+      ]
+    },
+    "val256_medium": {
+      "tier": "medium",
+      "benchmark_name": "val256_medium",
+      "split": "val",
+      "grid_png": "/runs/deep_learning_face_sr/track_b_b2_v1/visuals/val256_medium_grid.png",
+      "grid_png_sha256": "fb659e1fb4d874284ab78eece0333f0a67130cc93adf56798d454f4e51cd8f17",
+      "width": 2624,
+      "height": 1288,
+      "columns": [
+        "lr_bicubic",
+        "sparnet",
+        "hifacegan",
+        "psfrgan",
+        "hr"
+      ],
+      "samples": [
+        {
+          "id": "celebamask_hq:4246",
+          "metrics": {
+            "lr_bicubic": {
+              "psnr_rgb": 27.08056312132762,
+              "ssim_rgb": 0.7778967618942261,
+              "lpips": 0.46270763874053955
+            },
+            "sparnet": {
+              "psnr_rgb": 26.999688028654525,
+              "ssim_rgb": 0.7796539068222046,
+              "lpips": 0.36492809653282166
+            },
+            "hifacegan": {
+              "psnr_rgb": 22.087083759078432,
+              "ssim_rgb": 0.7291396856307983,
+              "lpips": 0.4401432275772095
+            },
+            "psfrgan": {
+              "psnr_rgb": 27.588859442089117,
+              "ssim_rgb": 0.7747799754142761,
+              "lpips": 0.36708125472068787
+            }
+          }
+        },
+        {
+          "id": "celebamask_hq:15585",
+          "metrics": {
+            "lr_bicubic": {
+              "psnr_rgb": 31.989892025665384,
+              "ssim_rgb": 0.8592621684074402,
+              "lpips": 0.48232394456863403
+            },
+            "sparnet": {
+              "psnr_rgb": 30.417647905984317,
+              "ssim_rgb": 0.8522862792015076,
+              "lpips": 0.43762409687042236
+            },
+            "hifacegan": {
+              "psnr_rgb": 13.450950244073764,
+              "ssim_rgb": 0.5413622856140137,
+              "lpips": 0.6830642819404602
+            },
+            "psfrgan": {
+              "psnr_rgb": 31.483474423887678,
+              "ssim_rgb": 0.8361973166465759,
+              "lpips": 0.4699525237083435
+            }
+          }
+        }
+      ]
+    },
+    "val256_severe": {
+      "tier": "severe",
+      "benchmark_name": "val256_severe",
+      "split": "val",
+      "grid_png": "/runs/deep_learning_face_sr/track_b_b2_v1/visuals/val256_severe_grid.png",
+      "grid_png_sha256": "2c1a864babcc6cc2650a74fb04813109dd76ae27b5859effa32891ddd6d3cb5b",
+      "width": 2624,
+      "height": 1288,
+      "columns": [
+        "lr_bicubic",
+        "sparnet",
+        "hifacegan",
+        "psfrgan",
+        "hr"
+      ],
+      "samples": [
+        {
+          "id": "celebamask_hq:4246",
+          "metrics": {
+            "lr_bicubic": {
+              "psnr_rgb": 22.771985259320353,
+              "ssim_rgb": 0.6624339818954468,
+              "lpips": 0.6947740912437439
+            },
+            "sparnet": {
+              "psnr_rgb": 22.319201415401324,
+              "ssim_rgb": 0.6561332941055298,
+              "lpips": 0.6296718120574951
+            },
+            "hifacegan": {
+              "psnr_rgb": 20.402833419565802,
+              "ssim_rgb": 0.6298471093177795,
+              "lpips": 0.6778544187545776
+            },
+            "psfrgan": {
+              "psnr_rgb": 22.603183828419915,
+              "ssim_rgb": 0.639947235584259,
+              "lpips": 0.6129525899887085
+            }
+          }
+        },
+        {
+          "id": "celebamask_hq:15585",
+          "metrics": {
+            "lr_bicubic": {
+              "psnr_rgb": 30.891981645710686,
+              "ssim_rgb": 0.856814444065094,
+              "lpips": 0.5239484310150146
+            },
+            "sparnet": {
+              "psnr_rgb": 29.56205683194861,
+              "ssim_rgb": 0.8518741726875305,
+              "lpips": 0.47124648094177246
+            },
+            "hifacegan": {
+              "psnr_rgb": 13.366480408877297,
+              "ssim_rgb": 0.5612776279449463,
+              "lpips": 0.6940094232559204
+            },
+            "psfrgan": {
+              "psnr_rgb": 30.624563540592,
+              "ssim_rgb": 0.8456358909606934,
+              "lpips": 0.4994787275791168
+            }
+          }
+        }
+      ]
+    }
+  }
+}

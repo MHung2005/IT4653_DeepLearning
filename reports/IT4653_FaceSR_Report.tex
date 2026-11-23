@@ -1,0 +1,246 @@
+\documentclass[a4paper,12pt]{report}
+
+% Encoding and Vietnamese typesetting
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage[T5]{fontenc}
+
+% Page layout
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\usepackage{enumitem}
+\setlength{\emergencystretch}{1.8em}
+
+% Mathematics, figures and tables
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{subcaption}
+\usepackage{ragged2e}
+
+% Code and links
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue,unicode=true]{hyperref}
+\def\UrlBreaks{\do\/\do\_\do\.\do\-\do\=\do\,\do\:\do\*}
+
+% Header and chapter headings
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small IT4653 - HỌC SÂU VÀ ỨNG DỤNG}
+\fancyhead[R]{\small FACE-SR 128$\rightarrow$512}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{18pt}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[L]{\small IT4653 - HỌC SÂU VÀ ỨNG DỤNG}
+  \fancyhead[R]{\small FACE-SR 128$\rightarrow$512}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\Large\bfseries}{Chương \thechapter}{10pt}{\LARGE}
+\titleformat{\section}
+  {\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  columns=flexible,
+  frame=single,
+  rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},
+  aboveskip=0.6em,
+  belowskip=0.6em
+}
+
+\graphicspath{{images/}}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\hypersetup{
+  pdftitle={Báo cáo IT4653: Siêu phân giải Khuôn mặt 128x128 -> 512x512 (x4)},
+  pdfauthor={Nhóm IT4653 - 172901}
+}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\begin{center}
+\textbf{\large ĐẠI HỌC BÁCH KHOA HÀ NỘI}\\
+\textbf{\large TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}\\[0.35cm]
+\rule{9.5cm}{0.5pt}\\[1.5cm]
+
+{\LARGE\textbf{BÁO CÁO KỸ THUẬT}}\\[0.4cm]
+{\Large\textbf{HỌC SÂU VÀ ỨNG DỤNG --- IT4653}}\\[0.9cm]
+
+{\Large\textbf{Đề tài}}\\[0.35cm]
+{\LARGE\textbf{SIÊU PHÂN GIẢI KHUÔN MẶT $128\times128 \rightarrow 512\times512$ ($\times 4$):}}\\[0.25cm]
+{\Large\textbf{SO SÁNH THỰC NGHIỆM SPARNET, HIFACEGAN VÀ PSFRGAN}}\\[0.2cm]
+{\Large\textbf{DƯỚI SUY GIẢM THỰC TẾ}}\\[1.3cm]
+
+\textbf{Giảng viên hướng dẫn:} Nguyễn Thị Kim Anh\\[0.35cm]
+\textbf{Lớp:} 172901\\[0.55cm]
+\textbf{Nhóm sinh viên thực hiện}\\[0.35cm]
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Họ và tên} & \textbf{MSSV} \\
+\hline
+Nguyễn Hùng Anh & 202416113 \\
+\hline
+Hoàng Trung Anh & 20235002 \\
+\hline
+Nguyễn Minh Khôi & 20235123 \\
+\hline
+Lê Mạnh Hùng & 20235096 \\
+\hline
+\end{tabular}
+\vfill
+Hà Nội, 2026
+\end{center}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+
+Bài toán siêu phân giải ảnh khuôn mặt (\emph{Face Super-Resolution} --- Face-SR) khôi phục ảnh mặt độ phân giải cao từ ảnh đầu vào mờ nhiễu độ phân giải thấp. Nhóm triển khai và đối chứng ba kiến trúc chuyên biệt cho ảnh mặt --- \textbf{SPARNet-x4} ($12.018.709$ tham số), \textbf{HiFaceGAN-x4} (\texttt{ngf=48}, $79.873.084$ tham số) và \textbf{PSFRGAN-x4} ($63.786.457$ tham số gồm mạng phân vùng đóng băng \texttt{ParseNet} và \texttt{PSFRGenerator}) --- cùng mốc \textbf{Bicubic $\times 4$} trên tác vụ $128\times128 \rightarrow 512\times512$ ($\times 4$) của \textbf{CelebAMask-HQ} ($24.183$ train / $2.993$ val / $2.824$ test tách theo mã ảnh). Mọi lần chạy đều huấn luyện ở \texttt{batch\_size = 1} trên trọng số \emph{raw} (\texttt{model\_state}), \textbf{không} dùng discriminator GAN, \textbf{không} mất mát đối nghịch và \textbf{không} EMA.
+
+Hệ thống gồm hai nhánh: \textbf{Track A} (LR Bicubic sạch, mất mát $L_1$) và \textbf{Track B} (suy giảm tổng hợp 5 chặng \texttt{track\_b\_v1}: làm mờ Gaussian, motion blur, nội suy trung gian ngẫu nhiên, nhiễu Gaussian và nén JPEG 4:2:0; chia thành pha B1 hiệu chỉnh VGG-19, B2 zero-shot, B3 fine-tune $25.000$ bước và B4 kiểm định trên $2.824\times 3 = 8.472$ lượt mỗi mô hình). Trên Track A ($n=2.824$), \textbf{PSFRGAN-x4} đạt \textbf{32,6646 dB PSNR} ($+1,6813$ dB, CI 95\% $[+1,6596; +1,7043]$), \textbf{0,8780 SSIM} và \textbf{0,1885 LPIPS}. Trên Track B B4 (trung bình 3 mức \emph{mild/medium/severe}), \textbf{PSFRGAN-x4} (bước $21.000$) dẫn đầu với \textbf{29,0072 dB PSNR} ($+1,2601$ dB), \textbf{0,7872 SSIM} và \textbf{0,2942 LPIPS} ($-0,1883$, thắng Bicubic ở $100,0\%$ ảnh). \textbf{SPARNet-x4} (bước $21.000$) đạt $28,0348$ dB PSNR và $0,3483$ LPIPS ($-0,1342$). \textbf{HiFaceGAN-x4} (bước $25.000$) chỉ đạt $19,4661$ dB với \emph{Saved BN}; thí nghiệm chẩn đoán trên \texttt{val256} ($768$ mẫu) chứng minh nguyên nhân đến từ $18$ lớp \path{SynchronizedBatchNorm2d} (\texttt{affine=False}) trong SPADE khi huấn luyện \texttt{bs = 1}, khiến \path{per_image_batchnorm} tăng thêm $+6,9857$ dB ($26,3045$ dB) nhưng vẫn dưới PSFRGAN. Nhóm hoàn thiện demo Gradio cục bộ dùng checkpoint thật với hai chế độ \emph{LR thật} và \emph{HR có tham chiếu}.
+
+\textbf{Từ khóa:} Siêu phân giải khuôn mặt; SPARNet; HiFaceGAN; PSFRGAN; ParseNet; suy giảm tổng hợp; Perceptual Loss; BatchNorm; PSNR; SSIM; LPIPS.
+
+\clearpage
+\tableofcontents
+\clearpage
+\renewcommand{\listfigurename}{Danh mục hình vẽ}
+\renewcommand{\listtablename}{Danh mục bảng biểu}
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+\listoffigures
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+\listoftables
+\clearpage
+
+\pagenumbering{arabic}
+\input{chapters/chapter1}
+\input{chapters/chapter2}
+\input{chapters/chapter3}
+\input{chapters/chapter4}
+\input{chapters/chapter5}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\begin{thebibliography}{99}
+
+\bibitem{hust}
+Trường Công nghệ Thông tin và Truyền thông, Đại học Bách khoa Hà Nội.
+\emph{Chương trình đào tạo: IT4653 Học sâu và ứng dụng}.
+\url{https://soict.hust.edu.vn/wp-content/uploads/CTDT-CN.KHMT-K70-V2025.03.28.pdf}.
+
+\bibitem{celebamask}
+C.-H. Lee, Z. Liu, L. Wu, and P. Luo.
+``MaskGAN: Towards Diverse and Interactive Facial Image Manipulation.''
+In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2020 (giới thiệu bộ dữ liệu CelebAMask-HQ).
+
+\bibitem{sparnet}
+C. Chen, D. Gong, H. Wang, Z. Li, and K.-Y. K. Wong.
+``Learning Spatial Attention for Face Super-Resolution.''
+\emph{IEEE Transactions on Image Processing}, vol. 30, pp. 1219--1231, 2021. arXiv:2012.01211.
+
+\bibitem{hifacegan}
+L. Yang, S. Wang, S. Ma, W. Gao, C. Liu, P. Wang, and P. Ren.
+``HiFaceGAN: Face Renovation via Collaborative Suppression and Replenishment.''
+In \emph{Proceedings of the 28th ACM International Conference on Multimedia (ACM MM)}, pp. 1551--1560, 2020.
+
+\bibitem{psfrgan}
+C. Chen, X. Li, L. Yang, X. Lin, L. Zhang, and K.-Y. K. Wong.
+``Progressive Semantic-Aware Style Transformation for Blind Face Restoration.''
+In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pp. 11896--11905, 2021.
+
+\bibitem{spade}
+T. Park, M.-Y. Liu, T.-C. Wang, and J.-Y. Zhu.
+``Semantic Image Synthesis with Spatially-Adaptive Normalization.''
+In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pp. 2337--2346, 2019.
+
+\bibitem{blau2018}
+Y. Blau and T. Michaeli.
+``The Perception--Distortion Tradeoff.''
+In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pp. 6228--6237, 2018.
+
+\bibitem{johnson2016}
+J. Johnson, A. Alahi, and L. Fei-Fei.
+``Perceptual Losses for Real-Time Style Transfer and Super-Resolution.''
+In \emph{European Conference on Computer Vision (ECCV)}, pp. 694--711, 2016.
+
+\bibitem{vgg19}
+K. Simonyan and A. Zisserman.
+``Very Deep Convolutional Networks for Large-Scale Image Recognition.''
+In \emph{International Conference on Learning Representations (ICLR)}, 2015.
+
+\bibitem{lpips}
+R. Zhang, P. Isola, A. A. Efros, E. Shechtman, and O. Wang.
+``The Unreasonable Effectiveness of Deep Features as a Perceptual Metric.''
+In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pp. 586--595, 2018.
+
+\bibitem{ssim}
+Z. Wang, A. C. Bovik, H. R. Sheikh, and E. P. Simoncelli.
+``Image Quality Assessment: From Error Visibility to Structural Similarity.''
+\emph{IEEE Transactions on Image Processing}, vol. 13, no. 4, pp. 600--612, 2004.
+
+\bibitem{realesrgan}
+X. Wang, L. Xie, C. Dong, and Y. Shan.
+``Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data.''
+In \emph{IEEE/CVF International Conference on Computer Vision Workshops (ICCVW)}, pp. 1905--1914, 2021.
+
+\bibitem{miyato2018}
+T. Miyato, T. Kataoka, M. Koyama, and Y. Yoshida.
+``Spectral Normalization for Generative Adversarial Networks.''
+In \emph{International Conference on Learning Representations (ICLR)}, 2018.
+
+\bibitem{loshchilov2017}
+I. Loshchilov and F. Hutter.
+``SGDR: Stochastic Gradient Descent with Warm Restarts.''
+In \emph{International Conference on Learning Representations (ICLR)}, 2017.
+
+\bibitem{ioffe2015}
+S. Ioffe and C. Szegedy.
+``Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift.''
+In \emph{International Conference on Machine Learning (ICML)}, pp. 448--456, 2015.
+
+\bibitem{ulyanov2016}
+D. Ulyanov, A. Vedaldi, and V. Lempitsky.
+``Instance Normalization: The Missing Ingredient for Fast Stylization.''
+arXiv:1607.08022, 2016.
+
+\bibitem{gao2019lip}
+Z. Gao, L. Wang, and G. Wu.
+``LIP: Local Importance-Based Pooling.''
+In \emph{Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)}, pp. 3355--3364, 2019.
+
+\end{thebibliography}
+
+\appendix
+\input{chapters/appendix}
+
+\end{document}

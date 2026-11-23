@@ -1,0 +1,9 @@
+{
+  "method": "bicubic",
+  "split": "val",
+  "count": 256,
+  "psnr_rgb_mean": 31.06483888601538,
+  "ssim_rgb_mean": 0.847349634161219,
+  "crop_border": 4,
+  "checkpoint": null
+}

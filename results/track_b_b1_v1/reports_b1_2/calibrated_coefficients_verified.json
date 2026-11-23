@@ -1,0 +1,32 @@
+{
+  "sparnet": {
+    "architecture": "sparnet",
+    "lambda_pcp": 0.5232924601132359,
+    "target_grad_ratio": 0.35,
+    "effective_ratio_verified": 0.3499999999999999,
+    "grad_norm_l1": 2.3799436234589564,
+    "grad_norm_pcp": 1.5918063639410835,
+    "calibration_summary_path": "/runs/deep_learning_face_sr/track_b_b1_v1/reports_b1_1/calibration_summary.json",
+    "calibration_summary_sha256": "5c94fe4b56dc903067d4ad8844f93d2fc99eba81e8e83ab6a7fc9afd7154774e"
+  },
+  "hifacegan": {
+    "architecture": "hifacegan",
+    "lambda_pcp": 0.38304681871216395,
+    "target_grad_ratio": 0.35,
+    "effective_ratio_verified": 0.35,
+    "grad_norm_l1": 0.7602280612742517,
+    "grad_norm_pcp": 0.6946404680779522,
+    "calibration_summary_path": "/runs/deep_learning_face_sr/track_b_b1_v1/reports_b1_1/calibration_summary.json",
+    "calibration_summary_sha256": "5c94fe4b56dc903067d4ad8844f93d2fc99eba81e8e83ab6a7fc9afd7154774e"
+  },
+  "psfrgan": {
+    "architecture": "psfrgan",
+    "lambda_pcp": 0.14064130695056742,
+    "target_grad_ratio": 0.35,
+    "effective_ratio_verified": 0.35,
+    "grad_norm_l1": 0.4370659083251433,
+    "grad_norm_pcp": 1.0876823547122403,
+    "calibration_summary_path": "/runs/deep_learning_face_sr/track_b_b1_v1/reports_b1_1/calibration_summary.json",
+    "calibration_summary_sha256": "5c94fe4b56dc903067d4ad8844f93d2fc99eba81e8e83ab6a7fc9afd7154774e"
+  }
+}

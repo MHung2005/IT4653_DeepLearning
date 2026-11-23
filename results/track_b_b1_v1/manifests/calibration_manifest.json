@@ -1,0 +1,130 @@
+{
+  "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+  "hash_template": "track_b_calibration:2026:<source>:<image_id>",
+  "split": "train",
+  "count": 8,
+  "base_seed": 99001,
+  "epoch": 0,
+  "tier_allocation": {
+    "clean": 1,
+    "mild": 1,
+    "medium": 4,
+    "severe": 2
+  },
+  "ids": [
+    "celebamask_hq:25749",
+    "celebamask_hq:5782",
+    "celebamask_hq:22958",
+    "celebamask_hq:21509",
+    "celebamask_hq:20362",
+    "celebamask_hq:19615",
+    "celebamask_hq:20460",
+    "celebamask_hq:20259"
+  ],
+  "entries": [
+    {
+      "rank": 0,
+      "canonical_id": "celebamask_hq:25749",
+      "source": "celebamask_hq",
+      "image_id": "25749",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:25749",
+      "selection_sha256": "0002c90ba53a7361f019fb555a29d2b7c378b61ae3bcd499b9b7266f00c45c55",
+      "assigned_tier": "clean"
+    },
+    {
+      "rank": 1,
+      "canonical_id": "celebamask_hq:5782",
+      "source": "celebamask_hq",
+      "image_id": "5782",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:5782",
+      "selection_sha256": "000a3f4dfe2884f047cc98485eaceb4950d325001e2c9a387aa6a3f2595d0bca",
+      "assigned_tier": "mild"
+    },
+    {
+      "rank": 2,
+      "canonical_id": "celebamask_hq:22958",
+      "source": "celebamask_hq",
+      "image_id": "22958",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:22958",
+      "selection_sha256": "00118cd6d9a9cc17a13203765e322b6a81fdfb4081d6e7f0d56eab4501defa32",
+      "assigned_tier": "medium"
+    },
+    {
+      "rank": 3,
+      "canonical_id": "celebamask_hq:21509",
+      "source": "celebamask_hq",
+      "image_id": "21509",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:21509",
+      "selection_sha256": "00136b41eb4df4ef76ff7d87b0b3ba5eda82b6ce2f533881d3a867a24986f392",
+      "assigned_tier": "medium"
+    },
+    {
+      "rank": 4,
+      "canonical_id": "celebamask_hq:20362",
+      "source": "celebamask_hq",
+      "image_id": "20362",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:20362",
+      "selection_sha256": "001781b4279498bb5ed986ced076979b266c3e5f58ed849f84a92bfcfe2e604f",
+      "assigned_tier": "medium"
+    },
+    {
+      "rank": 5,
+      "canonical_id": "celebamask_hq:19615",
+      "source": "celebamask_hq",
+      "image_id": "19615",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:19615",
+      "selection_sha256": "0017c7a46664cf0984d6e2890e114f1e384d30e07e01829c73fbf32599c9dfed",
+      "assigned_tier": "medium"
+    },
+    {
+      "rank": 6,
+      "canonical_id": "celebamask_hq:20460",
+      "source": "celebamask_hq",
+      "image_id": "20460",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:20460",
+      "selection_sha256": "001d0dc1648dab83f188da3d7f183feb01e15ad6dca5f0e533eafa2a4e01c282",
+      "assigned_tier": "severe"
+    },
+    {
+      "rank": 7,
+      "canonical_id": "celebamask_hq:20259",
+      "source": "celebamask_hq",
+      "image_id": "20259",
+      "split": "train",
+      "hash_input": "track_b_calibration:2026:celebamask_hq:20259",
+      "selection_sha256": "001e36ebfd6ab44beb43b6b9e6ad847f44c9df5153379d9d02459d66acedcdd4",
+      "assigned_tier": "severe"
+    }
+  ],
+  "summary": {
+    "name": "calibration_8",
+    "pairs": 8,
+    "tier_counts": {
+      "clean": 1,
+      "medium": 4,
+      "mild": 1,
+      "severe": 2
+    },
+    "base_seed": 99001,
+    "epoch": 0,
+    "pairs_csv_sha256": "ddf831344e51f986db8bee6fa99d9f11af54ad1fd6a113b68504e2a5817329b2",
+    "recipe_json_sha256": "3713923d229047dfaf863b3311e0e3a779c78f21ab0ff3ddb88056214032ccff",
+    "content_digest": "b8e877214bda6e1531956dd930359aa14f8f5b0440f3226264fa53f49d560ec7",
+    "hr_lr_content_digest": "c30f13c57b9b12a9cd2187dbadae3b857bccd367cffcc55c9e789d579d641de7",
+    "runtime_versions": {
+      "python": "3.11.12",
+      "torch": "2.6.0",
+      "torch_full": "2.6.0+cu124",
+      "numpy": "1.26.4",
+      "pillow": "12.3.0"
+    },
+    "output_dir": "/tmp/track_b_b1_benchmarks/calibration_8"
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "sparnet": {
+    "path": "/runs/deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt",
+    "sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+    "step": 25000,
+    "identity": {
+      "model": "SPARNet-x4-L1",
+      "model_args": {
+        "min_ch": 32,
+        "max_ch": 128,
+        "res_depth": 10
+      },
+      "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+      "data": {
+        "mode": "source_on_the_fly",
+        "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+        "source_root": "/source/CelebAMask-HQ/CelebA-HQ-img",
+        "pillow_version": "12.3.0"
+      },
+      "seed": 2026,
+      "batch_size": 1,
+      "lr": 0.0002
+    }
+  },
+  "hifacegan": {
+    "path": "/runs/deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt",
+    "sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+    "step": 10000,
+    "identity": {
+      "model": "HiFaceGAN-x4-L1",
+      "model_args": {
+        "ngf": 48
+      },
+      "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+      "data": {
+        "mode": "source_on_the_fly",
+        "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+        "source_root": "/source/CelebAMask-HQ/CelebA-HQ-img",
+        "pillow_version": "12.3.0"
+      },
+      "seed": 2026,
+      "batch_size": 1,
+      "lr": 5e-05,
+      "grad_clip": 1.0,
+      "amp_init_scale": 1024.0,
+      "initialization": {
+        "checkpoint_sha256": "6541fccdaa8ee203d6bcc9dd2058af5833e840d6a51dfc2968cf24ff18358581",
+        "parent_step": 5000
+      }
+    }
+  },
+  "psfrgan": {
+    "path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt",
+    "sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+    "step": 10000,
+    "identity": {
+      "model": "PSFRGAN-x4-L1",
+      "model_args": {
+        "max_ch": 1024,
+        "use_norm": "spectral_norm"
+      },
+      "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+      "data": {
+        "mode": "source_on_the_fly",
+        "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+        "source_root": "/source/CelebAMask-HQ/CelebA-HQ-img",
+        "pillow_version": "12.3.0"
+      },
+      "seed": 2026,
+      "batch_size": 1,
+      "lr": 0.0001,
+      "grad_clip": 1.0,
+      "amp_init_scale": 1024.0,
+      "fpn": {
+        "checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+        "step": 10000
+      }
+    }
+  },
+  "psfr_fpn": {
+    "path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+    "sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+    "step": 10000,
+    "identity": {
+      "model": "PSFR-FPN-x4",
+      "model_args": {
+        "in_size": 128,
+        "out_size": 512,
+        "classes": 19
+      },
+      "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+      "data": {
+        "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+        "mask_manifest_sha256": "6f8c10acc8ff77857d52b1bffe8e4a42d48a4f1d7f2442d068b29d2967e486f7"
+      },
+      "seed": 2026,
+      "batch_size": 1,
+      "lr": 0.0002,
+      "parse_weight": 1.0,
+      "image_weight": 1.0,
+      "grad_clip": 1.0,
+      "amp_init_scale": 1024.0
+    }
+  }
+}

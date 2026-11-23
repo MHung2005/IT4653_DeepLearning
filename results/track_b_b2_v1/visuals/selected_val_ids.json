@@ -1,0 +1,25 @@
+{
+  "seed_tag": "track_b_b2_vis:2026",
+  "selection_method": "lowest_sha256_rank",
+  "source_benchmark_json": "benchmarks/celebahq_val_256.json",
+  "source_benchmark_sha256": "1284c7885ab0a0f97c74d2fbf2a5a945227bc7b5b36a37db5bb49a2fc07e2c4e",
+  "split": "val",
+  "total_candidates": 256,
+  "count": 2,
+  "ids": [
+    "celebamask_hq:4246",
+    "celebamask_hq:15585"
+  ],
+  "ranked_top": [
+    {
+      "rank": 1,
+      "id": "celebamask_hq:4246",
+      "sha256": "0077fe8a8bfcf3d12dd5b23ac44fc9060dc84fa96b3ec505b0dd71fd3d1edd78"
+    },
+    {
+      "rank": 2,
+      "id": "celebamask_hq:15585",
+      "sha256": "016ea2d251cb67296902d8ba741f4feaf0ca76da7f02095bef5b25b7aee1e762"
+    }
+  ]
+}

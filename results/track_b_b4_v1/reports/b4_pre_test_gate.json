@@ -1,0 +1,113 @@
+{
+  "gate_status": "PASSED",
+  "model_checks": {
+    "sparnet": {
+      "meta": {
+        "architecture": "sparnet",
+        "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/sparnet/best.pt",
+        "checkpoint_sha256": "78186797fe5c91166bf2df1a3d71c1b1c070ff964a0c07cdda154a4738695e07",
+        "locked_sha256_verified": true,
+        "adaptation_step": 21000,
+        "optimizer_steps_completed": 21000,
+        "init_track_a_step": 25000,
+        "track_a_checkpoint_sha256": "8f991195542340fba5f3f0bf5aaf8d44a30e32c57fb32a506467a1673b66c87a",
+        "upstream_commit": "b1a09862b7b8048c5a2544c9efd52461796ec895",
+        "model_args": {
+          "min_ch": 32,
+          "max_ch": 128,
+          "res_depth": 10
+        }
+      },
+      "fpn": null
+    },
+    "psfrgan": {
+      "meta": {
+        "architecture": "psfrgan",
+        "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/psfrgan/best.pt",
+        "checkpoint_sha256": "d52a492ad7c4476d33dbf2b95fcf318ec4654dd39f003948b8f7cbd98a44bc55",
+        "locked_sha256_verified": true,
+        "adaptation_step": 21000,
+        "optimizer_steps_completed": 21000,
+        "init_track_a_step": 10000,
+        "track_a_checkpoint_sha256": "3e25337d61ef348ed498e1853c9bf4e371db0812e14546b8ca5859f5871db9d5",
+        "upstream_commit": "ab853cdc4957abe254f2b8831cb7b01aed2f68d8",
+        "model_args": {
+          "max_ch": 1024,
+          "use_norm": "spectral_norm"
+        },
+        "fpn_checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+        "fpn_checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e"
+      },
+      "fpn": {
+        "checkpoint_model_state_has_parse_net_keys": true,
+        "checkpoint_parse_net_key_count": 238,
+        "checkpoint_generator_key_count": 221,
+        "checkpoint_other_key_count": 0,
+        "external_fpn_checkpoint_path": "/runs/deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt",
+        "external_fpn_checkpoint_sha256": "4d1b9bf8624c8b6d98b39e5d8e29c8aee5bada2220a6a178531ceeddf18bf43e",
+        "external_fpn_sha256_verified": true,
+        "external_fpn_reference_hashes": {
+          "parameters_sha256": "7b123a9c47c5f7bb30126e6e8e01593c62abd2c0b39c9006cbc43c401ec90c35",
+          "buffers_sha256": "355ae3428e4bf0ffb8891989b918122f9527cdc674eb90e157efc69cfc505bd9",
+          "mode_sha256": "9d7d0a322000441bfc5143641fc08b68a00433efabd15badb70ca768666275a1",
+          "full_state_sha256": "2f6e239b4c6e9b5a2bab3a32b76667d17e4ca449c92778ad0e969c82ab921d52",
+          "num_parameters": 130,
+          "num_buffers": 108,
+          "training_flag": false
+        },
+        "loaded_parse_net_hashes_pre_eval": {
+          "parameters_sha256": "7b123a9c47c5f7bb30126e6e8e01593c62abd2c0b39c9006cbc43c401ec90c35",
+          "buffers_sha256": "355ae3428e4bf0ffb8891989b918122f9527cdc674eb90e157efc69cfc505bd9",
+          "mode_sha256": "9d7d0a322000441bfc5143641fc08b68a00433efabd15badb70ca768666275a1",
+          "full_state_sha256": "2f6e239b4c6e9b5a2bab3a32b76667d17e4ca449c92778ad0e969c82ab921d52",
+          "num_parameters": 130,
+          "num_buffers": 108,
+          "training_flag": false
+        },
+        "matches_locked_external_fpn_pre_eval": true,
+        "all_requires_grad_false_pre_eval": true,
+        "eval_mode_pre_eval": true
+      }
+    },
+    "hifacegan": {
+      "meta": {
+        "architecture": "hifacegan",
+        "checkpoint_path": "/runs/deep_learning_face_sr/track_b_b3_v1/hifacegan/best.pt",
+        "checkpoint_sha256": "27ba110970a9087337eb85579fb056241e578b7c6bba5b0927ed65a5527dac98",
+        "locked_sha256_verified": true,
+        "adaptation_step": 25000,
+        "optimizer_steps_completed": 25000,
+        "init_track_a_step": 10000,
+        "track_a_checkpoint_sha256": "962d310bfb2ded572bf499a6c4e8169b3744d619b24067df3a7f442f3b0fefab",
+        "upstream_commit": "d7996608de9da325039ad71d6c73962941715d22",
+        "model_args": {
+          "ngf": 48
+        }
+      },
+      "fpn": null
+    }
+  },
+  "benchmark_verification": {
+    "manifest_sha256": "1b3c0a29d4618dbfa2c603e86f4ab713b64fb29f7679aacd86b270165d83e5c7",
+    "b1_benchmarks_index_sha256": "a433c452e7f7d7b7fbd4bea1285de66026ec61c79957c163a6494a3de7b1b8c4",
+    "expected_count_per_tier": 2824,
+    "all_tiers_share_identical_2824_hr_ids": true,
+    "tiers": {
+      "test_mild": {
+        "count": 2824,
+        "pairs_csv_sha256": "39af8c6e760a23f91f61b3d284b3f12c9669402a2c7179a4d8b853791dbca2db",
+        "recipe_json_sha256": "44463857615f2a098b19156095c226e8e7e607c6ac1fc8906c9a40d441e2da7a"
+      },
+      "test_medium": {
+        "count": 2824,
+        "pairs_csv_sha256": "95d69bdee608ecede38c386c995e8ed0e1c90069c66440e6198ec3c9c35369c7",
+        "recipe_json_sha256": "df5fcb4ad7a821afb34aa2e442c27688aa1ed817d8cf81147287879e57da07b0"
+      },
+      "test_severe": {
+        "count": 2824,
+        "pairs_csv_sha256": "059497b90ce3f3964ebf5abe40151f1bc5102010053b9e104826ff580cac1395",
+        "recipe_json_sha256": "d575844783923cb39750ba94bc88c31e9275b9a35b238af9e609ea424432d8ff"
+      }
+    }
+  }
+}

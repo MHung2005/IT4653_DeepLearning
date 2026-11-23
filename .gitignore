@@ -1,10 +1,32 @@
 __pycache__/
 .pytest_cache/
 .venv/
-data/
+
+# Large local data. Small metadata needed to rebuild the frozen splits is kept.
+data/*
+!data/manifest.csv
+!data/sources.json
+!data/benchmarks/
+!data/pairs_celebahq_128_512_v1/
+!data/celebamaskhq_labels_512/
+
+data/benchmarks/*
+!data/benchmarks/*.json
+!data/benchmarks/celebahq_val_256_pairs/
+data/benchmarks/celebahq_val_256_pairs/*
+!data/benchmarks/celebahq_val_256_pairs/pairs.csv
+
+data/pairs_celebahq_128_512_v1/*
+!data/pairs_celebahq_128_512_v1/pairs.csv
+!data/pairs_celebahq_128_512_v1/recipe.json
+
+data/celebamaskhq_labels_512/*
+!data/celebamaskhq_labels_512/masks.csv
+!data/celebamaskhq_labels_512/recipe.json
+
+# Experiment outputs stay local; curated small reports live in results/.
 runs/
 artifacts/
-external/
 *.pt
 *.pth
 *.ckpt
