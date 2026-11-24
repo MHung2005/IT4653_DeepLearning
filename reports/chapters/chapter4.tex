@@ -27,13 +27,13 @@ SPARNet-x4 (step $25$k) & $29{,}9151$ ($\Delta=-1{,}0682$) {\scriptsize $[-1{,}1
 \midrule
 HiFaceGAN-x4 (step $10$k) & $19{,}7968$ ($\Delta=-11{,}1865$) {\scriptsize $[-11{,}359; -11{,}017]$} & $0{,}7420$ ($\Delta=-0{,}1042$) {\scriptsize $[-0{,}108; -0{,}100]$} & $0{,}3223$ ($\Delta=+0{,}0360$) {\scriptsize $[+0{,}034; +0{,}038]$} & $167{,}19$ & $1{,}3187$ & $0{,}0\%$ / $27{,}4\%$ \\
 \midrule
-\textbf{PSFRGAN-x4 (step $10$k)} & $\mathbf{32{,}6646}$ ($\Delta=\mathbf{+1{,}6813}$) {\scriptsize $[+1{,}660; +1{,}704]$} & $\mathbf{0{,}8780}$ ($\Delta=\mathbf{+0{,}0318}$) & $\mathbf{0{,}1885}$ ($\Delta=\mathbf{-0{,}0978}$) {\scriptsize $[-0{,}099; -0{,}097]$} & $73{,}16$ & $0{,}7538$ & $\mathbf{100{,}0\%}$ / $\mathbf{100{,}0\%}$ \\
+\textbf{PSFRGAN-x4 (step $10$k)} & $\mathbf{32{,}6646}$ ($\Delta=\mathbf{+1{,}6813}$) {\scriptsize $[+1{,}660; +1{,}704]$} & $\mathbf{0{,}8780}$ ($\Delta=\mathbf{+0{,}0318}$) {\scriptsize $[+0{,}031; +0{,}032]$} & $\mathbf{0{,}1885}$ ($\Delta=\mathbf{-0{,}0978}$) {\scriptsize $[-0{,}099; -0{,}097]$} & $73{,}16$ & $0{,}7538$ & $\mathbf{100{,}0\%}$ / $\mathbf{99{,}96\%}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Phân tích nghịch lý xếp hạng trên nhánh Bicubic sạch:}
-(1) \textbf{PSFRGAN-x4} vượt Bicubic trên $100\%$ mẫu test ở cả PSNR lẫn LPIPS và $99{,}5\%$ ở SSIM nhờ kết hợp $L_1$ điểm ảnh với mặt nạ phân vùng $19$ lớp ổn định từ \texttt{ParseNet} (đạt \texttt{pixel\_acc = 0,8339, mIoU = 0,4921} trên \texttt{val256} sạch; riêng lớp \texttt{16 neck\_l} hiếm có IoU $0{,}0$).
+(1) \textbf{PSFRGAN-x4} vượt Bicubic trên $100\%$ mẫu test ở PSNR ($2.824/2.824$), $99{,}96\%$ ở LPIPS ($2.823/2.824$, chỉ thua $1$ ảnh \texttt{2066}) và $99{,}5\%$ ở SSIM nhờ kết hợp $L_1$ điểm ảnh với mặt nạ phân vùng $19$ lớp ổn định từ \texttt{ParseNet} (đạt \texttt{pixel\_acc = 0,8339, mIoU = 0,4921} trên \texttt{val256} sạch; riêng lớp \texttt{16 neck\_l} hiếm có IoU $0{,}0$).
 (2) \textbf{SPARNet-x4} thua Bicubic về mặt PSNR ($-1{,}0682$ dB, chỉ thắng ở $3{,}8\%$ ảnh) nhưng lại \textbf{thắng Bicubic về LPIPS trên $92{,}4\%$ số ảnh} ($0{,}2532$ so với $0{,}2863$). Quan sát Hình~\ref{fig:ch4_track_a_visual} cho thấy SPARNet làm nét rõ đường kẻ mi mắt, lông mi và chữ nền trên ảnh \texttt{9658} (LPIPS cải thiện từ $0{,}433 \rightarrow 0{,}363$) dù dịch nhẹ biên độ cạnh làm tăng sai số pixel trên vùng má trơn của ảnh \texttt{12754} (nơi Bicubic đạt tới $35{,}32$ dB còn SPARNet giảm cả PSNR $32{,}34$ dB lẫn LPIPS $0{,}273$). Đây là minh chứng trực tiếp cho \emph{Perception--Distortion Trade-off} đã nêu ở Chương~\ref{ch:overview}.
 (3) \textbf{HiFaceGAN-x4} sụt tới $-11{,}19$ dB do hiện tượng tẩy sáng/lệch phân bố màu toàn cục thể hiện rất rõ ở nền tối của ảnh \texttt{1816} trong Hình~\ref{fig:ch4_track_a_visual}, nguyên nhân được mổ xẻ ở Mục~\ref{sec:bn_diagnostic}.
 
