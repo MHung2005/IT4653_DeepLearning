@@ -8,8 +8,8 @@
 Toàn bộ thí nghiệm trong \path{deep_learning_face_sr} sử dụng bộ dữ liệu khuôn mặt chân dung căn chỉnh \textbf{CelebAMask-HQ}~\cite{celebamask}, gồm đúng $30.000$ ảnh màu kích thước $1024\times 1024$ cùng nhãn phân vùng giải phẫu $19$ lớp tương ứng. Dữ liệu được lập chỉ mục cố định trong tệp manifest (\texttt{manifest\_sha256 = 1b3c0a29d4618dbf\allowbreak{}a2c603e86f4ab713\allowbreak{}b64fb29f7679aacd\allowbreak{}86b270165d83e5c7}) theo bảng phân chia gốc của CelebAMask-HQ:
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Tập huấn luyện (\texttt{train}):} \textbf{24.183} ảnh.
-  \item \textbf{Tập xác thực (\texttt{val}):} \textbf{2.993} ảnh (từ đây trích rút xác định tập phụ cố định \texttt{val256} gồm $256$ ảnh không đụng tới tập \texttt{test} để theo dõi hội tụ B2/B3 và chẩn đoán BatchNorm; một nhóm $8$ ảnh khác trong \texttt{val} tạo thành \texttt{calibration\_8} cho pha B1).
-  \item \textbf{Tập kiểm tra cuối (\texttt{test}):} \textbf{2.824} ảnh độc lập hoàn toàn với \texttt{train} và \texttt{val}. Các kết quả cuối trên Track A ($n=2.824$) và Track B B4 ($2.824\times 3 = 8.472$ lượt đánh giá mỗi mô hình) đều khóa trên đúng $2.824$ mã ảnh này và chỉ chạy một lần duy nhất sau khi đã chốt checkpoint.
+  \item \textbf{Tập xác thực (\texttt{val}):} \textbf{2.993} ảnh (từ đây trích rút xác định tập phụ cố định \texttt{val256} gồm $256$ ảnh không đụng tới tập \texttt{test} để đánh giá trước và trong quá trình fine-tune cũng như chẩn đoán BatchNorm; một nhóm $8$ ảnh khác trong \texttt{val} tạo thành \texttt{calibration\_8} cho bước hiệu chỉnh hệ số mất mát).
+  \item \textbf{Tập kiểm tra cuối (\texttt{test}):} \textbf{2.824} ảnh độc lập hoàn toàn với \texttt{train} và \texttt{val}. Các kết quả cuối trên nhánh suy giảm Bicubic sạch ($n=2.824$) và tập test suy giảm tổng hợp ($2.824\times 3 = 8.472$ lượt đánh giá mỗi mô hình) đều khóa trên đúng $2.824$ mã ảnh này và chỉ chạy một lần duy nhất sau khi đã chốt checkpoint.
 \end{itemize}
 
 \paragraph{Mức độ đảm bảo tách tập và phạm vi dữ liệu:}
@@ -17,20 +17,20 @@ Tập dữ liệu FFHQ ($70.000$ ảnh) có mã xử lý dự phòng trong \text
 
 \subsection{Tiền xử lý ảnh, chuẩn hóa tensor và tổng hợp mặt nạ ParseNet}
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Xây dựng HR $512\times 512$ và cặp LR--HR:} Ảnh JPEG gốc $1024\times1024$ được xử lý theo thứ tự hướng EXIF (\texttt{ImageOps.exif\_transpose}), chuyển RGB, kiểm tra vuông kích thước $\ge 512$ và thu nhỏ bằng \texttt{Image.Resampling.BICUBIC} về $512\times512$ làm ảnh $I_{\text{HR}}$. Ở Track A, $I_{\text{LR}}$ $128\times128$ được tạo tiếp bằng \texttt{BICUBIC}; ở Track B, $I_{\text{LR}}$ được tạo bởi hàm suy giảm 5 chặng \texttt{degrade\_hr512\_to\_lr128\_uint8}.
+  \item \textbf{Xây dựng HR $512\times 512$ và cặp LR--HR:} Ảnh JPEG gốc $1024\times1024$ được xử lý theo thứ tự hướng EXIF (\texttt{ImageOps.exif\_transpose}), chuyển RGB, kiểm tra vuông kích thước $\ge 512$ và thu nhỏ bằng \texttt{Image.Resampling.BICUBIC} về $512\times512$ làm ảnh $I_{\text{HR}}$. Ở nhánh suy giảm Bicubic sạch, $I_{\text{LR}}$ $128\times128$ được tạo tiếp bằng \texttt{BICUBIC}; ở nhánh suy giảm tổng hợp, $I_{\text{LR}}$ được tạo bởi hàm suy giảm 5 chặng \texttt{degrade\_hr512\_to\_lr128\_uint8}.
   \item \textbf{Chuẩn hóa biên độ và tăng cường dữ liệu:} Ảnh \texttt{uint8} $[0,255]$ được chuẩn hóa tuyến tính sang \texttt{float32} trên khoảng $[-1, 1]$ qua $x / 127{,}5 - 1{,}0$. Toàn bộ mã nguồn \texttt{face\_sr} \textbf{không} sử dụng phép lật ngang ngẫu nhiên (\emph{horizontal flip}) hay cắt ngẫu nhiên khi huấn luyện để bảo toàn vị trí đối xứng khuôn mặt và đồng bộ tọa độ với chuỗi suy giảm theo mã ảnh.
   \item \textbf{Mặt nạ $19$ lớp cho Stage 1 (\texttt{ParseNet}):} Từ các thành phần mặt nạ riêng lẻ của CelebAMask-HQ ($18$ thành phần khuôn mặt trừ nền, xếp theo thứ tự chính thức trong \texttt{tools/build\_face\_masks.py}), nhóm hợp nhất thành bản đồ phân loại $19$ lớp ($0$: nền, $1\dots18$: da, mũi, kính, mắt trái/phải, lông mày trái/phải, tai trái/phải, miệng, môi trên/dưới, tóc, mũ, khuyên tai, dây chuyền, cổ, áo) và thu nhỏ bằng \texttt{NEAREST} về $512\times 512$ (\texttt{celebamaskhq\_labels\_512}).
 \end{itemize}
 
-\section{Quy trình suy giảm tổng hợp 5 chặng (\texttt{track\_b\_v1})}
+\section{Quy trình suy giảm tổng hợp 5 chặng}
 \label{sec:degradation}
 
-Khác với Track A chỉ có nội suy Bicubic lý tưởng, chuỗi suy giảm \texttt{track\_b\_v1} trong \texttt{face\_sr/degradation.py} mô phỏng đồng thời mờ quang học, mờ chuyển động, giảm lấy mẫu nhiều bước, nhiễu cảm biến và nén khối JPEG. Mọi tham số ngẫu nhiên cho ảnh có mã \texttt{image\_id} tại \texttt{epoch} dưới hạt giống gốc \texttt{base\_seed} được dẫn xuất xác định hoàn toàn bằng hàm băm \texttt{SHA-256("\{base\_seed\}:\{epoch\}:\{image\_id\}")} $\rightarrow$ bộ sinh \texttt{PCG64}.
+Khác với nhánh suy giảm Bicubic sạch, chuỗi suy giảm tổng hợp 5 chặng (mã công thức \texttt{track\_b\_v1} trong \texttt{face\_sr/degradation.py}) mô phỏng đồng thời mờ quang học, mờ chuyển động, giảm lấy mẫu nhiều bước, nhiễu cảm biến và nén khối JPEG. Mọi tham số ngẫu nhiên cho ảnh có mã \texttt{image\_id} tại \texttt{epoch} dưới hạt giống gốc \texttt{base\_seed} được dẫn xuất xác định hoàn toàn bằng hàm băm \texttt{SHA-256("\{base\_seed\}:\{epoch\}:\{image\_id\}")} $\rightarrow$ bộ sinh \texttt{PCG64}.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{ch3_degradation_pipeline.png}
-  \caption[Chuỗi suy giảm xác định 5 chặng \texttt{track\_b\_v1} và các mức suy giảm]{Chuỗi suy giảm xác định 5 chặng \texttt{track\_b\_v1} và minh họa trực quan các mức \emph{clean}, \emph{mild}, \emph{medium}, \emph{severe} sinh từ cùng ảnh \texttt{celebamask\_hq:1816} (phóng Nearest $4\times$ để thấy rõ hạt nhiễu và viền khối JPEG).}
+  \caption[Chuỗi suy giảm tổng hợp xác định 5 chặng và các mức suy giảm]{Chuỗi suy giảm tổng hợp xác định 5 chặng và minh họa trực quan các mức \emph{clean}, \emph{mild}, \emph{medium}, \emph{severe} sinh từ cùng ảnh \texttt{celebamask\_hq:1816} (phóng Nearest $4\times$ để thấy rõ hạt nhiễu và viền khối JPEG).}
   \label{fig:ch3_degradation}
 \end{figure}
 
@@ -39,14 +39,14 @@ Thứ tự năm chặng toán tử trên mỗi ảnh $I_{\text{HR}} \in [0, 255]
   \item \textbf{Chặng 1 --- Làm mờ Gaussian đẳng hướng trên $512\times 512$:} Với xác suất $p_{\text{gblur}}$, tích chập 2D nhân tròn kích thước $k_g \times k_g$ và độ lệch chuẩn $\sigma_g$ cùng \texttt{reflect padding} (tránh viền đen).
   \item \textbf{Chặng 2 --- Làm mờ chuyển động tuyến tính trên $512\times 512$:} Với xác suất $p_{\text{mblur}}$, tích chập với nhân chuyển động thẳng khử răng cưa chiều dài $k_m$ và góc $\theta \sim \mathcal{U}(0^\circ, 180^\circ)$, sau đó làm tròn và kẹp về \texttt{uint8} $[0, 255]$.
   \item \textbf{Chặng 3 --- Hạ cỡ ngẫu nhiên hai bước hoặc một bước về $128\times 128$:} Với xác suất $p_{\text{mid}}$, thu về cỡ trung gian $s_{\text{mid}} = \text{round}(512 \cdot u)$ trước rồi tiếp tục thu về $128\times 128$; thuật toán nội suy của \texttt{Pillow} (\texttt{BICUBIC}, \texttt{BILINEAR}, \texttt{LANCZOS}, \texttt{BOX}, \texttt{NEAREST}) được lấy mẫu theo phân phối rời rạc riêng của từng mức.
-  \item \textbf{Chặng 4 --- Nhiễu Gaussian cộng tính trên $128\times 128$:} Với xác suất $p_{\text{noise}}$, cộng $\epsilon \sim \mathcal{N}(0, \sigma_n^2)$ lên từng kênh RGB và lượng tử hóa \texttt{uint8}. Ghi chú: phiên bản \texttt{track\_b\_v1} \textbf{chỉ dùng nhiễu Gaussian, không dùng nhiễu Poisson}.
+  \item \textbf{Chặng 4 --- Nhiễu Gaussian cộng tính trên $128\times 128$:} Với xác suất $p_{\text{noise}}$, cộng $\epsilon \sim \mathcal{N}(0, \sigma_n^2)$ lên từng kênh RGB và lượng tử hóa \texttt{uint8}. Ghi chú: quy trình suy giảm này \textbf{chỉ dùng nhiễu Gaussian, không dùng nhiễu Poisson}.
   \item \textbf{Chặng 5 --- Nén JPEG 4:2:0 trong bộ nhớ:} Với xác suất $p_{\text{jpeg}}$, mã hóa ảnh sang JPEG chất lượng $q$ với lấy mẫu phụ sắc độ \texttt{subsampling=2} (4:2:0) rồi giải mã lại thành ảnh RGB \texttt{uint8} $128\times 128$.
 \end{enumerate}
 
 \begin{table}[htbp]
 \centering
 \setlength{\tabcolsep}{4pt}
-\caption[Tham số thực tế của chuỗi suy giảm \texttt{track\_b\_v1}]{Bảng tham số thực tế theo từng mức suy giảm trong \texttt{face\_sr.degradation.\allowbreak{}TIER\_SPECS} (\texttt{track\_b\_v1}).}
+\caption[Tham số thực tế của chuỗi suy giảm tổng hợp 5 chặng]{Bảng tham số thực tế theo từng mức suy giảm trong \texttt{face\_sr.degradation.\allowbreak{}TIER\_SPECS}.}
 \label{tab:ch3_tier_specs}
 \small
 \begin{tabular}{@{}L{2.5cm}C{2.3cm}C{3.0cm}C{3.1cm}C{3.4cm}@{}}
@@ -63,7 +63,7 @@ Thứ tự năm chặng toán tử trên mỗi ảnh $I_{\text{HR}} \in [0, 255]
 \midrule
 5. Nén JPEG 4:2:0 & Không & $p=0{,}60$, $q \in [75,\,95]$ & $p=0{,}85$, $q \in [45,\,74]$ & $p=0{,}95$, $q \in [25,\,44]$ \\
 \midrule
-\texttt{base\_seed} đóng băng & Track A (Bicubic thẳng) & \texttt{val}: 30101 \texttt{test}: 40101 & \texttt{val}: 30201 \texttt{test}: 40201 & \texttt{val}: 30301 \texttt{test}: 40301 \\
+\texttt{base\_seed} đóng băng & Bicubic thẳng & \texttt{val}: 30101 \texttt{test}: 40101 & \texttt{val}: 30201 \texttt{test}: 40201 & \texttt{val}: 30301 \texttt{test}: 40301 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -74,25 +74,25 @@ Thứ tự năm chặng toán tử trên mỗi ảnh $I_{\text{HR}} \in [0, 255]
 \section{Cấu hình huấn luyện, hiệu chỉnh $\lambda_{\text{pcp}}$ và chọn checkpoint}
 \label{sec:training_recipes}
 
-\subsection{Nhánh Track A (Suy giảm Bicubic sạch, mất mát $L_1$)}
+\subsection{Nhánh suy giảm Bicubic sạch (mất mát $L_1$)}
 Tất cả các lần chạy sử dụng bộ tối ưu \textbf{Adam} ($\beta_1=0{,}9, \beta_2=0{,}999$), \texttt{batch\_size = 1}, \texttt{seed = 2026}, độ chính xác hỗn hợp PyTorch AMP (\texttt{float16} trên GPU Tesla T4), trọng số lưu kiểu \emph{raw} (\texttt{model\_state}):
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{SPARNet-x4 (Track A):} Huấn luyện từ đầu $25.000$ bước với \texttt{lr = 2e-4} (không giảm dần), \texttt{grad\_clip = 0.0}, \texttt{amp\_init\_scale = 65536.0}. Checkpoint cuối tại bước $25.000$ (\texttt{8f991195...c87a}).
-  \item \textbf{HiFaceGAN-x4 (Track A):} Lần chạy 25k ban đầu mất ổn định và phân kỳ \texttt{NaN} sau bước $5.000$; nhóm đổi sang lịch trình an toàn: khởi tạo từ checkpoint ổn định bước $5.000$ (\texttt{6541fccd...}), hạ \texttt{lr = 5e-5}, bật \texttt{grad\_clip = 1.0} và \texttt{amp\_init\_scale = 1024.0}, huấn luyện tiếp $10.000$ bước ổn định (\texttt{hifacegan\_stable\_gate\_v2}, checkpoint \texttt{962d310b...efab}).
+  \item \textbf{SPARNet-x4 (Bicubic sạch):} Huấn luyện từ đầu $25.000$ bước với \texttt{lr = 2e-4} (không giảm dần), \texttt{grad\_clip = 0.0}, \texttt{amp\_init\_scale = 65536.0}. Checkpoint cuối tại bước $25.000$ (\texttt{8f991195...c87a}).
+  \item \textbf{HiFaceGAN-x4 (Bicubic sạch):} Lần chạy 25k ban đầu mất ổn định và phân kỳ \texttt{NaN} sau bước $5.000$; nhóm đổi sang lịch trình an toàn: khởi tạo từ checkpoint ổn định bước $5.000$ (\texttt{6541fccd...}), hạ \texttt{lr = 5e-5}, bật \texttt{grad\_clip = 1.0} và \texttt{amp\_init\_scale = 1024.0}, huấn luyện tiếp $10.000$ bước ổn định (\texttt{hifacegan\_stable\_gate\_v2}, checkpoint \texttt{962d310b...efab}).
   \item \textbf{PSFR-FPN-x4 (Stage 1):} Huấn luyện riêng $10.000$ bước trên tập train CelebAMask-HQ và nhãn $19$ lớp (\path{1.0*CrossEntropy + 1.0*L1}), \path{lr = 2e-4}, \path{grad_clip = 1.0}, \path{amp_init_scale = 1024.0}. Checkpoint bước $10.000$ (\path{4d1b9bf8...f43e}) đạt \path{pixel_acc = 0,8339} và \path{mIoU = 0,4921} trên \texttt{val256} sạch rồi được đóng băng hoàn toàn.
-  \item \textbf{PSFRGAN-x4 (Stage 2, Track A):} Huấn luyện bộ sinh $45{,}96$ triệu tham số với \texttt{lr = 1e-4}, \texttt{grad\_clip = 1.0}, \texttt{amp\_init\_scale = 1024.0}. Khi đánh giá trên \texttt{val256} sạch, checkpoint bước $10.000$ (\texttt{3e25337d...d9d5}: $32{,}6993$ dB PSNR / $0{,}8789$ SSIM) tốt hơn bước $25.000$ ($32{,}5761$ dB / $0{,}8731$), do đó nhóm khóa checkpoint bước $10.000$ làm điểm kết thúc Track A và điểm khởi tạo cho Track B.
+  \item \textbf{PSFRGAN-x4 (Stage 2, Bicubic sạch):} Huấn luyện bộ sinh $45{,}96$ triệu tham số với \texttt{lr = 1e-4}, \texttt{grad\_clip = 1.0}, \path{amp_init_scale = 1024.0}. Khi đánh giá trên \texttt{val256} sạch, checkpoint bước $10.000$ (\texttt{3e25337d...d9d5}: $32{,}6993$ dB PSNR / $0{,}8789$ SSIM) tốt hơn bước $25.000$ ($32{,}5761$ dB / $0{,}8731$), do đó nhóm khóa checkpoint bước $10.000$ làm điểm kết thúc nhánh Bicubic sạch và điểm khởi tạo cho giai đoạn fine-tune trên suy giảm tổng hợp.
 \end{itemize}
 
-\subsection{Hiệu chỉnh tỷ lệ mất mát VGG-19 ở pha B1 và fine-tune B3}
-Khi bước vào Track B, hàm mất mát tổng~\eqref{eq:b3_total_loss} chứa hệ số $\lambda_{\text{pcp}}$ điều tiết cường độ gradient của $\mathcal{L}_{\text{VGG19}}$ so với $\mathcal{L}_1$. Tại pha \textbf{B1.1} (\texttt{b1\_1\_calibration\_report.json}), nhóm đo chuẩn $L_2$ của vector gradient bộ sinh trên $8$ mẫu cố định (\texttt{calibration\_8}) đối với hai thành phần mất mát riêng rẽ để tìm $\lambda_{\text{pcp}}$ sao cho tỷ lệ $\lVert \nabla_\theta (\lambda_{\text{pcp}}\mathcal{L}_{\text{VGG19}})\rVert_2 / \lVert \nabla_\theta \mathcal{L}_1\rVert_2$ nằm trong $[c_{\min}, c_{\max}] = [0{,}25;\, 0{,}50]$. Tuy nhiên, kết quả thực nghiệm cho thấy khoảng giao chung cho cả ba kiến trúc bị \textbf{rỗng} ($[0{,}3738;\, 0{,}2009]$---tức giá trị dưới lớn hơn giá trị trên), vì độ nhạy gradient VGG-19 của \texttt{PSFRGAN} gấp hơn $3{,}7$ lần \texttt{SPARNet}. Do vậy, nhóm giải quyết theo phương án giữ cân bằng động lực tối ưu công bằng tại cùng mức tỷ lệ gradient đích \texttt{target\_ratio = 0,35} (\emph{per-model calibrated $\lambda_{\text{pcp}}$}):
+\subsection{Hiệu chỉnh tỷ lệ mất mát VGG-19 và fine-tune trên suy giảm tổng hợp}
+Khi chuyển sang nhánh suy giảm tổng hợp, hàm mất mát tổng~\eqref{eq:b3_total_loss} chứa hệ số $\lambda_{\text{pcp}}$ điều tiết cường độ gradient của $\mathcal{L}_{\text{VGG19}}$ so với $\mathcal{L}_1$. Ở bước hiệu chỉnh mất mát trước fine-tune (chi tiết nguồn log ở Phụ lục~\ref{app:traceability}), nhóm đo chuẩn $L_2$ của vector gradient bộ sinh trên $8$ mẫu cố định (\texttt{calibration\_8}) đối với hai thành phần mất mát riêng rẽ để tìm $\lambda_{\text{pcp}}$ sao cho tỷ lệ $\lVert \nabla_\theta (\lambda_{\text{pcp}}\mathcal{L}_{\text{VGG19}})\rVert_2 / \lVert \nabla_\theta \mathcal{L}_1\rVert_2$ nằm trong $[c_{\min}, c_{\max}] = [0{,}25;\, 0{,}50]$. Tuy nhiên, kết quả thực nghiệm cho thấy khoảng giao chung cho cả ba kiến trúc bị \textbf{rỗng} ($[0{,}3738;\, 0{,}2009]$---tức giá trị dưới lớn hơn giá trị trên), vì độ nhạy gradient VGG-19 của \texttt{PSFRGAN} gấp hơn $3{,}7$ lần \texttt{SPARNet}. Do vậy, nhóm giải quyết theo phương án giữ cân bằng động lực tối ưu công bằng tại cùng mức tỷ lệ gradient đích \texttt{target\_ratio = 0,35} (\emph{per-model calibrated $\lambda_{\text{pcp}}$}):
 \[
   \lambda_{\text{pcp}}^{(\text{SPARNet})} = 0{,}523292, \qquad
   \lambda_{\text{pcp}}^{(\text{HiFaceGAN})} = 0{,}383047, \qquad
   \lambda_{\text{pcp}}^{(\text{PSFRGAN})} = 0{,}140641.
 \]
-Ngoài ra, pha B1.2 xác minh hàm \texttt{lip2d} trong HiFaceGAN tạo \texttt{0} giá trị \texttt{NaN/Inf} trong $50$ bước chạy thử và đo mức tiêu thụ VRAM chạy thử để quyết định giữ \textbf{SPARNet} và \textbf{PSFRGAN} trên \textbf{Tesla T4} ($8{,}88$ GB và $9{,}13$ GB khi train) và chuyển \textbf{HiFaceGAN} ($13{,}65$ GB VRAM khi train trên T4, sát ngưỡng tràn bộ nhớ) sang \textbf{NVIDIA L4} ($24$ GB VRAM) cho toàn bộ pha B3 và B4.
+Ngoài ra, bước chạy thử kiểm tra ổn định ($50$ bước) xác minh hàm \texttt{lip2d} trong HiFaceGAN tạo \texttt{0} giá trị \texttt{NaN/Inf} và đo mức tiêu thụ VRAM để quyết định giữ \textbf{SPARNet} và \textbf{PSFRGAN} trên \textbf{Tesla T4} ($8{,}88$ GB và $9{,}13$ GB khi train) và chuyển \textbf{HiFaceGAN} ($13{,}65$ GB VRAM khi train trên T4, sát ngưỡng tràn bộ nhớ) sang \textbf{NVIDIA L4} ($24$ GB VRAM) cho toàn bộ giai đoạn fine-tune và kiểm định cuối.
 
-Ở pha \textbf{B3}, cả ba mô hình được fine-tune $25.000$ bước xuất phát từ checkpoint khóa Track A trên nguồn train động \texttt{track\_b\_v1} (\texttt{base\_seed = 202611}, \texttt{perm\_seed\_base = 2026}, \texttt{epoch = 0..1}), lịch learning rate \textbf{CosineAnnealingLR} giảm từ \texttt{lr} ban đầu về $0{,}1\times\text{lr}$ tại bước $25.000$ (\texttt{T\_max = 25000}), \texttt{grad\_clip = 1.0}, \texttt{amp\_init\_scale = 1024.0}. Bộ bảo vệ tràn AMP tự động bỏ qua bước có gradient \texttt{NaN/Inf} (giảm scale $2\times$, giữ nguyên trọng số và dừng nếu chạm $3$ bước lỗi liên tiếp). Mỗi $1.000$ bước, mô hình được đánh giá trên \texttt{val256} ($256\times 3 = 768$ mẫu); checkpoint có \texttt{macro\_mean\_lpips} nhỏ nhất (ngưỡng phân biệt \texttt{tolerance = 1e-4}) được lưu thành \texttt{best.pt} và các bản không tốt nhất bị xóa để tiết kiệm dung lượng.
+Trong giai đoạn fine-tune trên suy giảm tổng hợp, cả ba mô hình được huấn luyện tiếp $25.000$ bước xuất phát từ checkpoint chốt của nhánh Bicubic sạch trên nguồn train động 5 chặng (\texttt{base\_seed = 202611}, \texttt{perm\_seed\_base = 2026}, \texttt{epoch = 0..1}), lịch learning rate \textbf{CosineAnnealingLR} giảm từ \texttt{lr} ban đầu về $0{,}1\times\text{lr}$ tại bước $25.000$ (\texttt{T\_max = 25000}), \texttt{grad\_clip = 1.0}, \texttt{amp\_init\_scale = 1024.0}. Bộ bảo vệ tràn AMP tự động bỏ qua bước có gradient \texttt{NaN/Inf} (giảm scale $2\times$, giữ nguyên trọng số và dừng nếu chạm $3$ bước lỗi liên tiếp). Mỗi $1.000$ bước, mô hình được đánh giá trên \texttt{val256} ($256\times 3 = 768$ mẫu); checkpoint có \texttt{macro\_mean\_lpips} nhỏ nhất (ngưỡng phân biệt \texttt{tolerance = 1e-4}) được lưu thành \texttt{best.pt} và các bản không tốt nhất bị xóa để tiết kiệm dung lượng.
 
 \begin{table}[htbp]
 \centering
@@ -104,14 +104,14 @@ Ngoài ra, pha B1.2 xác minh hàm \texttt{lip2d} trong HiFaceGAN tạo \texttt{
 \toprule
 \textbf{Run / Mô hình} & \textbf{Bước train} & \textbf{LR ($\eta_0 \rightarrow \eta_{\min}$)} & \textbf{Mất mát ($\lambda_{\text{pcp}}$)} & \textbf{GPU} & \textbf{Chọn ckpt} & \textbf{Ghi chú vận hành} \\
 \midrule
-SPARNet Track A & $25.000$ & $2\text{e-}4$ (hằng) & $L_1$ thuần & T4 & Step $25.000$ (raw) & \texttt{grad\_clip=0}, \texttt{amp=65536} \\
-HiFaceGAN Track A & $10.000$ & $5\text{e-}5$ (hằng) & $L_1$ thuần & T4 & Step $10.000$ (raw) & Từ bước $5$k; \texttt{clip=1}, \texttt{amp=1024} \\
-PSFR-FPN Track A & $10.000$ & $2\text{e-}4$ (hằng) & $1{,}0\text{CE}+1{,}0L_1$ & T4 & Step $10.000$ (raw) & Đóng băng hoàn toàn sau đó \\
-PSFRGAN Track A & $10.000$ & $1\text{e-}4$ (hằng) & $L_1$ thuần & T4 & Step $10.000$ (raw) & Hơn bước $25$k trên \texttt{val256} \\
+SPARNet (Bicubic sạch) & $25.000$ & $2\text{e-}4$ (hằng) & $L_1$ thuần & T4 & Step $25.000$ (raw) & \texttt{grad\_clip=0}, \texttt{amp=65536} \\
+HiFaceGAN (Bicubic sạch) & $10.000$ & $5\text{e-}5$ (hằng) & $L_1$ thuần & T4 & Step $10.000$ (raw) & Từ bước $5$k; \texttt{clip=1}, \texttt{amp=1024} \\
+PSFR-FPN (Bicubic sạch) & $10.000$ & $2\text{e-}4$ (hằng) & $1{,}0\text{CE}+1{,}0L_1$ & T4 & Step $10.000$ (raw) & Đóng băng hoàn toàn sau đó \\
+PSFRGAN (Bicubic sạch) & $10.000$ & $1\text{e-}4$ (hằng) & $L_1$ thuần & T4 & Step $10.000$ (raw) & Hơn bước $25$k trên \texttt{val256} \\
 \midrule
-SPARNet Track B B3 & $25.000$ & $1\text{e-}4 \rightarrow 1\text{e-}5$ (Cosine) & $L_1 + 0{,}5233\,\mathcal{L}_{\text{VGG}}$ & T4 ($2{,}99$h, $\sim\$1{,}77$) & \textbf{Step $21.000$} (raw) & $4$ AMP skip tại 21k ($5$ tổng $25$k) \\
-HiFaceGAN Track B B3 & $25.000$ & $5\text{e-}5 \rightarrow 5\text{e-}6$ (Cosine) & $L_1 + 0{,}3830\,\mathcal{L}_{\text{VGG}}$ & L4 ($3{,}09$h, $\sim\$2{,}47$) & \textbf{Step $25.000$} (raw) & $5$ AMP skip; $0$ trùng bước \\
-PSFRGAN Track B B3 & $25.000$ & $1\text{e-}4 \rightarrow 1\text{e-}5$ (Cosine) & $L_1 + 0{,}1406\,\mathcal{L}_{\text{VGG}}$ & T4 ($2{,}42$h, $\sim\$1{,}43$) & \textbf{Step $21.000$} (raw) & $3$ skip tại 21k ($4$ tổng); \textbf{khuyết val 7k} \\
+SPARNet (Fine-tune) & $25.000$ & $1\text{e-}4 \rightarrow 1\text{e-}5$ (Cosine) & $L_1 + 0{,}5233\,\mathcal{L}_{\text{VGG}}$ & T4 ($2{,}99$h, $\sim\$1{,}77$) & \textbf{Step $21.000$} (raw) & $4$ AMP skip tại 21k ($5$ tổng $25$k) \\
+HiFaceGAN (Fine-tune) & $25.000$ & $5\text{e-}5 \rightarrow 5\text{e-}6$ (Cosine) & $L_1 + 0{,}3830\,\mathcal{L}_{\text{VGG}}$ & L4 ($3{,}09$h, $\sim\$2{,}47$) & \textbf{Step $25.000$} (raw) & $5$ AMP skip; $0$ trùng bước \\
+PSFRGAN (Fine-tune) & $25.000$ & $1\text{e-}4 \rightarrow 1\text{e-}5$ (Cosine) & $L_1 + 0{,}1406\,\mathcal{L}_{\text{VGG}}$ & T4 ($2{,}42$h, $\sim\$1{,}43$) & \textbf{Step $21.000$} (raw) & $3$ skip tại 21k ($4$ tổng); \textbf{khuyết val 7k} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -121,7 +121,7 @@ PSFRGAN Track B B3 & $25.000$ & $1\text{e-}4 \rightarrow 1\text{e-}5$ (Cosine) &
 
 Toàn bộ đánh giá định lượng trên tập \texttt{val256} và \texttt{test} chạy thông qua hàm dùng chung \texttt{face\_sr.evaluation.evaluate\_sample} để loại bỏ sai khác giữa các mô hình:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Chuẩn hóa và cắt viền:} Ảnh dự đoán và ảnh HR được ánh xạ tuyến tính từ $[-1,1]$ về $[0,1]$ và kẹp vào $[0,1]$ (\texttt{clamp(0,1)}). Riêng \textbf{PSNR} và \textbf{SSIM} được tính trên không gian màu \textbf{RGB 3 kênh} sau khi cắt bỏ đúng \textbf{4 pixel biên mỗi phía} (\texttt{RGB\_CROP\_BORDER = 4}, vùng tính còn $504\times 504\times 3$ điểm ảnh). Các giá trị được lấy trung bình đều trên toàn tập (\emph{macro average}); ở Track B, giá trị \textbf{Macro Mean} là trung bình đều không trọng số của $3$ mức \emph{mild}, \emph{medium}, \emph{severe} ($2.824\times 3 = 8.472$ lượt/mô hình trên tập test).
+  \item \textbf{Chuẩn hóa và cắt viền:} Ảnh dự đoán và ảnh HR được ánh xạ tuyến tính từ $[-1,1]$ về $[0,1]$ và kẹp vào $[0,1]$ (\texttt{clamp(0,1)}). Riêng \textbf{PSNR} và \textbf{SSIM} được tính trên không gian màu \textbf{RGB 3 kênh} sau khi cắt bỏ đúng \textbf{4 pixel biên mỗi phía} (\texttt{RGB\_CROP\_BORDER = 4}, vùng tính còn $504\times 504\times 3$ điểm ảnh). Các giá trị được lấy trung bình đều trên toàn tập (\emph{macro average}); ở nhánh suy giảm tổng hợp, giá trị \textbf{Macro Mean} là trung bình đều không trọng số của $3$ mức \emph{mild}, \emph{medium}, \emph{severe} ($2.824\times 3 = 8.472$ lượt/mô hình trên tập test).
   \item \textbf{PSNR RGB (dB, càng cao càng tốt):} Đo tỷ số tín hiệu cực đại trên nhiễu trung bình bình phương (MSE):
   \begin{equation}
     \text{PSNR}(\hat{I}, I) = 10 \log_{10}\!\left(\frac{1^2}{\frac{1}{3H'W'} \sum_{c,y,x}(\hat{I}_{c,y,x} - I_{c,y,x})^2}\right), \qquad H'=W'=504.
@@ -133,7 +133,7 @@ Toàn bộ đánh giá định lượng trên tập \texttt{val256} và \texttt{
     \text{SSIM}(x, y) = \frac{(2\mu_x\mu_y + C_1)(2\sigma_{xy} + C_2)}{(\mu_x^2 + \mu_y^2 + C_1)(\sigma_x^2 + \sigma_y^2 + C_2)}, \qquad C_1=(0{,}01)^2,\; C_2=(0{,}03)^2.
     \label{eq:ssim}
   \end{equation}
-  \item \textbf{LPIPS AlexNet v0.1 (càng thấp càng tốt):} Chỉ số khoảng cách tri giác học sâu~\cite{lpips} đo khoảng cách chuẩn $L_2$ trên đặc trưng chuẩn hóa của mạng AlexNet tiền huấn luyện, tính trên toàn bộ ảnh $512\times 512$ dải $[-1,1]$ (\texttt{crop\_border = 0}, thực hiện qua thư viện \texttt{lpips}). Chú ý: các phép tính PSNR/SSIM/LPIPS toàn tham chiếu đều \textbf{bắt buộc phải có ảnh HR cùng cảnh}; chỉ số \textbf{LPIPS} được chọn làm tiêu chí chọn checkpoint ở B3 và metric chính trong báo cáo B4.
+  \item \textbf{LPIPS AlexNet v0.1 (càng thấp càng tốt):} Chỉ số khoảng cách tri giác học sâu~\cite{lpips} đo khoảng cách chuẩn $L_2$ trên đặc trưng chuẩn hóa của mạng AlexNet tiền huấn luyện, tính trên toàn bộ ảnh $512\times 512$ dải $[-1,1]$ (\texttt{crop\_border = 0}, thực hiện qua thư viện \texttt{lpips}). Chú ý: các phép tính PSNR/SSIM/LPIPS toàn tham chiếu đều \textbf{bắt buộc phải có ảnh HR cùng cảnh}; chỉ số \textbf{LPIPS} được chọn làm tiêu chí chọn checkpoint tối ưu trong giai đoạn fine-tune và là metric chính ở bước kiểm định cuối.
   \item \textbf{Khoảng tin cậy ghép cặp Bootstrap 95\% và tỷ lệ thắng:} Được tính bằng \texttt{tools/compare\_results.compare} trên từng cặp ảnh cùng \texttt{id} giữa mô hình và Bicubic với \texttt{repeats = 2.000, seed = 42}, phản ánh độ chắc chắn thống kê của chênh lệch $\Delta$ mà không phụ thuộc giả định phân phối chuẩn.
   \item \textbf{Chỉ số lệch sáng vùng tối ($|\Delta Y|_{\text{dark}<0{,}2}$):} Dùng riêng trong thí nghiệm chẩn đoán BatchNorm của HiFaceGAN trên \texttt{val256} (\texttt{face\_sr/metrics.py}), đo hiệu độ chói (theo trọng số chuẩn ITU-R BT.601 $Y = 0{,}299R + 0{,}587G + 0{,}114B$) tại tập pixel tối của ảnh gốc $Y_{\text{HR}} < 0{,}2$ (quy đổi sang thang $0..255$ để dễ đọc trực giác).
 \end{enumerate}

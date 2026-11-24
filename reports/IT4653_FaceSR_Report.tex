@@ -123,7 +123,7 @@ Hà Nội, 2026
 
 Bài toán siêu phân giải ảnh khuôn mặt (\emph{Face Super-Resolution} --- Face-SR) khôi phục ảnh mặt độ phân giải cao từ ảnh đầu vào mờ nhiễu độ phân giải thấp. Nhóm triển khai và đối chứng ba kiến trúc chuyên biệt cho ảnh mặt --- \textbf{SPARNet-x4} ($12.018.709$ tham số), \textbf{HiFaceGAN-x4} (\texttt{ngf=48}, $79.873.084$ tham số) và \textbf{PSFRGAN-x4} ($63.786.457$ tham số gồm mạng phân vùng đóng băng \texttt{ParseNet} và \texttt{PSFRGenerator}) --- cùng mốc \textbf{Bicubic $\times 4$} trên tác vụ $128\times128 \rightarrow 512\times512$ ($\times 4$) của \textbf{CelebAMask-HQ} ($24.183$ train / $2.993$ val / $2.824$ test tách theo mã ảnh). Mọi lần chạy đều huấn luyện ở \texttt{batch\_size = 1} trên trọng số \emph{raw} (\texttt{model\_state}), \textbf{không} dùng discriminator GAN, \textbf{không} mất mát đối nghịch và \textbf{không} EMA.
 
-Hệ thống gồm hai nhánh: \textbf{Track A} (LR Bicubic sạch, mất mát $L_1$) và \textbf{Track B} (suy giảm tổng hợp 5 chặng \texttt{track\_b\_v1}: làm mờ Gaussian, motion blur, nội suy trung gian ngẫu nhiên, nhiễu Gaussian và nén JPEG 4:2:0; chia thành pha B1 hiệu chỉnh VGG-19, B2 zero-shot, B3 fine-tune $25.000$ bước và B4 kiểm định trên $2.824\times 3 = 8.472$ lượt mỗi mô hình). Trên Track A ($n=2.824$), \textbf{PSFRGAN-x4} đạt \textbf{32,6646 dB PSNR} ($+1,6813$ dB, CI 95\% $[+1,6596; +1,7043]$), \textbf{0,8780 SSIM} và \textbf{0,1885 LPIPS}. Trên Track B B4 (trung bình 3 mức \emph{mild/medium/severe}), \textbf{PSFRGAN-x4} (bước $21.000$) dẫn đầu với \textbf{29,0072 dB PSNR} ($+1,2601$ dB), \textbf{0,7872 SSIM} và \textbf{0,2942 LPIPS} ($-0,1883$, thắng Bicubic ở $100,0\%$ ảnh). \textbf{SPARNet-x4} (bước $21.000$) đạt $28,0348$ dB PSNR và $0,3483$ LPIPS ($-0,1342$). \textbf{HiFaceGAN-x4} (bước $25.000$) chỉ đạt $19,4661$ dB với \emph{Saved BN}; thí nghiệm chẩn đoán trên \texttt{val256} ($768$ mẫu) chứng minh nguyên nhân đến từ $18$ lớp \path{SynchronizedBatchNorm2d} (\texttt{affine=False}) trong SPADE khi huấn luyện \texttt{bs = 1}, khiến \path{per_image_batchnorm} tăng thêm $+6,9857$ dB ($26,3045$ dB) nhưng vẫn dưới PSFRGAN. Nhóm hoàn thiện demo Gradio cục bộ dùng checkpoint thật với hai chế độ \emph{LR thật} và \emph{HR có tham chiếu}.
+Hệ thống thực nghiệm gồm hai nhánh: \textbf{nhánh suy giảm Bicubic sạch} (tạo ảnh LR bằng phép thu nhỏ Bicubic trực tiếp, huấn luyện bằng mất mát $L_1$) và \textbf{nhánh suy giảm tổng hợp} (chuỗi suy giảm 5 chặng gồm làm mờ Gaussian, mờ chuyển động, nội suy trung gian ngẫu nhiên, nhiễu Gaussian và nén JPEG 4:2:0; tiến hành qua các bước hiệu chỉnh trọng số mất mát tri giác VGG-19, đánh giá zero-shot trước fine-tune, fine-tune $25.000$ bước và kiểm định cuối trên $2.824\times 3 = 8.472$ lượt mỗi mô hình). Trên nhánh Bicubic sạch ($n=2.824$), \textbf{PSFRGAN-x4} đạt \textbf{32,6646 dB PSNR} ($+1,6813$ dB, CI 95\% $[+1,6596; +1,7043]$), \textbf{0,8780 SSIM} và \textbf{0,1885 LPIPS}. Trên tập test suy giảm tổng hợp (trung bình 3 mức \emph{mild/medium/severe}), \textbf{PSFRGAN-x4} (checkpoint bước $21.000$) dẫn đầu với \textbf{29,0072 dB PSNR} ($+1,2601$ dB), \textbf{0,7872 SSIM} và \textbf{0,2942 LPIPS} ($-0,1883$, thắng Bicubic ở $100,0\%$ ảnh). \textbf{SPARNet-x4} (bước $21.000$) đạt $28,0348$ dB PSNR và $0,3483$ LPIPS ($-0,1342$). \textbf{HiFaceGAN-x4} (bước $25.000$) chỉ đạt $19,4661$ dB với \emph{Saved BN}; thí nghiệm chẩn đoán trên \texttt{val256} ($768$ mẫu) chứng minh nguyên nhân đến từ $18$ lớp \path{SynchronizedBatchNorm2d} (\texttt{affine=False}) trong SPADE khi huấn luyện \texttt{bs = 1}, khiến \path{per_image_batchnorm} tăng thêm $+6,9857$ dB ($26,3045$ dB) nhưng vẫn dưới PSFRGAN. Nhóm hoàn thiện demo Gradio cục bộ dùng checkpoint thật với hai chế độ \emph{LR thật} và \emph{HR có tham chiếu}.
 
 \textbf{Từ khóa:} Siêu phân giải khuôn mặt; SPARNet; HiFaceGAN; PSFRGAN; ParseNet; suy giảm tổng hợp; Perceptual Loss; BatchNorm; PSNR; SSIM; LPIPS.
 
@@ -166,17 +166,20 @@ In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern R
 \bibitem{sparnet}
 C. Chen, D. Gong, H. Wang, Z. Li, and K.-Y. K. Wong.
 ``Learning Spatial Attention for Face Super-Resolution.''
-\emph{IEEE Transactions on Image Processing}, vol. 30, pp. 1219--1231, 2021. arXiv:2012.01211.
+\emph{IEEE Transactions on Image Processing}, vol. 30, pp. 1219--1231, 2021.
+\href{https://arxiv.org/pdf/2012.01211#page=2}{Bài gốc, Hình 2 và 3}.
 
 \bibitem{hifacegan}
 L. Yang, S. Wang, S. Ma, W. Gao, C. Liu, P. Wang, and P. Ren.
 ``HiFaceGAN: Face Renovation via Collaborative Suppression and Replenishment.''
 In \emph{Proceedings of the 28th ACM International Conference on Multimedia (ACM MM)}, pp. 1551--1560, 2020.
+\href{https://arxiv.org/pdf/2005.05005#page=5}{Bài gốc, Hình 3}.
 
 \bibitem{psfrgan}
 C. Chen, X. Li, L. Yang, X. Lin, L. Zhang, and K.-Y. K. Wong.
 ``Progressive Semantic-Aware Style Transformation for Blind Face Restoration.''
 In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pp. 11896--11905, 2021.
+\href{https://openaccess.thecvf.com/content/CVPR2021/html/Chen_Progressive_Semantic-Aware_Style_Transformation_for_Blind_Face_Restoration_CVPR_2021_paper.html}{Bài gốc, Hình 2}.
 
 \bibitem{spade}
 T. Park, M.-Y. Liu, T.-C. Wang, and J.-Y. Zhu.

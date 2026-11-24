@@ -34,6 +34,7 @@ from face_sr.degradation import (  # noqa: E402
 from face_sr.evaluation import RGB_CROP_BORDER, bicubic, rgb_image  # noqa: E402
 from face_sr.hifacegan import per_image_batchnorm  # noqa: E402
 from face_sr.metrics import psnr_rgb, ssim_rgb  # noqa: E402
+from reports.build_model_diagrams import build_ch2_model_diagrams  # noqa: E402
 
 OUT_DIR = REPO_ROOT / "reports" / "images"
 SAMPLES_DIR = RUNS_ROOT / "report_samples"
@@ -204,7 +205,7 @@ def build_ch1_problem_scale(engine_b: FaceSRDemoEngine) -> None:
             bic,
         ),
         (
-            f"PSFRGAN-x4 Track B (512×512)\nPSNR {row_psfr['psnr_rgb']:.2f} dB | LPIPS {row_psfr['lpips']:.3f}",
+            f"PSFRGAN-x4 (sau fine-tune)\nPSNR {row_psfr['psnr_rgb']:.2f} dB | LPIPS {row_psfr['lpips']:.3f}",
             psfr,
         ),
         ("HR tham chiếu (512×512)\n262.144 điểm ảnh (gốc CelebA-HQ)", hr),
@@ -251,7 +252,7 @@ def build_ch2_pipeline_overview() -> None:
     ax.text(
         0.5,
         0.96,
-        "Sơ đồ tổng thể Pipeline Thực nghiệm: Nhánh Track A (Bicubic L1) và Nhánh Track B (B1 → B4)",
+        "Sơ đồ tổng thể Pipeline Thực nghiệm: Nhánh Bicubic sạch (L1) và Nhánh Suy giảm tổng hợp",
         ha="center",
         va="center",
         fontsize=13,
@@ -273,21 +274,21 @@ def build_ch2_pipeline_overview() -> None:
         bold=True,
     )
 
-    # Track A (top)
-    _draw_box(ax, 0.23, 0.72, 0.17, 0.16, "Track A: LR Clean\nBicubic 512→128\n(Pillow BICUBIC)", facecolor="#eff6ff", edgecolor="#2563eb", fontsize=8.8)
+    # Clean Bicubic branch (top)
+    _draw_box(ax, 0.23, 0.72, 0.17, 0.16, "Nhánh Bicubic sạch\nLR Clean 512→128\n(Pillow BICUBIC)", facecolor="#eff6ff", edgecolor="#2563eb", fontsize=8.8)
     _draw_box(ax, 0.45, 0.72, 0.24, 0.16, "Huấn luyện L1 thuần (raw)\nSPARNet 25k | HiFaceGAN 10k\nPSFR-FPN 10k + Gen 10k\n(Không GAN, không EMA)", facecolor="#dbeafe", edgecolor="#1d4ed8", fontsize=8.6)
-    _draw_box(ax, 0.75, 0.72, 0.22, 0.16, "Đánh giá Test Clean\nn = 2.824 ảnh\nPSNR / SSIM / LPIPS\n(PSFRGAN 32,66 dB)", facecolor="#eff6ff", edgecolor="#2563eb", fontsize=8.6, bold=True)
+    _draw_box(ax, 0.75, 0.72, 0.22, 0.16, "Đánh giá Test sạch\nn = 2.824 ảnh\nPSNR / SSIM / LPIPS\n(PSFRGAN 32,66 dB)", facecolor="#eff6ff", edgecolor="#2563eb", fontsize=8.6, bold=True)
 
     _draw_arrow(ax, 0.18, 0.56, 0.23, 0.80, color="#2563eb", lw=1.6)
     _draw_arrow(ax, 0.40, 0.80, 0.45, 0.80, color="#2563eb", lw=1.6)
     _draw_arrow(ax, 0.69, 0.80, 0.75, 0.80, color="#2563eb", lw=1.6)
 
-    # Track B (bottom)
-    _draw_box(ax, 0.23, 0.34, 0.17, 0.22, "Track B Degradation\n(track_b_v1, 5 chặng)\nGaussian + Motion +\nResize + Noise + JPEG\nClean/Mild/Med/Sev", facecolor="#ecfdf5", edgecolor="#059669", fontsize=8.4)
-    _draw_box(ax, 0.44, 0.45, 0.15, 0.14, "B1: Hiệu chỉnh λ_pcp\n& Probe + Đóng băng\nval256 / test_2824×3", facecolor="#f0fdf4", edgecolor="#16a34a", fontsize=8.3)
-    _draw_box(ax, 0.44, 0.22, 0.15, 0.14, "B2: Zero-shot Baseline\nCheckpoint Track A\ntrên val256 (768 mẫu)", facecolor="#fefce8", edgecolor="#ca8a04", fontsize=8.3)
-    _draw_box(ax, 0.63, 0.26, 0.16, 0.29, "B3: Fine-tune 25k\nLoss: L1 + λ_pcp·VGG19\nCosineAnnealingLR\nVal 1k bước: chọn\nmin macro LPIPS (raw)\nSPARNet 21k | PSFR 21k\nHiFaceGAN 25k", facecolor="#dcfce7", edgecolor="#15803d", fontsize=8.1)
-    _draw_box(ax, 0.82, 0.26, 0.16, 0.29, "B4: Đánh giá Test cuối\n8.472 lượt / mô hình\n(Mild + Med + Sev)\nPSNR / SSIM / LPIPS\n+ Chẩn đoán BN\n(riêng val256)", facecolor="#d1fae5", edgecolor="#047857", fontsize=8.2, bold=True)
+    # Synthetic degradation branch (bottom)
+    _draw_box(ax, 0.23, 0.34, 0.17, 0.22, "Suy giảm tổng hợp\n(5 chặng xác định)\nGaussian + Motion +\nResize + Noise + JPEG\nClean/Mild/Med/Sev", facecolor="#ecfdf5", edgecolor="#059669", fontsize=8.4)
+    _draw_box(ax, 0.44, 0.45, 0.15, 0.14, "1. Hiệu chỉnh λ_pcp\n& chạy thử + Khóa\nval256 / test 2.824×3", facecolor="#f0fdf4", edgecolor="#16a34a", fontsize=8.2)
+    _draw_box(ax, 0.44, 0.22, 0.15, 0.14, "2. Đánh giá Zero-shot\nCkpt Bicubic sạch\ntrên val256 (768 mẫu)", facecolor="#fefce8", edgecolor="#ca8a04", fontsize=8.2)
+    _draw_box(ax, 0.63, 0.26, 0.16, 0.29, "3. Fine-tune 25k\nLoss: L1 + λ_pcp·VGG19\nCosineAnnealingLR\nVal 1k bước: chọn\nmin macro LPIPS (raw)\nSPARNet 21k | PSFR 21k\nHiFaceGAN 25k", facecolor="#dcfce7", edgecolor="#15803d", fontsize=8.1)
+    _draw_box(ax, 0.82, 0.26, 0.16, 0.29, "4. Kiểm định Test cuối\n8.472 lượt / mô hình\n(Mild + Med + Sev)\nPSNR / SSIM / LPIPS\n+ Chẩn đoán BN\n(riêng val256)", facecolor="#d1fae5", edgecolor="#047857", fontsize=8.2, bold=True)
 
     _draw_arrow(ax, 0.18, 0.50, 0.23, 0.45, color="#059669", lw=1.6)
     _draw_arrow(ax, 0.40, 0.48, 0.44, 0.52, color="#059669", lw=1.5)
@@ -295,8 +296,8 @@ def build_ch2_pipeline_overview() -> None:
     _draw_arrow(ax, 0.59, 0.51, 0.63, 0.45, color="#15803d", lw=1.5)
     _draw_arrow(ax, 0.59, 0.30, 0.63, 0.36, color="#15803d", lw=1.5)
     _draw_arrow(ax, 0.79, 0.40, 0.82, 0.40, color="#047857", lw=1.7)
-    # Track A init -> B3 init arrow
-    _draw_arrow(ax, 0.57, 0.72, 0.71, 0.55, color="#7c3aed", label="Khởi tạo trọng số từ Track A", label_dx=0.07, label_dy=0.02, ls="--", lw=1.4)
+    # Clean branch init -> Fine-tune init arrow
+    _draw_arrow(ax, 0.57, 0.72, 0.71, 0.55, color="#7c3aed", label="Khởi tạo trọng số từ nhánh sạch", label_dx=0.07, label_dy=0.02, ls="--", lw=1.4)
 
     # Inference box at bottom
     _draw_box(
@@ -313,108 +314,6 @@ def build_ch2_pipeline_overview() -> None:
     )
     plt.tight_layout()
     fig.savefig(OUT_DIR / "ch2_pipeline_overview.png", dpi=240)
-    plt.close(fig)
-
-
-def build_ch2_model_diagrams() -> None:
-    # 1. SPARNet
-    fig, ax = plt.subplots(figsize=(13.5, 5.2), dpi=240)
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.axis("off")
-    ax.text(0.5, 0.93, "Kiến trúc SPARNet-x4 (12.018.709 tham số | 234 lớp BatchNorm | Không có Discriminator)", ha="center", va="center", fontsize=12, fontweight="bold")
-    _draw_box(ax, 0.02, 0.42, 0.11, 0.24, "LR Input\n[B, 3, 128, 128]\n[-1, 1]", facecolor="#f8fafc", edgecolor="#334155", fontsize=8.5, bold=True)
-    _draw_box(ax, 0.16, 0.42, 0.11, 0.24, "conv_in\nConv 3×3\n[B, 32, 128, 128]", facecolor="#eff6ff", edgecolor="#2563eb", fontsize=8.5)
-    _draw_box(ax, 0.30, 0.37, 0.17, 0.34, "3 Encoder Blocks\n(down + HourGlass)\n128→64→32→16\nch: 32→64→128\nhg_depth = 4, 3, 2", facecolor="#dbeafe", edgecolor="#1d4ed8", fontsize=8.4)
-    _draw_box(ax, 0.50, 0.37, 0.16, 0.34, "10 ResidualBlock\nBottleneck\n[B, 128, 16, 16]\nhg_depth = 2\n(SPAR Attention)", facecolor="#bfdbfe", edgecolor="#1e40af", fontsize=8.4, bold=True)
-    _draw_box(ax, 0.69, 0.37, 0.17, 0.34, "5 Decoder Blocks\n(up + HourGlass)\n16→32→64→128→512\nch: 128→64→32\nhg_depth = 3..7", facecolor="#dbeafe", edgecolor="#1d4ed8", fontsize=8.4)
-    _draw_box(ax, 0.89, 0.42, 0.09, 0.24, "out_conv\nConv 3×3×2\n[B,3,512,512]", facecolor="#eff6ff", edgecolor="#2563eb", fontsize=8.3, bold=True)
-    for x1, x2 in [(0.13, 0.16), (0.27, 0.30), (0.47, 0.50), (0.66, 0.69), (0.86, 0.89)]:
-        _draw_arrow(ax, x1, 0.54, x2, 0.54, color="#1d4ed8")
-    _draw_box(
-        ax,
-        0.16,
-        0.07,
-        0.70,
-        0.20,
-        "Cơ chế trong mỗi ResidualBlock(att='spar', norm='bn'):\n"
-        "• Nhánh chính: BN→ReLU→Conv3×3→BN→ReLU→Conv3×3 → nhân mặt nạ chú ý không gian HourGlass Sigmoid (M ∈ [0,1])\n"
-        "• Đường tắt (shortcut): ConvLayer(..., norm='none') — KHÔNG chuẩn hóa BN trên nhánh tắt (khớp chỉnh sửa in_size=128→512)",
-        facecolor="#f8fafc",
-        edgecolor="#64748b",
-        fontsize=8.3,
-    )
-    plt.tight_layout()
-    fig.savefig(OUT_DIR / "ch2_sparnet_arch.png", dpi=240)
-    plt.close(fig)
-
-    # 2. HiFaceGAN
-    fig, ax = plt.subplots(figsize=(13.5, 5.5), dpi=240)
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.axis("off")
-    ax.text(0.5, 0.93, "Kiến trúc HiFaceGAN-x4 (ngf=48 | 79.873.084 tham số | 18 SyncBN affine=False + 11 Custom InstanceNorm)", ha="center", va="center", fontsize=11.5, fontweight="bold")
-    _draw_box(ax, 0.02, 0.43, 0.11, 0.24, "LR Input\n[B, 3, 128, 128]\nBicubic nội bộ\n→ [B, 3, 512, 512]", facecolor="#f8fafc", edgecolor="#334155", fontsize=8.1, bold=True)
-    _draw_box(ax, 0.16, 0.38, 0.23, 0.34, "CAS Encoder (6 mức)\nConv+IN+ReLU (@512, 48ch)\n+ 5× [SimplifiedLIP(lip2d)\n   + Conv + IN]\nBản đồ: 48@512 → 768@16", facecolor="#fef3c7", edgecolor="#d97706", fontsize=8.2)
-    _draw_box(ax, 0.43, 0.43, 0.15, 0.24, "Latent SPADE\nSPADEResBlock\n[B, 768, 16, 16]\nkhởi tạo trạng thái", facecolor="#fde68a", edgecolor="#b45309", fontsize=8.2, bold=True)
-    _draw_box(ax, 0.62, 0.38, 0.23, 0.34, "5-Stage SPADE Decoder\n(upsample + SPADEResBlock)\n768→768→384→192→96→48\n16→32→64→128→256→512\nSyncBN(affine=False) + SN", facecolor="#fef3c7", edgecolor="#d97706", fontsize=8.0)
-    _draw_box(ax, 0.88, 0.43, 0.10, 0.24, "to_rgbs[3]\nConv + Tanh\n[B,3,512,512]\n(phase=3)", facecolor="#fffbeb", edgecolor="#b45309", fontsize=8.1, bold=True)
-    for x1, x2 in [(0.13, 0.16), (0.39, 0.43), (0.58, 0.62), (0.85, 0.88)]:
-        _draw_arrow(ax, x1, 0.55, x2, 0.55, color="#b45309")
-    _draw_arrow(ax, 0.28, 0.72, 0.73, 0.72, color="#b45309", label="Điều kiện đa mức Encoder → SPADE (có norm_s trên shortcut)", label_dy=0.055, rad=-0.12)
-    _draw_box(
-        ax,
-        0.10,
-        0.06,
-        0.82,
-        0.22,
-        "Điểm kỹ thuật then chốt ảnh hưởng định lượng:\n"
-        "1. lip2d ép exp(logit.float()) ở FP32 và clamp max=12 (kiểm chứng B1: 0 NaN/Inf dưới AMP).\n"
-        "2. 18 lớp SynchronizedBatchNorm2d(affine=False) bên trong SPADE (kể cả norm_s ở nhánh shortcut khi fin ≠ fout) được train với batch_size=1:\n"
-        "   running_mean/var lệch mạnh so với thống kê từng ảnh (Saved BN 19,47 dB vs Per-image BN trên val256 26,30 dB).",
-        facecolor="#fffbeb",
-        edgecolor="#d97706",
-        fontsize=8.2,
-    )
-    plt.tight_layout()
-    fig.savefig(OUT_DIR / "ch2_hifacegan_arch.png", dpi=240)
-    plt.close(fig)
-
-    # 3. PSFRGAN
-    fig, ax = plt.subplots(figsize=(13.5, 5.8), dpi=240)
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.axis("off")
-    ax.text(0.5, 0.94, "Kiến trúc PSFRGAN-x4 (63.786.457 tham số = ParseNet 17.829.462 + Generator 45.956.995)", ha="center", va="center", fontsize=11.5, fontweight="bold")
-    _draw_box(ax, 0.02, 0.45, 0.12, 0.25, "LR Input\n[B, 3, 128, 128]\nBicubic →\n[B, 3, 512, 512]", facecolor="#f8fafc", edgecolor="#334155", fontsize=8.2, bold=True)
-    _draw_box(ax, 0.18, 0.63, 0.27, 0.23, "Stage 1: ParseNet (PSFR-FPN-x4)\n17.829.462 tham số | 36 BN | min_feat_size=16\nEncoder 512→16 + 10 ResBlock + U-Net FPN\nTrain riêng 10k (CE+L1), ĐÓNG BĂNG (.eval())", facecolor="#ecfdf5", edgecolor="#059669", fontsize=8.0)
-    _draw_box(ax, 0.48, 0.63, 0.14, 0.23, "Mặt nạ phân vùng\nlogits [B,19,512,512]\n→ argmax + one_hot\n[B, 19, 512, 512]", facecolor="#d1fae5", edgecolor="#047857", fontsize=8.0)
-    _draw_box(ax, 0.48, 0.30, 0.14, 0.22, "Ghép điều kiện\nconcat(Bicubic, Parse)\n[B, 22, 512, 512]", facecolor="#ecfdf5", edgecolor="#059669", fontsize=8.0, bold=True)
-    _draw_box(ax, 0.18, 0.22, 0.22, 0.20, "Hằng số học được\nconst_input\n[1, 1024, 16, 16]\n(32×16×16→1024ch)", facecolor="#f0fdf4", edgecolor="#16a34a", fontsize=8.0)
-    _draw_box(ax, 0.66, 0.30, 0.21, 0.36, "Stage 2: PSFRGenerator\n45.956.995 tham số | 0 BN | 12 IN\n5× SPADEResBlock (InstanceNorm2d\naffine=False + spectral_norm)\n1024@16 → 512@32 → ... → 32@512", facecolor="#a7f3d0", edgecolor="#047857", fontsize=8.0, bold=True)
-    _draw_box(ax, 0.90, 0.36, 0.08, 0.24, "out_conv\n+ Tanh()\n[B,3,512,512]", facecolor="#ecfdf5", edgecolor="#047857", fontsize=8.1, bold=True)
-
-    _draw_arrow(ax, 0.14, 0.61, 0.18, 0.72, color="#059669")
-    _draw_arrow(ax, 0.14, 0.53, 0.48, 0.46, color="#059669", label="3 kênh RGB (Bicubic)", label_dy=0.025)
-    _draw_arrow(ax, 0.45, 0.74, 0.48, 0.74, color="#047857")
-    _draw_arrow(ax, 0.55, 0.63, 0.55, 0.52, color="#047857")
-    _draw_arrow(ax, 0.40, 0.32, 0.48, 0.37, color="#16a34a")
-    _draw_arrow(ax, 0.62, 0.41, 0.66, 0.46, color="#047857")
-    _draw_arrow(ax, 0.87, 0.48, 0.90, 0.48, color="#047857")
-    _draw_box(
-        ax,
-        0.10,
-        0.04,
-        0.82,
-        0.16,
-        "Lý do vượt trội và ổn định: Generator hoàn toàn dùng InstanceNorm2d(affine=False) (0 lớp BatchNorm động) nên miễn nhiễm với batch_size=1 drift;\n"
-        "mặt nạ 19 lớp ngữ nghĩa từ ParseNet neo giữ đường nét mắt/môi/lông mày rõ ngay cả khi ảnh LR bị mờ và nhiễu nặng.",
-        facecolor="#f0fdf4",
-        edgecolor="#059669",
-        fontsize=8.3,
-    )
-    plt.tight_layout()
-    fig.savefig(OUT_DIR / "ch2_psfrgan_arch.png", dpi=240)
     plt.close(fig)
 
 
@@ -437,7 +336,7 @@ def build_ch3_degradation_pipeline() -> None:
     ax_flow.set_xlim(0, 1)
     ax_flow.set_ylim(0, 1)
     ax_flow.axis("off")
-    ax_flow.text(0.5, 0.92, "Chuỗi suy giảm xác định 5 chặng track_b_v1 (base_seed + epoch + image_id → PCG64)", ha="center", va="center", fontsize=12, fontweight="bold")
+    ax_flow.text(0.5, 0.92, "Chuỗi suy giảm xác định 5 chặng (base_seed + epoch + image_id → PCG64)", ha="center", va="center", fontsize=12, fontweight="bold")
     mild_s, med_s, sev_s = TIER_SPECS["mild"], TIER_SPECS["medium"], TIER_SPECS["severe"]
     w_map = dict(TRAIN_TIER_WEIGHTS)
     stages = [
@@ -476,9 +375,9 @@ def build_ch3_degradation_pipeline() -> None:
     ax_flow.text(
         0.5,
         0.07,
-        f"Tỉ lệ train Track B: clean {int(w_map['clean']*100)}% (Bicubic trực tiếp) | "
+        f"Tỉ lệ huấn luyện suy giảm tổng hợp: clean {int(w_map['clean']*100)}% (Bicubic trực tiếp) | "
         f"mild {int(w_map['mild']*100)}% | medium {int(w_map['medium']*100)}% | severe {int(w_map['severe']*100)}%   —   "
-        "Test B4 cố định: 2.824 ảnh/mức (seed 40101 / 40201 / 40301)",
+        "Tập test cố định: 2.824 ảnh/mức (seed 40101 / 40201 / 40301)",
         ha="center",
         va="center",
         fontsize=8.6,
@@ -488,7 +387,7 @@ def build_ch3_degradation_pipeline() -> None:
 
     samples = [
         ("HR 512×512 gốc\n(celebamask_hq:1816)", hr),
-        ("Clean (Track A)\nBicubic 512→128", lr_clean.resize((HR_SIZE, HR_SIZE), Image.Resampling.NEAREST)),
+        ("Clean (Bicubic thẳng)\nBicubic 512→128", lr_clean.resize((HR_SIZE, HR_SIZE), Image.Resampling.NEAREST)),
         (
             f"Mild (seed 40101)\nσ_g∈[{mild_s['g_sigma'][0]},{mild_s['g_sigma'][1]}], q∈[{mild_s['jpeg_q_low']},{mild_s['jpeg_q_high_excl']-1}]",
             lr_mild_gen.resize((HR_SIZE, HR_SIZE), Image.Resampling.NEAREST),
@@ -583,13 +482,13 @@ def build_ch4_b3_trajectories() -> None:
                 )
 
         ax.set_title(title, fontsize=10.5, fontweight="bold")
-        ax.set_xlabel("Bước adaptation B3 (×1.000 bước, 0 = Zero-shot B2)", fontsize=9.2)
+        ax.set_xlabel("Bước fine-tune (×1.000 bước, 0 = trước fine-tune / zero-shot)", fontsize=9.2)
         ax.grid(True, linestyle=":", alpha=0.55)
         ax.set_xlim(-0.5, 25.8)
 
     axes[0].legend(loc="upper right", fontsize=8.3, frameon=True)
     fig.suptitle(
-        "Quỹ đạo hội tụ B3 trên val256 (768 mẫu = 256×3 mức suy giảm) — Ngôi sao (★) đánh dấu checkpoint chọn (min LPIPS)",
+        "Quỹ đạo hội tụ giai đoạn fine-tune trên val256 (768 mẫu = 256×3 mức suy giảm) — Ngôi sao (★) đánh dấu checkpoint chọn (min LPIPS)",
         fontsize=12.0,
         fontweight="bold",
         y=1.01,
@@ -604,27 +503,27 @@ def build_ch4_b4_metrics_bars() -> None:
     b4 = json.loads((RUNS_ROOT / "track_b_b4_v1/reports/b4_final_test_report.json").read_text())["methods"]
 
     regimes = [
-        ("Track A\n(Clean)", lambda m: {
+        ("Bicubic\n(Clean)", lambda m: {
             "psnr": ta[m]["psnr_rgb_mean"],
             "ssim": ta[m]["ssim_rgb_mean"],
             "lpips": ta[m]["lpips_mean"],
         }),
-        ("Track B\nMild", lambda m: {
+        ("Suy giảm\nMild", lambda m: {
             "psnr": b4[m]["per_tier"]["test_mild"]["psnr_rgb_mean"],
             "ssim": b4[m]["per_tier"]["test_mild"]["ssim_rgb_mean"],
             "lpips": b4[m]["per_tier"]["test_mild"]["lpips_mean"],
         }),
-        ("Track B\nMedium", lambda m: {
+        ("Suy giảm\nMedium", lambda m: {
             "psnr": b4[m]["per_tier"]["test_medium"]["psnr_rgb_mean"],
             "ssim": b4[m]["per_tier"]["test_medium"]["ssim_rgb_mean"],
             "lpips": b4[m]["per_tier"]["test_medium"]["lpips_mean"],
         }),
-        ("Track B\nSevere", lambda m: {
+        ("Suy giảm\nSevere", lambda m: {
             "psnr": b4[m]["per_tier"]["test_severe"]["psnr_rgb_mean"],
             "ssim": b4[m]["per_tier"]["test_severe"]["ssim_rgb_mean"],
             "lpips": b4[m]["per_tier"]["test_severe"]["lpips_mean"],
         }),
-        ("Track B\nMacro", lambda m: {
+        ("Suy giảm\nMacro", lambda m: {
             "psnr": b4[m]["macro_mean"]["psnr_rgb_mean"],
             "ssim": b4[m]["macro_mean"]["ssim_rgb_mean"],
             "lpips": b4[m]["macro_mean"]["lpips_mean"],
@@ -734,7 +633,7 @@ def build_ch4_track_a_visual_zoom() -> None:
             axes[r_zoom, col].axis("off")
 
     fig.suptitle(
-        "Kết quả trực quan Track A (Clean Bicubic Test 2.824 ảnh) + Vùng zoom mắt — Số liệu trích trực tiếp từ CSV Track A",
+        "Kết quả trực quan nhánh Bicubic sạch (Tập test 2.824 ảnh) + Vùng zoom mắt — Số liệu trích trực tiếp từ CSV đánh giá",
         fontsize=12.0,
         fontweight="bold",
         y=0.995,
@@ -756,7 +655,7 @@ def build_ch4_track_b_visual_zoom(engine_b: FaceSRDemoEngine) -> None:
     nrows = len(cases) * 2
     ncols = 6
     fig, axes = plt.subplots(nrows, ncols, figsize=(15.0, 22.8), dpi=210)
-    col_titles = ["LR 128 (Nearest)", "Bicubic ×4", "SPARNet B3 21k", "HiFaceGAN B3 25k\n(Saved BN)", "PSFRGAN B3 21k", "HR 512 gốc"]
+    col_titles = ["LR 128 (Nearest)", "Bicubic ×4", "SPARNet 21k", "HiFaceGAN 25k\n(Saved BN)", "PSFRGAN 21k", "HR 512 gốc"]
 
     for idx, (tier, num_id, label_case, box) in enumerate(cases):
         lr, hr = _load_png_pair(tier, "test", num_id)
@@ -796,7 +695,7 @@ def build_ch4_track_b_visual_zoom(engine_b: FaceSRDemoEngine) -> None:
             axes[r_zoom, col].axis("off")
 
     fig.suptitle(
-        "Kết quả trực quan Track B B4 (test_medium & test_severe) — Suy luận kiểm chứng khớp CSV B4 (< 0,05 dB)",
+        "Kết quả trực quan trên tập test suy giảm tổng hợp (test_medium & test_severe) — Suy luận kiểm chứng khớp CSV (< 0,05 dB)",
         fontsize=12.0,
         fontweight="bold",
         y=0.996,
@@ -859,7 +758,7 @@ def build_ch4_hifacegan_bn_modes(engine_b: FaceSRDemoEngine) -> None:
             ax.set_yticks([])
 
     fig.suptitle(
-        "Chẩn đoán BatchNorm của HiFaceGAN trên val256_medium (KHÔNG thay số liệu test B4): Per-image BN loại bỏ dịch sáng nền tối",
+        "Chẩn đoán BatchNorm của HiFaceGAN trên val256_medium (KHÔNG thay số liệu test cuối): Per-image BN loại bỏ dịch sáng nền tối",
         fontsize=11.5,
         fontweight="bold",
         y=0.98,

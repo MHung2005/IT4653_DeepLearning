@@ -4,8 +4,29 @@
 \section{Bảng đối chiếu mã nguồn, sửa đổi và checkpoint đã khóa}
 \label{app:models_ckpts}
 
-Bảng~\ref{tab:app_traceability} đối chiếu đầy đủ từng mô hình từ tên gọi trong báo cáo tới tên lớp trong mã nguồn, commit upstream gốc, sửa đổi áp dụng trong \texttt{deep\_learning\_face\_sr} và mã kiểm tra toàn vẹn SHA-256 của các tệp checkpoint \texttt{.pt} của các release checkpoint trong \texttt{checkpoints/manifest.json}.
+Bảng~\ref{tab:app_term_map} quy đổi các thuật ngữ tiếng Việt dùng xuyên suốt Chương 1--5 sang các mã định danh thư mục kết quả, tệp cấu hình và cờ dòng lệnh thực tế trong kho lưu trữ \texttt{deep\_learning\_face\_sr}. Bảng~\ref{tab:app_traceability} tiếp đó đối chiếu từng mô hình từ tên gọi trong báo cáo tới lớp Python trong \path{face_sr/} (tích hợp mã kiến trúc trong \path{face_sr/models/}), commit upstream gốc, sửa đổi áp dụng và mã SHA-256 của các tệp checkpoint \texttt{.pt} khai báo trong \path{checkpoints/manifest.json}.
 
+\begin{table}[htbp]
+\centering
+\setlength{\tabcolsep}{4pt}
+\caption[Quy đổi thuật ngữ báo cáo sang mã định danh trong kho lưu trữ]{Quy đổi thuật ngữ thực nghiệm dùng trong Chương 1--5 sang mã nhánh, tên pha, thư mục log và cờ dòng lệnh trong mã nguồn.}
+\label{tab:app_term_map}
+\small
+\begin{tabular}{@{}L{4.5cm}C{3.2cm}L{7.1cm}@{}}
+\toprule
+\textbf{Thuật ngữ trong báo cáo} & \textbf{Mã định danh nội bộ} & \textbf{Thư mục kết quả / Cờ dòng lệnh tương ứng} \\
+\midrule
+Nhánh suy giảm Bicubic sạch & \texttt{Track A} / \texttt{track\_a} & \path{results/final_test_2824_v1/}, \texttt{demo/app.py -{}-track track\_a} \\
+Nhánh suy giảm tổng hợp (5 chặng) & \texttt{Track B} / \texttt{track\_b}, \texttt{track\_b\_v1} & \path{face_sr/degradation.py}, \texttt{demo/app.py -{}-track track\_b} \\
+Hiệu chỉnh VGG-19 \& chạy thử VRAM & \texttt{B1} (\texttt{B1.1}, \texttt{B1.2}) & \path{results/track_b_b1_v1/} \\
+Đánh giá zero-shot trước fine-tune & \texttt{B2} & \path{results/track_b_b2_v1/} \\
+Giai đoạn fine-tune 25.000 bước & \texttt{B3} & \path{results/track_b_b3_v1/} \\
+Kiểm định cuối trên suy giảm tổng hợp & \texttt{B4} & \path{results/track_b_b4_v1/} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
 \begin{table}[htbp]
 \centering
 \setlength{\tabcolsep}{3.5pt}
@@ -14,7 +35,7 @@ Bảng~\ref{tab:app_traceability} đối chiếu đầy đủ từng mô hình t
 \scriptsize
 \begin{tabular}{@{}L{2.1cm}L{2.5cm}L{3.1cm}L{3.2cm}L{3.3cm}@{}}
 \toprule
-\textbf{Tên báo cáo} & \textbf{Lớp / Module \& Upstream commit} & \textbf{Sửa đổi cốt lõi so với bản gốc} & \textbf{Checkpoint Track A (step / SHA-256)} & \textbf{Checkpoint Track B B3 (step / SHA-256)} \\
+\textbf{Tên báo cáo} & \textbf{Lớp / Module \& Upstream commit} & \textbf{Sửa đổi cốt lõi so với bản gốc} & \textbf{Checkpoint Bicubic sạch (\texttt{track\_a}, SHA-256)} & \textbf{Checkpoint sau fine-tune (\texttt{track\_b}, SHA-256)} \\
 \midrule
 SPARNet-x4 & \texttt{SPARNet} (\path{face_sr/sparnet.py}) \texttt{b1a09862} & Đổi \texttt{in\_size=128}, \texttt{out\_size=512}; \texttt{min\_ch=32}, \texttt{max\_ch=128}, \texttt{res\_depth=10}; không dùng Discriminator / EMA. & \path{sparnet_25k.pt} (step $25.000$, raw): \texttt{8f991195...c87a} & \path{sparnet_best.pt} (step $21.000$, raw): \texttt{78186797...95e07} \\
 \midrule
@@ -29,8 +50,8 @@ PSFRGAN-x4 (Stage 2 + Tổng) & \texttt{PSFRGANX4} (\path{face_sr/psfrgan.py}) \
 
 \paragraph{Nguồn dữ liệu định lượng đối chứng:}
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Track A:} \path{results/final_test_2824_v1/comparison_test2824.json}, \path{test_run_info.json}, các tệp \path{*_test2824.csv} và \path{results/psfrgan_gate_v1/fpn_val256.json}.
-  \item \textbf{Track B B1--B4:} \path{results/track_b_b1_v1/reports_b1_1/b1_1_calibration_report.json}, \path{reports_b1_2/b1_2_probe_report.json}, \path{results/track_b_b2_v1/reports/b2_zero_shot_report.json}, \path{results/track_b_b3_v1/{sparnet,hifacegan,psfrgan}/val_step_*.json}, \path{results/track_b_b3_v1/reports/b4_preflight_cost_audit.json} và \path{results/track_b_b4_v1/reports/b4_final_test_report.json} kèm 12 tệp CSV chi tiết từng ảnh.
+  \item \textbf{Nhánh Bicubic sạch (\texttt{track\_a}):} \path{results/final_test_2824_v1/comparison_test2824.json}, \path{test_run_info.json}, các tệp \path{*_test2824.csv} và \path{results/psfrgan_gate_v1/fpn_val256.json}.
+  \item \textbf{Nhánh suy giảm tổng hợp (\texttt{track\_b}, mã pha B1--B4):} \path{results/track_b_b1_v1/reports_b1_1/b1_1_calibration_report.json}, \path{reports_b1_2/b1_2_probe_report.json}, \path{results/track_b_b2_v1/reports/b2_zero_shot_report.json}, \path{results/track_b_b3_v1/{sparnet,hifacegan,psfrgan}/val_step_*.json}, \path{results/track_b_b3_v1/reports/b4_preflight_cost_audit.json} và \path{results/track_b_b4_v1/reports/b4_final_test_report.json} kèm 12 tệp CSV chi tiết từng ảnh.
   \item \textbf{Chẩn đoán BatchNorm:} \path{results/track_b_hifacegan_bn_modes_v1/hifacegan_bn_modes_report.json} và \path{results/track_b_hifacegan_bn_diag_v1/hifacegan_bn_diag_report.json}.
 \end{itemize}
 
@@ -50,9 +71,9 @@ PSFRGAN-x4 (Stage 2 + Tổng) & \texttt{PSFRGANX4} (\path{face_sr/psfrgan.py}) \
 Tách tuyệt đối theo danh tính người (\emph{identity-disjoint}) giữa train/val/test & Chưa xác minh được & Dữ liệu tách theo mã ảnh \texttt{CelebAMask-HQ} (\texttt{24.183 / 2.993 / 2.824}); không kiểm tra trùng danh tính cùng người giữa các split. \\
 Độ đo định lượng trên cặp LR--HR chụp bằng hai camera/tiêu cự thật & Chưa đo & Dự án không thu thập cặp LR--HR song song ngoài đời; ảnh LR thật trong Demo chỉ đánh giá trực quan. \\
 Đánh giá định lượng ngoài CelebAMask-HQ (FFHQ, WIDER FACE, ảnh đa góc) & Chưa đo & Mã chuẩn bị FFHQ có sẵn nhưng $0$ ảnh FFHQ được dùng ở mọi bước huấn luyện/kiểm định. \\
-\texttt{Per-image BN} của HiFaceGAN trên tập \texttt{test\_*} ($2.824\times 3$) & Chưa đo (cố ý) & Chỉ đo trên \texttt{val256} ($768$ mẫu: $26{,}3045$ dB) để không sửa hay đánh giá lại hậu nghiệm tập test B4. \\
-Điểm validation \texttt{val\_step\_007000} của PSFRGAN trong B3 & Khuyết bản ghi & Container Modal khởi động lại đúng bước $7.000$ rồi resume tự động từ bước $7.001$; ảnh hưởng không đáng kể tới bước tối ưu $21.000$. \\
-So sánh tốc độ B4 giữa HiFaceGAN ($79$ ms) và SPARNet/PSFRGAN ($73$--$85$ ms) & Không so trực tiếp & HiFaceGAN B3/B4 chạy trên \textbf{NVIDIA L4} do cần VRAM lớn ($13{,}65$ GB khi train); các mô hình còn lại chạy trên \textbf{Tesla T4}. \\
+\texttt{Per-image BN} của HiFaceGAN trên tập \texttt{test\_*} ($2.824\times 3$) & Chưa đo (cố ý) & Chỉ đo trên \texttt{val256} ($768$ mẫu: $26{,}3045$ dB) để không sửa hay đánh giá lại hậu nghiệm tập kiểm định cuối (\texttt{B4}). \\
+Điểm validation \texttt{val\_step\_007000} của PSFRGAN khi fine-tune & Khuyết bản ghi & Container Modal khởi động lại đúng bước $7.000$ rồi resume tự động từ bước $7.001$; ảnh hưởng không đáng kể tới bước tối ưu $21.000$. \\
+So sánh tốc độ kiểm định (\texttt{B4}) giữa HiFaceGAN ($79$ ms) và SPARNet/PSFRGAN ($73$--$85$ ms) & Không so trực tiếp & HiFaceGAN (giai đoạn \texttt{B3/B4}) chạy trên \textbf{NVIDIA L4} do cần VRAM lớn ($13{,}65$ GB khi train); các mô hình còn lại chạy trên \textbf{Tesla T4}. \\
 Thử nghiệm webcam phần cứng \& OS clipboard trực tiếp trên GUI desktop & Chưa thử trực tiếp & Đã kiểm tra DOM, nút nguồn, hàm crop/resize giả lập khung webcam $640\times 480$ và Chrome CDP upload/suy luận thật. \\
 \bottomrule
 \end{tabular}
@@ -70,14 +91,14 @@ PY=/home/hunganh/miniconda3/envs/test_env/bin/python
 # 1. Chay toan bo 70 unit test (bao gom ca test_demo.py)
 $PY -m unittest discover -s tests -v
 
-# 2. Kiem chung Demo khong giao dien bang checkpoint that Track B (CUDA/CPU) va Track A
+# 2. Kiem chung Demo khong giao dien bang checkpoint that (track_b va track_a)
 $PY demo/app.py --track track_b --device cuda --headless-verify
 $PY demo/app.py --track track_a --device cuda --headless-verify
 
 # 3. Khoi chay giao dien web Gradio cuc bo tai http://127.0.0.1:7860
 $PY demo/app.py --track track_b --device cuda --port 7860
 
-# 4. Tao lai toan bo hinh ve bao cao va kiem khop < 0.05 dB voi CSV B4
+# 4. Tao lai toan bo hinh ve bao cao va kiem khop < 0.05 dB voi CSV kiem dinh cuoi
 $PY reports/build_report_figures.py
 
 # 5. Bien dich bao cao PDF LaTeX (3 luot de khop muc luc va tham chieu cheo)

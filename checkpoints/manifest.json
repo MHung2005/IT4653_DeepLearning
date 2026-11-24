@@ -2,9 +2,9 @@
   "schema_version": 1,
   "release": {
     "tag": "checkpoints-v1",
-    "github_base_url": "https://github.com/<owner>/<repo>/releases/download/checkpoints-v1",
-    "huggingface_url_template": "https://huggingface.co/<owner>/face-sr-checkpoints/resolve/main/{path}",
-    "notes": "Full training checkpoints are ~3.6 GB; .pt files are not stored in Git."
+    "github_base_url": null,
+    "huggingface_url_template": null,
+    "notes": "The seven required checkpoints are distributed separately. See checkpoints/README.md."
   },
   "totals": {
     "required_bytes": 3670176942,

@@ -4,22 +4,23 @@ Project thực nghiệm **ảnh mặt đã căn chỉnh, LR 128×128 → HR 512�
 
 ## Tái lập nhanh
 
+Chạy từ thư mục gốc sau khi clone repo.
+
 ```bash
-git clone <repo-url> && cd deep_learning_face_sr
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-lock.txt
-python -m tools.fetch_checkpoints --base-url https://github.com/<owner>/<repo>/releases/download/checkpoints-v1
 python -m pytest -q tests
 ```
 
 - Dữ liệu: [`docs/DATA.md`](docs/DATA.md); phần ảnh CelebAMask-HQ phải tải riêng theo license tác giả, không đóng gói trong repo.
-- Checkpoint/kết quả tái lập: [`checkpoints/README.md`](checkpoints/README.md), [`results/`](results/), [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md).
+- Trọng số để chạy demo hoặc đánh giá có hướng dẫn riêng. [Cách lấy và xác minh checkpoint](checkpoints/README.md)
+- Có thể tái đo các chỉ số trên máy có GPU. [Hướng dẫn tái lập](docs/REPRODUCIBILITY.md) · [Kết quả tham chiếu](results/)
 
 ## Thí nghiệm và kết quả
 
 **Track A — ảnh LR tạo bằng Bicubic, ý kiến tái lập từ bộ checkpoint `runs/checkpoints/track_a/` và `results/final_test_2824_v1/`**
 
-| Phương pháp trên tập test suy giảm (trung bình ba mức) | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
+| Phương pháp trên tập test Bicubic | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
 | --- | ---: | ---: | ---: |
 | Bicubic | 30.98 | 0.8461 | 0.2863 |
 | SPARNet-x4 | 29.92 | 0.8220 | 0.2532 |
@@ -75,21 +76,16 @@ Nếu người dùng quen data nằm ở đường dẫn khác, dùng `--source-
 
 ## Checkpoint
 
-Checkpoint ý kiến tái lập có các file trong [`checkpoints/README.md`](checkpoints/README.md). Mặc định tải với:
+Đặt checkpoint theo cấu trúc trong [hướng dẫn checkpoint](checkpoints/README.md). Nếu bạn đã tải bảy tệp về một thư mục, nhập chúng vào `runs/checkpoints/` rồi kiểm tra checksum.
 
 ```bash
-python -m tools.fetch_checkpoints --base-url https://github.com/<owner>/<repo>/releases/download/checkpoints-v1
+python -m tools.fetch_checkpoints --source-dir "/duong-dan/thu-muc-checkpoint"
 python -m tools.fetch_checkpoints --verify-only
 ```
 
-Nếu dùng Hugging Face hoặc đã tự train:
-
-```bash
-python -m tools.fetch_checkpoints --url-template \
-  "https://huggingface.co/<owner>/face-sr-checkpoints/resolve/main/{path}"
-```
-
 ## Chạy đánh giá
+
+Ví dụ sau đánh giá SPARNet trên tập Bicubic của Track A.
 
 ```bash
 python -m tools.evaluate --pairs data/benchmarks/celebahq_test_2824_pairs \
@@ -97,7 +93,7 @@ python -m tools.evaluate --pairs data/benchmarks/celebahq_test_2824_pairs \
   --output runs/reproduce/sparnet_test2824.csv --lpips --workers 4
 ```
 
-`method` thay đổi theo `bicubic`, `sparnet`, `hifacegan`, `psfrgan`; ở Track A cần `--fpn-checkpoint` nếu chỉ đưa generator PSFRGAN.
+Để đánh giá Track B, tạo ba bộ `test_mild`, `test_medium` và `test_severe` rồi chạy cả bốn phương pháp trên mỗi mức. [Lệnh tạo bộ test, đánh giá và tính trung bình ba mức](docs/REPRODUCIBILITY.md#track-b-on-the-three-degraded-test-sets)
 
 ## Chạy thí nghiệm suy giảng tổng hợp trên Modal
 

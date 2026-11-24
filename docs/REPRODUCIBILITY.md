@@ -1,15 +1,13 @@
 # Reproducing the official results
 
-This is the shortest path to recreate the public result snapshots: download the released checkpoints, rebuild the Track A test pairs, and evaluate the frozen 2,824-image test set.  Full Track B reproduction is described at the end.
+Use the official checkpoints and frozen test IDs to reproduce the Track A and Track B metrics locally. The Modal training and evaluation runners are described in section 6.
 
 ```bash
-git clone <repo-url>
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-lock.txt
-python -m tools.fetch_checkpoints --base-url https://github.com/<owner>/<repo>/releases/download/checkpoints-v1
 ```
 
-All paths below are relative to the repository root.
+Run the commands from the repository root after cloning. Follow the [checkpoint guide](../checkpoints/README.md) to obtain the weights, then run `python -m tools.fetch_checkpoints --verify-only`.
 
 ## 1. Get and verify data
 
@@ -36,7 +34,7 @@ python -m tools.build_pairs \
 
 ## 2. Quick evaluation path
 
-For Track A, evaluate the released Track A checkpoints on the official 2,824-image test benchmark:
+For Track A, evaluate the official Track A checkpoints on the 2,824-image Bicubic test benchmark.
 
 ```bash
 for pair in \
@@ -65,23 +63,61 @@ Expected Track A macro mean on the official 2,824 test set:
 | HiFaceGAN-x4 | 19.80 | 0.7420 | 0.3223 |
 | PSFRGAN-x4 | 32.66 | 0.8780 | 0.1885 |
 
-For a quick Track B evaluation, evaluate the released Track B checkpoints on the same official test benchmark:
+### Track B on the three degraded test sets
+
+Build the degraded benchmarks with `tools.build_track_b_pairs`. The `test_mild`, `test_medium` and `test_severe` directories contain different LR inputs for the same 2,824 HR IDs. Use the pinned dependencies from `requirements-lock.txt`.
 
 ```bash
-for pair in \
-  "sparnet runs/checkpoints/track_b/sparnet_best.pt" \
-  "psfrgan runs/checkpoints/track_b/psfrgan_best.pt" \
-  "hifacegan runs/checkpoints/track_b/hifacegan_best.pt"
-do
-  method=$1; ckpt=$2
-  python -m tools.evaluate \
-    --pairs data/benchmarks/celebahq_test_2824_pairs --split test \
-    --method "$method" --checkpoint "$ckpt" --lpips --workers 4 \
-    --output "runs/reproduce_track_b/${method}.csv"
-done
+python -m tools.build_track_b_pairs --output-root data/track_b_b1_benchmarks --workers 4
+python -m tools.build_track_b_pairs --output-root data/track_b_b1_benchmarks --workers 4 --verify-only
 ```
 
-Expected Track B macro mean on the official 2,824 test set:
+Run the four methods on each tier. The Bicubic baseline upsamples the degraded LR inputs from the same tier.
+
+```bash
+(
+  set -e
+  for tier in mild medium severe; do
+    for method in bicubic sparnet hifacegan psfrgan; do
+      set --
+      if [ "$method" != bicubic ]; then
+        set -- --checkpoint "runs/checkpoints/track_b/${method}_best.pt"
+      fi
+      python -m tools.evaluate \
+        --pairs "data/track_b_b1_benchmarks/test_${tier}" --split test \
+        --method "$method" --lpips --lpips-net alex --workers 4 \
+        --output "runs/reproduce_track_b/${tier}/${method}.csv" "$@"
+    done
+  done
+)
+```
+
+For each method, average each metric across the three per-tier JSON summaries with equal weight. Each summary must cover 2,824 images.
+
+```bash
+python - <<'PY'
+import json
+from pathlib import Path
+from statistics import mean
+
+root = Path("runs/reproduce_track_b")
+print("Method         PSNR     SSIM    LPIPS")
+for method in ("bicubic", "sparnet", "hifacegan", "psfrgan"):
+    reports = [
+        json.loads((root / tier / f"{method}.json").read_text(encoding="utf-8"))
+        for tier in ("mild", "medium", "severe")
+    ]
+    if any(report["count"] != 2824 for report in reports):
+        raise ValueError(f"{method}: expected 2,824 images in each test tier")
+    psnr, ssim, lpips = (
+        mean(report[key] for report in reports)
+        for key in ("psnr_rgb_mean", "ssim_rgb_mean", "lpips_mean")
+    )
+    print(f"{method:10} {psnr:8.2f} {ssim:8.4f} {lpips:8.4f}")
+PY
+```
+
+Expected Track B macro means across the three tiers:
 
 | Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
 | --- | ---: | ---: | ---: |
@@ -90,7 +126,7 @@ Expected Track B macro mean on the official 2,824 test set:
 | HiFaceGAN-x4 | 19.47 | 0.6724 | 0.4447 |
 | PSFRGAN-x4 | 29.01 | 0.7872 | 0.2942 |
 
-These are the same numbers published in `results/final_test_2824_v1/comparison_test2824.json` and `results/track_b_b4_v1/reports/b4_final_test_report.json`.  Outputs should match within small floating-point tolerance; exact bitwise reproduction also requires the locked CPU/CUDA stack and GPU.
+The reference metrics are recorded in [Track A results](../results/final_test_2824_v1/comparison_test2824.json) and the [Track B final report](../results/track_b_b4_v1/reports/b4_final_test_report.json). Local runs can differ slightly due to floating-point arithmetic. Timing and VRAM depend on the machine. The Modal path runs the original B4 preflight and writes its audit report.
 
 ## 3. Smoke checks
 
@@ -168,6 +204,7 @@ The reference Track B path is Modal.  After building Track B benchmarks:
 ```bash
 # Prepare degraded benchmarks and do a short probe.
 modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_1
+modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_2
 
 # Zero-shot validation, then fine-tune, then final evaluation.
 modal run -m cloud.validate_before_finetuning::app.main
@@ -193,11 +230,11 @@ Use the same command with `--architecture hifacegan --checkpoint runs/checkpoint
 
 B1 calibration/probe and B2 are referenced by the Modal runner and tools; use `--help` or `docs/EXPERIMENT_PROTOCOL.md` for exact phase commands.  Result snapshots for the official run are in `results/`.
 
-## 7. Verify releases
+## 7. Verify checkpoints
 
 ```bash
 python -m tools.fetch_checkpoints --verify-only
-python -m tools.fetch_checkpoints --files track_a/sparnet_25k.pt track_b/psfrgan_best.pt
+python -m tools.fetch_checkpoints --verify-only --files track_a/sparnet_25k.pt track_b/psfrgan_best.pt
 sha256sum data/manifest.csv                         # 1b3c0a29...
 sha256sum runs/checkpoints/track_a/sparnet_25k.pt   # from checkpoints/manifest.json
 ```

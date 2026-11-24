@@ -1,8 +1,8 @@
 # Checkpoints
 
-Release assets for the official Track A and Track B results in [`results/`](../results/).
+These checkpoint files correspond to the official Track A and Track B results in [`results/`](../results/).
 
-They are **not committed to Git** (~3.42 GiB required, plus 958 MB optional diagnostic). Upload them to GitHub or Hugging Face, then fetch and verify them.
+The seven required files total about 3.42 GiB. The optional BatchNorm diagnostic is about 0.89 GiB. The manifest currently has no download URL. Use the local import commands below when you have the files.
 
 | File | Track | Step | Role | SHA-256 |
 | --- | --- | ---: | --- | --- |
@@ -17,44 +17,14 @@ They are **not committed to Git** (~3.42 GiB required, plus 958 MB optional diag
 
 `checkpoints/manifest.json` is the machine-readable source of truth: expected size, SHA-256, model args, role, and expected outputs.
 
-## GitHub Release
+## Import and verify local files
+
+Put the downloaded files in a folder. A flat folder with the asset filenames works, as does a folder containing the `track_a/` and `track_b/` layout from the table. Replace `/path/to/checkpoints` with the folder you downloaded to.
 
 ```bash
-gh release create checkpoints-v1 \
-  runs/checkpoints/track_a/sparnet_25k.pt#sparnet_25k.pt \
-  runs/checkpoints/track_a/hifacegan_10k.pt#hifacegan_10k.pt \
-  runs/checkpoints/track_a/psfrgan_10k.pt#psfrgan_10k.pt \
-  runs/checkpoints/track_a/psfr_fpn_10k.pt#psfr_fpn_10k.pt \
-  runs/checkpoints/track_b/sparnet_best.pt#sparnet_best.pt \
-  runs/checkpoints/track_b/hifacegan_best.pt#hifacegan_best.pt \
-  runs/checkpoints/track_b/psfrgan_best.pt#psfrgan_best.pt \
-  --title "Checkpoints v1"
-```
+python -m tools.fetch_checkpoints --source-dir "/path/to/checkpoints"
 
-Then point the manifest or download command at the repository:
-
-```bash
-python -m tools.fetch_checkpoints --base-url \
-  https://github.com/<owner>/<repo>/releases/download/checkpoints-v1
-```
-
-Also fill `release.github_base_url` in `checkpoints/manifest.json` so the command works without options.
-
-## Hugging Face
-
-```bash
-huggingface-cli upload <owner>/face-sr-checkpoints runs/checkpoints --repo-type model
-python -m tools.fetch_checkpoints --url-template \
-  "https://huggingface.co/<owner>/face-sr-checkpoints/resolve/main/{path}"
-```
-
-## Fetch and verify
-
-```bash
-# Download from the source configured above.
-python -m tools.fetch_checkpoints --base-url ...
-
-# Check everything already present.
+# Check the seven required files in runs/checkpoints/.
 python -m tools.fetch_checkpoints --verify-only
 
 # Check only selected files.
@@ -62,5 +32,9 @@ python -m tools.fetch_checkpoints --files track_b/psfrgan_best.pt
 ```
 
 Verification is byte-exact: expected size plus SHA-256 from `checkpoints/manifest.json`.
+
+## GitHub Release
+
+Publish the seven required files as assets of the `checkpoints-v1` release using the exact `asset` filenames in the manifest. For direct downloads, pass the real release download base as `--base-url "$CHECKPOINT_RELEASE_URL"`. Once verified, record it in `release.github_base_url` so `python -m tools.fetch_checkpoints` can download by default. For a private release, team members can sign in to GitHub, download the assets, and import the files using `--source-dir`.
 
 Expected result snapshots are in [`results/`](../results/): Track A final test [`results/final_test_2824_v1/comparison_test2824.json`](../results/final_test_2824_v1/comparison_test2824.json) and Track B final report [`results/track_b_b4_v1/reports/b4_final_test_report.json`](../results/track_b_b4_v1/reports/b4_final_test_report.json).

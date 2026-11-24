@@ -3,7 +3,7 @@
 
 Mọi bảng số liệu dưới đây được trích xuất đối chứng trực tiếp từ các tệp JSON/CSV gốc đã khóa của dự án (\path{comparison_test2824.json}, \path{test_run_info.json}, \path{b2_zero_shot_report.json}, \path{val_step_*.json}, \path{b4_final_test_report.json}, \path{hifacegan_bn_modes_report.json} và \path{hifacegan_bn_diag_report.json}).
 
-\section{Kết quả nhánh Track A (Suy giảm Bicubic sạch)}
+\section{Kết quả nhánh suy giảm Bicubic sạch}
 \label{sec:track_a_results}
 
 \subsection{Diễn biến trên \texttt{val256} và kết quả định lượng trên tập \texttt{test} ($n = 2.824$)}
@@ -14,7 +14,7 @@ Bảng~\ref{tab:ch4_track_a_test} tổng hợp kết quả kiểm định cuối
 \begin{table}[htbp]
 \centering
 \setlength{\tabcolsep}{3.5pt}
-\caption[Kết quả Track A trên tập \texttt{test} sạch ($n = 2.824$, Tesla T4)]{Kết quả Track A trên tập \texttt{test} sạch (\texttt{CelebAMask-HQ}, $n = 2.824$, LR tạo bằng Bicubic $512\rightarrow 128$, tất cả mô hình đo trên GPU Tesla T4, trọng số \emph{raw}). Khoảng tin cậy ghép cặp bootstrap $95\%$ (\texttt{repeats=2000, seed=42}) ghi ngay dưới $\Delta$ so với Bicubic.}
+\caption[Kết quả nhánh Bicubic sạch trên tập \texttt{test} ($n = 2.824$, Tesla T4)]{Kết quả nhánh suy giảm Bicubic sạch trên tập \texttt{test} (\texttt{CelebAMask-HQ}, $n = 2.824$, LR tạo bằng Bicubic $512\rightarrow 128$, tất cả mô hình đo trên GPU Tesla T4, trọng số \emph{raw}). Khoảng tin cậy ghép cặp bootstrap $95\%$ (\texttt{repeats=2000, seed=42}) ghi ngay dưới $\Delta$ so với Bicubic.}
 \label{tab:ch4_track_a_test}
 \scriptsize
 \begin{tabular}{@{}L{2.5cm}C{2.1cm}C{2.0cm}C{2.1cm}C{1.6cm}C{1.5cm}L{2.4cm}@{}}
@@ -32,7 +32,7 @@ HiFaceGAN-x4 (step $10$k) & $19{,}7968$ ($\Delta=-11{,}1865$) {\scriptsize $[-11
 \end{tabular}
 \end{table}
 
-\paragraph{Phân tích nghịch lý xếp hạng ở Track A:}
+\paragraph{Phân tích nghịch lý xếp hạng trên nhánh Bicubic sạch:}
 (1) \textbf{PSFRGAN-x4} vượt Bicubic trên $100\%$ mẫu test ở cả PSNR lẫn LPIPS và $99{,}5\%$ ở SSIM nhờ kết hợp $L_1$ điểm ảnh với mặt nạ phân vùng $19$ lớp ổn định từ \texttt{ParseNet} (đạt \texttt{pixel\_acc = 0,8339, mIoU = 0,4921} trên \texttt{val256} sạch; riêng lớp \texttt{16 neck\_l} hiếm có IoU $0{,}0$).
 (2) \textbf{SPARNet-x4} thua Bicubic về mặt PSNR ($-1{,}0682$ dB, chỉ thắng ở $3{,}8\%$ ảnh) nhưng lại \textbf{thắng Bicubic về LPIPS trên $92{,}4\%$ số ảnh} ($0{,}2532$ so với $0{,}2863$). Quan sát Hình~\ref{fig:ch4_track_a_visual} cho thấy SPARNet làm nét rõ đường kẻ mi mắt, lông mi và chữ nền trên ảnh \texttt{9658} (LPIPS cải thiện từ $0{,}433 \rightarrow 0{,}363$) dù dịch nhẹ biên độ cạnh làm tăng sai số pixel trên vùng má trơn của ảnh \texttt{12754} (nơi Bicubic đạt tới $35{,}32$ dB còn SPARNet giảm cả PSNR $32{,}34$ dB lẫn LPIPS $0{,}273$). Đây là minh chứng trực tiếp cho \emph{Perception--Distortion Trade-off} đã nêu ở Chương~\ref{ch:overview}.
 (3) \textbf{HiFaceGAN-x4} sụt tới $-11{,}19$ dB do hiện tượng tẩy sáng/lệch phân bố màu toàn cục thể hiện rất rõ ở nền tối của ảnh \texttt{1816} trong Hình~\ref{fig:ch4_track_a_visual}, nguyên nhân được mổ xẻ ở Mục~\ref{sec:bn_diagnostic}.
@@ -40,43 +40,43 @@ HiFaceGAN-x4 (step $10$k) & $19{,}7968$ ($\Delta=-11{,}1865$) {\scriptsize $[-11
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.90\textwidth]{ch4_track_a_visual_zoom.png}
-  \caption[So sánh trực quan Track A kèm vùng zoom mắt (\texttt{1816}, \texttt{9658}, \texttt{12754})]{So sánh trực quan Track A (\texttt{test} sạch) kèm vùng zoom mắt trên ba ca đại diện: \texttt{1816} (kính mắt và nền tối cho thấy HiFaceGAN làm bệch sáng nền), \texttt{9658} (SPARNet khôi phục đường mắt/chữ nét hơn Bicubic dù PSNR thấp hơn nhẹ) và \texttt{12754} (ca mịn cực thuận lợi cho Bicubic $35{,}32$ dB).}
+  \caption[So sánh trực quan nhánh Bicubic sạch kèm vùng zoom mắt (\texttt{1816}, \texttt{9658}, \texttt{12754})]{So sánh trực quan nhánh suy giảm Bicubic sạch (\texttt{test} sạch) kèm vùng zoom mắt trên ba ca đại diện: \texttt{1816} (kính mắt và nền tối cho thấy HiFaceGAN làm bệch sáng nền), \texttt{9658} (SPARNet khôi phục đường mắt/chữ nét hơn Bicubic dù PSNR thấp hơn nhẹ) và \texttt{12754} (ca mịn cực thuận lợi cho Bicubic $35{,}32$ dB).}
   \label{fig:ch4_track_a_visual}
 \end{figure}
 
-\section{Kết quả nhánh Track B: Pha B1, B2 và Quỹ đạo hội tụ B3}
+\section{Kết quả nhánh suy giảm tổng hợp: Trước và trong khi fine-tune}
 \label{sec:track_b_progress}
 
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Độ bền của \texttt{ParseNet} ở B1 dưới suy giảm thực tế:} Kiểm tra trên \texttt{val256} chỉ ra hiệu năng phân vùng của \texttt{ParseNet} (huấn luyện chỉ trên Bicubic sạch) giảm đều khi mức suy giảm tăng dần: \texttt{mIoU / pixel\_acc} đạt $0{,}4921 / 0{,}8339$ ở ảnh sạch $\rightarrow 0{,}4698 / 0{,}8181$ ở \emph{mild} $\rightarrow 0{,}4053 / 0{,}7718$ ở \emph{medium} $\rightarrow 0{,}2709 / 0{,}6565$ ở \emph{severe}. Điều này giải thích tại sao dù không retrain \texttt{ParseNet} ở B3, \texttt{PSFRGenerator} vẫn cần học thích nghi với mặt nạ phân vùng bị nhiễu nhẹ ở đầu vào.
-  \item \textbf{Hiệu năng Zero-shot (B2) trên \texttt{val256} ($768$ mẫu):} Khi mang thẳng các checkpoint Track A sang đánh giá trên chuỗi suy giảm tổng hợp \texttt{track\_b\_v1} mà chưa tinh chỉnh (bước $0$), chất lượng sụt giảm rõ rệt so với Track A: Macro \texttt{LPIPS / PSNR / SSIM} của \textbf{PSFRGAN} tụt xuống $0{,}4200 / 27{,}9061 / 0{,}7430$; \textbf{SPARNet} đạt $0{,}4209 / 27{,}2098 / 0{,}7443$; \textbf{Bicubic} đạt $0{,}4855 / 27{,}7700 / 0{,}7499$; và \textbf{HiFaceGAN} là $0{,}5127 / 19{,}0599 / 0{,}6575$. Đặc biệt trên \texttt{val256}, cả SPARNet lẫn PSFRGAN trước fine-tune đều cho SSIM thấp hơn Bicubic do hiện tượng khuếch đại nhiễu Gaussian/JPEG.
+  \item \textbf{Độ bền của \texttt{ParseNet} trước fine-tune dưới suy giảm tổng hợp:} Kiểm tra trên \texttt{val256} chỉ ra hiệu năng phân vùng của \texttt{ParseNet} (huấn luyện chỉ trên Bicubic sạch) giảm đều khi mức suy giảm tăng dần: \texttt{mIoU / pixel\_acc} đạt $0{,}4921 / 0{,}8339$ ở ảnh sạch $\rightarrow 0{,}4698 / 0{,}8181$ ở \emph{mild} $\rightarrow 0{,}4053 / 0{,}7718$ ở \emph{medium} $\rightarrow 0{,}2709 / 0{,}6565$ ở \emph{severe}. Điều này giải thích tại sao dù không huấn luyện lại \texttt{ParseNet} trong giai đoạn fine-tune, \texttt{PSFRGenerator} vẫn cần học thích nghi với mặt nạ phân vùng bị nhiễu nhẹ ở đầu vào.
+  \item \textbf{Hiệu năng zero-shot trước fine-tune trên \texttt{val256} ($768$ mẫu):} Khi mang thẳng các checkpoint nhánh Bicubic sạch sang đánh giá trên chuỗi suy giảm tổng hợp 5 chặng mà chưa tinh chỉnh (bước $0$), chất lượng sụt giảm rõ rệt so với dữ liệu Bicubic sạch: Macro \texttt{LPIPS / PSNR / SSIM} của \textbf{PSFRGAN} tụt xuống $0{,}4200 / 27{,}9061 / 0{,}7430$; \textbf{SPARNet} đạt $0{,}4209 / 27{,}2098 / 0{,}7443$; \textbf{Bicubic} đạt $0{,}4855 / 27{,}7700 / 0{,}7499$; và \textbf{HiFaceGAN} là $0{,}5127 / 19{,}0599 / 0{,}6575$. Đặc biệt trên \texttt{val256}, cả SPARNet lẫn PSFRGAN trước fine-tune đều cho SSIM thấp hơn Bicubic do hiện tượng khuếch đại nhiễu Gaussian/JPEG.
 \end{itemize}
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{ch4_b3_trajectories.png}
-  \caption[Quỹ đạo hội tụ B3 trên \texttt{val256} từ bước $0$ tới $25.000$]{Quỹ đạo hội tụ B3 trên tập \texttt{val256} từ bước $0$ (zero-shot B2) tới bước $25.000$. Dấu sao đánh dấu checkpoint tối ưu LPIPS được chọn cho đánh giá cuối B4 (\textbf{PSFRGAN} bước $21.000$: LPIPS $0{,}2921$; \textbf{SPARNet} bước $21.000$: LPIPS $0{,}3488$; \textbf{HiFaceGAN} bước $25.000$: LPIPS $0{,}4483$). Ghi chú: bản ghi \texttt{val\_step\_007000} của PSFRGAN bị khuyết do container khởi động lại trước kỳ validate.}
+  \caption[Quỹ đạo hội tụ fine-tune trên \texttt{val256} từ bước $0$ tới $25.000$]{Quỹ đạo hội tụ của giai đoạn fine-tune trên tập \texttt{val256} từ bước $0$ (zero-shot trước fine-tune) tới bước $25.000$. Dấu sao đánh dấu checkpoint tối ưu LPIPS được chọn cho đánh giá kiểm định cuối (\textbf{PSFRGAN} bước $21.000$: LPIPS $0{,}2921$; \textbf{SPARNet} bước $21.000$: LPIPS $0{,}3488$; \textbf{HiFaceGAN} bước $25.000$: LPIPS $0{,}4483$). Ghi chú: bản ghi \texttt{val\_step\_007000} của PSFRGAN bị khuyết do container khởi động lại trước kỳ validate.}
   \label{fig:ch4_b3_trajectories}
 \end{figure}
 
-Hình~\ref{fig:ch4_b3_trajectories} cho thấy rõ hiệu quả của pha fine-tune \textbf{B3} dùng $\mathcal{L}_1 + \lambda_{\text{pcp}}\mathcal{L}_{\text{VGG19}}$: chỉ sau $1.000$ bước đầu tiên, LPIPS của PSFRGAN và SPARNet rơi nhanh hơn một nấc (PSFRGAN $0{,}4200 \rightarrow 0{,}363$, SPARNet $0{,}4209 \rightarrow 0{,}384$), rồi tiếp tục cải thiện vững chắc cả ba chỉ số LPIPS, PSNR và SSIM trước khi bão hòa quanh bước $20.000$--$21.000$. Riêng HiFaceGAN chỉ cải thiện LPIPS từ $0{,}5127 \rightarrow 0{,}4483$ (cao nhất trong các mốc kiểm tra lại rơi đúng bước cuối $25.000$) nhưng PSNR và SSIM dao động quanh mức thấp $19{,}0$--$19{,}5$ dB và $0{,}66$--$0{,}68$ suốt cả $25.000$ bước, báo hiệu lực cản cấu trúc đến từ BatchNorm chứ không phải do thiếu bước học.
+Hình~\ref{fig:ch4_b3_trajectories} cho thấy rõ hiệu quả của giai đoạn fine-tune dùng $\mathcal{L}_1 + \lambda_{\text{pcp}}\mathcal{L}_{\text{VGG19}}$: chỉ sau $1.000$ bước đầu tiên, LPIPS của PSFRGAN và SPARNet rơi nhanh hơn một nấc (PSFRGAN $0{,}4200 \rightarrow 0{,}363$, SPARNet $0{,}4209 \rightarrow 0{,}384$), rồi tiếp tục cải thiện vững chắc cả ba chỉ số LPIPS, PSNR và SSIM trước khi bão hòa quanh bước $20.000$--$21.000$. Riêng HiFaceGAN chỉ cải thiện LPIPS từ $0{,}5127 \rightarrow 0{,}4483$ (cao nhất trong các mốc kiểm tra lại rơi đúng bước cuối $25.000$) nhưng PSNR và SSIM dao động quanh mức thấp $19{,}0$--$19{,}5$ dB và $0{,}66$--$0{,}68$ suốt cả $25.000$ bước, báo hiệu lực cản cấu trúc đến từ BatchNorm chứ không phải do thiếu bước học.
 
-\section{Kết quả Kiểm định cuối Track B B4 ($8.472$ lượt đánh giá/mô hình)}
+\section{Kết quả kiểm định cuối trên tập test suy giảm tổng hợp ($8.472$ lượt/mô hình)}
 \label{sec:b4_results}
 
-Sau khi đóng băng bộ checkpoint tối ưu ở B3, pha \textbf{B4} chạy đánh giá đúng một lượt duy nhất trên $3$ mức độ của tập test $2.824$ ảnh (\texttt{test\_mild}, \texttt{test\_medium}, \texttt{test\_severe}; tổng cộng $8.472$ lượt suy luận/mô hình).
+Sau khi đóng băng bộ checkpoint tối ưu từ giai đoạn fine-tune, bước kiểm định cuối chạy đánh giá đúng một lượt duy nhất trên $3$ mức độ của tập test $2.824$ ảnh (\texttt{test\_mild}, \texttt{test\_medium}, \texttt{test\_severe}; tổng cộng $8.472$ lượt suy luận/mô hình).
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{ch4_b4_metrics_bars.png}
-  \caption[So sánh định lượng PSNR, SSIM và LPIPS trên tập test Track A và Track B B4]{So sánh định lượng ba chỉ số PSNR ($\uparrow$), SSIM ($\uparrow$) và LPIPS ($\downarrow$) trên tập test $2.824$ ảnh của Track A (\emph{Clean}) và Track B B4 (\emph{Mild, Medium, Severe, Macro}). Nhãn trên đầu mỗi cột được làm tròn từ số liệu gốc.}
+  \caption[So sánh định lượng PSNR, SSIM và LPIPS trên tập test hai nhánh thực nghiệm]{So sánh định lượng ba chỉ số PSNR ($\uparrow$), SSIM ($\uparrow$) và LPIPS ($\downarrow$) trên tập test $2.824$ ảnh của nhánh Bicubic sạch (\emph{Clean}) và nhánh suy giảm tổng hợp (\emph{Mild, Medium, Severe, Macro}). Nhãn trên đầu mỗi cột được làm tròn từ số liệu gốc.}
   \label{fig:ch4_b4_bars}
 \end{figure}
 
 \begin{table}[htbp]
 \centering
 \setlength{\tabcolsep}{3.5pt}
-\caption[Kết quả chính thức Track B B4 ($n=2.824 \times 3$ mức)]{Bảng tổng hợp định lượng chính thức trên tập test Track B B4 ($n = 2.824$ mỗi mức suy giảm, \texttt{Macro Mean} tính đều trên $8.472$ đánh giá mỗi mô hình) kèm chênh lệch $\Delta$ và khoảng tin cậy bootstrap $95\%$ (\texttt{repeats=2000, seed=42}) so với Bicubic $\times 4$.}
+\caption[Kết quả kiểm định cuối trên suy giảm tổng hợp ($n=2.824 \times 3$ mức)]{Bảng tổng hợp định lượng chính thức trên tập test suy giảm tổng hợp ($n = 2.824$ mỗi mức, \texttt{Macro Mean} tính đều trên $8.472$ lượt đánh giá mỗi mô hình) kèm chênh lệch $\Delta$ và khoảng tin cậy bootstrap $95\%$ (\texttt{repeats=2000, seed=42}) so với Bicubic $\times 4$.}
 \label{tab:ch4_b4_results}
 \scriptsize
 \begin{tabular}{@{}L{2.05cm}L{1.95cm}R{2.25cm}R{2.10cm}R{2.20cm}C{1.75cm}C{1.65cm}@{}}
@@ -114,7 +114,7 @@ Sau khi đóng băng bộ checkpoint tối ưu ở B3, pha \textbf{B4} chạy đ
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{Xu hướng lợi thế tăng theo độ nặng suy giảm:} Khi đầu vào gần sạch (\texttt{test\_mild}), SPARNet vẫn thấp hơn Bicubic về PSNR ($-0{,}2987$ dB, tỷ lệ thắng $32{,}0\%$) dù cải thiện LPIPS mạnh ($-0{,}0687$, thắng $91{,}3\%$). Khi suy giảm tăng sang \texttt{test\_medium} và \texttt{test\_severe}, năng lực khử nhiễu/giải nén JPEG của cả SPARNet ($+0{,}4907 \rightarrow +0{,}6711$ dB; LPIPS $-0{,}1449 \rightarrow -0{,}1889$) và PSFRGAN ($+1{,}2145 \rightarrow +1{,}4445$ dB; LPIPS $-0{,}1892 \rightarrow -0{,}2402$) càng vượt xa Bicubic vì phép nội suy tuyến tính phóng đại nguyên vẹn hạt nhiễu và khối nén.
   \item \textbf{Tính thống nhất và độ tin cậy của PSFRGAN-x4:} Mức vượt trội của PSFRGAN so với Bicubic không chỉ cao về trung bình ($+1{,}2601$ dB PSNR, $-0{,}1883$ LPIPS trên Macro Mean) mà còn nhất quán ở cấp độ từng ảnh: tỷ lệ thắng về LPIPS đạt \textbf{100,0\%} ở cả ba mức (thua 0 ảnh trong tổng số $8.472$ ảnh!), và về PSNR đạt $99{,}3\% \rightarrow 99{,}9\% \rightarrow 100{,}0\%$. Khoảng tin cậy $95\%$ rất hẹp ($\pm 0{,}02$ dB PSNR, $\pm 0{,}0025$ LPIPS).
-  \item \textbf{Lưu ý về thời gian suy luận khác phần cứng:} Trong B4, Bicubic ($5{,}30$--$5{,}61$ ms), SPARNet ($72{,}67$--$74{,}62$ ms) và PSFRGAN ($83{,}61$--$85{,}04$ ms) đều chạy trên GPU \textbf{Tesla T4}; riêng HiFaceGAN ($78{,}87$--$79{,}38$ ms) chạy trên GPU \textbf{NVIDIA L4} nhanh hơn. Vì vậy \textbf{không được} so sánh trực tiếp độ trễ B4 giữa HiFaceGAN ($79$ ms trên L4) với SPARNet/PSFRGAN trên T4 (nếu cùng đo trên T4 ở Track A, HiFaceGAN mất $167{,}19$ ms --- chậm gấp $2{,}9\times$ SPARNet và $2{,}3\times$ PSFRGAN).
+  \item \textbf{Lưu ý về thời gian suy luận khác phần cứng:} Ở bước kiểm định cuối trên suy giảm tổng hợp, Bicubic ($5{,}30$--$5{,}61$ ms), SPARNet ($72{,}67$--$74{,}62$ ms) và PSFRGAN ($83{,}61$--$85{,}04$ ms) đều chạy trên GPU \textbf{Tesla T4}; riêng HiFaceGAN ($78{,}87$--$79{,}38$ ms) chạy trên GPU \textbf{NVIDIA L4} nhanh hơn. Vì vậy \textbf{không được} so sánh trực tiếp độ trễ này giữa HiFaceGAN ($79$ ms trên L4) với SPARNet/PSFRGAN trên T4 (nếu cùng đo trên T4 ở nhánh Bicubic sạch, HiFaceGAN mất $167{,}19$ ms --- chậm gấp $2{,}9\times$ SPARNet và $2{,}3\times$ PSFRGAN).
 \end{enumerate}
 
 \section{Phân tích trực quan và các ca suy giảm / thất bại thực tế}
@@ -123,7 +123,7 @@ Sau khi đóng băng bộ checkpoint tối ưu ở B3, pha \textbf{B4} chạy đ
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.76\textwidth]{ch4_track_b_visual_zoom.png}
-  \caption[Lưới so sánh trực quan B4 trên 5 mẫu \texttt{test\_medium} và \texttt{test\_severe}]{Lưới so sánh trực quan B4 trên 5 mẫu thật đại diện cho các phân vị chất lượng của \texttt{test\_medium} (\texttt{25573} ca tốt p01, \texttt{15535} trung vị p50, \texttt{14754} ca khó p99) và \texttt{test\_severe} (\texttt{17451} p50, \texttt{27065} rất mờ p99). Mọi dự đoán chạy lại cục bộ khớp $< 0{,}05$ dB với tệp CSV B4 chính thức.}
+  \caption[Lưới so sánh trực quan trên 5 mẫu \texttt{test\_medium} và \texttt{test\_severe}]{Lưới so sánh trực quan khi kiểm định cuối trên 5 mẫu thật đại diện cho các phân vị chất lượng của \texttt{test\_medium} (\texttt{25573} ca tốt p01, \texttt{15535} trung vị p50, \texttt{14754} ca khó p99) và \texttt{test\_severe} (\texttt{17451} p50, \texttt{27065} rất mờ p99). Mọi dự đoán chạy lại cục bộ khớp $< 0{,}05$ dB với tệp CSV kiểm định chính thức.}
   \label{fig:ch4_track_b_visual}
 \end{figure}
 
@@ -137,10 +137,10 @@ Hình~\ref{fig:ch4_track_b_visual} cho phép quan sát trực tiếp ưu--như�
 \section{Thí nghiệm chẩn đoán BatchNorm cho HiFaceGAN (chỉ trên \texttt{val256})}
 \label{sec:bn_diagnostic}
 
-Vì HiFaceGAN thua Bicubic tới $8$--$11$ dB bất chấp mức độ dữ liệu hay bước huấn luyện, nhóm thực hiện điều tra mã nguồn và thí nghiệm chẩn đoán cô lập trên \texttt{val256} ($256\times 3 = 768$ mẫu, \textbf{tuyệt đối không chạm hoặc sửa số liệu báo cáo B4 trên \texttt{test\_*}}).
+Vì HiFaceGAN thua Bicubic tới $8$--$11$ dB bất chấp mức độ dữ liệu hay bước huấn luyện, nhóm thực hiện điều tra mã nguồn và thí nghiệm chẩn đoán cô lập trên \texttt{val256} ($256\times 3 = 768$ mẫu, \textbf{tuyệt đối không chạm hoặc sửa số liệu báo cáo kiểm định cuối trên \texttt{test\_*}}).
 
 \paragraph{Cơ chế gây lỗi phát hiện trong mã nguồn:}
-Như đã chỉ ra ở Chương~\ref{ch:theory}, nhánh giải mã SPADE của \texttt{HiFaceGANX4} dùng $18$ lớp \texttt{SynchronizedBatchNorm2d(affine=False)}, kể cả \texttt{norm\_s} ở đường tắt phần dư. Khi huấn luyện liên tục với \texttt{batch\_size = 1}, ở mỗi bước tiến \texttt{.train()}, PyTorch chuẩn hóa kích hoạt bằng thống kê tức thời của \emph{đúng một ảnh đang học} $(\mu_{\text{img}}, \sigma_{\text{img}}^2)$, trong khi vẫn cập nhật trượt \texttt{running\_mean} và \texttt{running\_var} với hệ số \texttt{momentum = 0,1} hướng về trung bình tổng thể tập dữ liệu (mặt sáng và phông trung tính). Khi chuyển sang \texttt{.eval()} lúc đánh giá Track A và Track B B4 (\emph{Saved BN}), mạng đóng băng và chia tất cả các ảnh (kể cả ảnh nền tối như \texttt{15585} hay nền đen \texttt{15535}) theo \texttt{running\_mean/var} toàn cục lệch chuẩn, tạo ra độ lệch cường độ nền tối cực lớn và hiện tượng cắt bão hòa màu.
+Như đã chỉ ra ở Chương~\ref{ch:theory}, nhánh giải mã SPADE của \texttt{HiFaceGANX4} dùng $18$ lớp \texttt{SynchronizedBatchNorm2d(affine=False)}, kể cả \texttt{norm\_s} ở đường tắt phần dư. Khi huấn luyện liên tục với \texttt{batch\_size = 1}, ở mỗi bước tiến \texttt{.train()}, PyTorch chuẩn hóa kích hoạt bằng thống kê tức thời của \emph{đúng một ảnh đang học} $(\mu_{\text{img}}, \sigma_{\text{img}}^2)$, trong khi vẫn cập nhật trượt \texttt{running\_mean} và \texttt{running\_var} với hệ số \texttt{momentum = 0,1} hướng về trung bình tổng thể tập dữ liệu (mặt sáng và phông trung tính). Khi chuyển sang \texttt{.eval()} lúc đánh giá ở cả hai nhánh (\emph{Saved BN}), mạng đóng băng và chia tất cả các ảnh (kể cả ảnh nền tối như \texttt{15585} hay nền đen \texttt{15535}) theo \texttt{running\_mean/var} toàn cục lệch chuẩn, tạo ra độ lệch cường độ nền tối cực lớn và hiện tượng cắt bão hòa màu.
 
 \paragraph{Kiểm chứng hai giả thuyết sửa trên \texttt{val256}:}
 Nhóm thử nghiệm lần lượt hai cơ chế trên cùng checkpoint \texttt{hifacegan\_best.pt} ($25$k) tại \texttt{val256} (Bảng~\ref{tab:ch4_bn_diag} và Hình~\ref{fig:ch4_bn_modes}):
@@ -152,7 +152,7 @@ Nhóm thử nghiệm lần lượt hai cơ chế trên cùng checkpoint \texttt{
 \begin{table}[htbp]
 \centering
 \setlength{\tabcolsep}{3.5pt}
-\caption[Chẩn đoán chế độ BatchNorm cho HiFaceGAN-x4 trên \texttt{val256}]{Thí nghiệm chẩn đoán chế độ BatchNorm cho HiFaceGAN-x4 trên tập \texttt{val256} ($768$ mẫu; chỉ dùng để chẩn đoán nguyên nhân, \textbf{không} thay thế bảng điểm chính thức B4 trên \texttt{test\_*}).}
+\caption[Chẩn đoán chế độ BatchNorm cho HiFaceGAN-x4 trên \texttt{val256}]{Thí nghiệm chẩn đoán chế độ BatchNorm cho HiFaceGAN-x4 trên tập \texttt{val256} ($768$ mẫu; chỉ dùng để chẩn đoán nguyên nhân, \textbf{không} thay thế bảng điểm kiểm định cuối trên \texttt{test\_*}).}
 \label{tab:ch4_bn_diag}
 \small
 \begin{tabular}{@{}L{4.5cm}C{1.8cm}C{1.6cm}C{1.6cm}C{2.0cm}C{2.1cm}@{}}
@@ -160,9 +160,9 @@ Nhóm thử nghiệm lần lượt hai cơ chế trên cùng checkpoint \texttt{
 \textbf{Cấu hình / Chế độ} & \textbf{PSNR (dB $\uparrow$)} & \textbf{SSIM ($\uparrow$)} & \textbf{LPIPS ($\downarrow$)} & \textbf{$|\Delta Y|_{\text{dark}<0{,}2}$ (/255)} & \textbf{$\Delta Y_{\text{dark}<0{,}2}$ có dấu (/255)} \\
 \midrule
 Bicubic $\times 4$ (\texttt{val256}) & $27{,}7700$ & $0{,}7499$ & $0{,}4854$ & $7{,}45$ & $+4{,}90$ \\
-HiFaceGAN Track A $10$k (Saved BN) & $19{,}0599$ & $0{,}6575$ & $0{,}5127$ & chưa lưu & $+7{,}16$ \\
+HiFaceGAN Bicubic sạch $10$k (Saved BN) & $19{,}0599$ & $0{,}6575$ & $0{,}5127$ & chưa lưu & $+7{,}16$ \\
 \midrule
-HiFaceGAN $25$k \textbf{Saved BN} (mặc định B4) & $19{,}3188$ & $0{,}6755$ & $0{,}4483$ & $22{,}18$ & $+7{,}30$ \\
+HiFaceGAN $25$k \textbf{Saved BN} (mặc định) & $19{,}3188$ & $0{,}6755$ & $0{,}4483$ & $22{,}18$ & $+7{,}30$ \\
 HiFaceGAN $25$k \textbf{Train-BN recal} (\texttt{bs=4}) & $17{,}4990$ & $0{,}6438$ & $0{,}5225$ & chưa lưu & $+29{,}75$ \\
 HiFaceGAN $25$k \textbf{Per-image BN} (\texttt{bs=1}) & $\mathbf{26{,}3045}$ {\scriptsize ($+6{,}986$)} & $\mathbf{0{,}7557}$ {\scriptsize ($+0{,}080$)} & $\mathbf{0{,}3949}$ {\scriptsize ($-0{,}053$)} & $\mathbf{8{,}36}$ & $+2{,}79$ \\
 \bottomrule

@@ -9,7 +9,7 @@ from tools import fetch_checkpoints
 
 
 class FetchCheckpointsTest(unittest.TestCase):
-    def test_verify_only_accepts_source_dir(self):
+    def test_copy_from_source_dir_without_release_url(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source"
@@ -37,6 +37,26 @@ class FetchCheckpointsTest(unittest.TestCase):
             ])
             self.assertEqual(exit_code, 0)
             self.assertTrue((destination / "nested/blob.bin").is_file())
+
+    def test_verify_only_without_release_returns_failure_for_missing_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = root / "manifest.json"
+            payload = b"checkpoint bytes"
+            manifest.write_text(json.dumps({
+                "release": {"github_base_url": None},
+                "files": [{
+                    "path": "model.pt",
+                    "asset": "model.pt",
+                    "bytes": len(payload),
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                }],
+            }), encoding="utf-8")
+            args = ["--manifest", str(manifest), "--dest", str(root), "--verify-only"]
+
+            self.assertEqual(fetch_checkpoints.main(args), 1)
+            (root / "model.pt").write_bytes(payload)
+            self.assertEqual(fetch_checkpoints.main(args), 0)
 
     def test_select_entries_filters_optional(self):
         entries = [

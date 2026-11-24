@@ -48,7 +48,7 @@ python -m tools.build_pairs \
   --benchmark benchmarks/celebahq_val_256.json \
   --output-dir data/benchmarks/celebahq_val_256_pairs --workers 4
 
-# Official 2,824-image test benchmark (Mild/Medium/Severe tiers).
+# Official Track A test benchmark (2,824 images with Bicubic LR).
 python -m tools.build_pairs \
   --manifest data/manifest.csv --sources data/sources.json \
   --benchmark benchmarks/celebahq_test_2824.json \

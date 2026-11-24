@@ -1,17 +1,8 @@
-"""Download and verify the released Track A/B checkpoints.
+"""Copy or download Track A/B checkpoints and verify their size and SHA-256.
 
-Checkpoint files are not committed to Git because their total is ~4.6 GB.  Upload
-them to a GitHub release or Hugging Face repository, then run one of:
-
-    python -m tools.fetch_checkpoints \
-        --base-url https://github.com/<owner>/<repo>/releases/download/checkpoints-v1
-
-    python -m tools.fetch_checkpoints --url-template \
-        "https://huggingface.co/<owner>/face-sr-checkpoints/resolve/main/{path}"
-
-Each file is checked against the SHA-256 and byte size recorded in
-checkpoints/manifest.json.  Run `--verify-only` to check what is already present
-without downloading anything.
+Use --source-dir for files saved locally or --verify-only to check files
+already in runs/checkpoints. For a server with direct downloads, pass
+--base-url or --url-template. See checkpoints/README.md.
 """
 
 from __future__ import annotations
@@ -103,15 +94,15 @@ def main(argv: list[str] | None = None) -> int:
     entries = _select_entries(manifest, args.files, args.include_optional)
     base_url = args.base_url or manifest["release"].get("github_base_url") or ""
     template = args.url_template or (f"{base_url.rstrip('/')}/{{asset}}" if base_url else "")
-    if not template or any(placeholder in template for placeholder in ("<owner>", "<repo>")):
-        if args.source_dir is None:
-            parser.error(
-                "Checkpoint URL is not configured. Fill the release owner/repo in checkpoints/manifest.json "
-                "or pass --base-url / --url-template, or use --source-dir. See checkpoints/README.md."
-            )
-        template = ""
+    if not args.verify_only and args.source_dir is None and (
+        not template or any(placeholder in template for placeholder in ("<owner>", "<repo>"))
+    ):
+        parser.error(
+            "Checkpoint download URL is not configured. Use --source-dir for local files "
+            "or pass --base-url / --url-template. See checkpoints/README.md."
+        )
 
-    missing: list[dict] = []
+    missing: list[str] = []
     mismatched: list[str] = []
     for entry in entries:
         dest = args.dest / entry["path"]
@@ -154,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"missing: {missing}")
     if mismatched:
         print(f"failed/mismatched: {mismatched}")
+    if missing or mismatched:
         return 1
     print("All checkpoints verified.")
     return 0
