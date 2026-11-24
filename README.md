@@ -18,7 +18,7 @@ python -m pytest -q tests
 
 ## Thí nghiệm và kết quả
 
-**Track A — ảnh LR tạo bằng Bicubic, ý kiến tái lập từ bộ checkpoint `runs/checkpoints/track_a/` và `results/final_test_2824_v1/`**
+**Track A — ảnh LR tạo bằng Bicubic, số liệu tái lập từ bộ checkpoint `runs/checkpoints/track_a/` và `results/final_test_2824_v1/`**
 
 | Phương pháp trên tập test Bicubic | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
 | --- | ---: | ---: | ---: |
@@ -27,7 +27,7 @@ python -m pytest -q tests
 | HiFaceGAN-x4 | 19.80 | 0.7420 | 0.3223 |
 | PSFRGAN-x4 | 32.66 | 0.8780 | 0.1885 |
 
-**Track B — ảnh LR suy giảm tổng hợp** đánh giá các checkpoint từ thí nghiệm Bicubic trên tập validation, fine-tune mỗi mô hình và chọn checkpoint theo LPIPS trên validation. Bước đánh giá cuối dùng cùng 2,824 ảnh HR ở mỗi mức; ý kiến tái lập từ `results/track_b_b4_v1/reports/b4_final_test_report.json`.
+**Track B — ảnh LR suy giảm tổng hợp** đánh giá các checkpoint từ thí nghiệm Bicubic trên tập validation, fine-tune mỗi mô hình và chọn checkpoint theo LPIPS trên validation. Bước đánh giá cuối dùng cùng 2,824 ảnh HR ở mỗi mức; số liệu tái lập từ `results/track_b_b4_v1/reports/b4_final_test_report.json`.
 
 | Phương pháp trên tập test suy giảm (trung bình ba mức) | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
 | --- | ---: | ---: | ---: |
@@ -120,7 +120,7 @@ Bước xác minh tạo `runs/track_b_b3_v1/reports/b4_preflight_modal_lock.json
 
 Mã nguồn các kiến trúc được nhúng trực tiếp trong [`face_sr/models/`](face_sr/models/), bao gồm tệp `LICENSE` và revision gốc của từng mô hình. Xem [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Góc đóng góp của project được mô tả riêng ở [`docs/FACE_MODEL_REVIEW.md`](docs/FACE_MODEL_REVIEW.md): luồng đóng gói dữ liệu bên ngoài, đóng gói người dùng cuối bằng Modal/Kaggle, các bước B1–B4, cấu trúc repo, metric đoPSNR/SSIM/LPIPS và những điểm tái lập kỹ thuật. Repo hiện tại không cấp license riêng cho code project ngoài các tệp `LICENSE` của model.
+Góc đóng góp của project được mô tả riêng ở [`docs/FACE_MODEL_REVIEW.md`](docs/FACE_MODEL_REVIEW.md): luồng đóng gói dữ liệu bên ngoài, đóng gói người dùng cuối bằng Modal/Kaggle, các bước B1–B4, cấu trúc repo, metric đo PSNR/SSIM/LPIPS và những điểm tái lập kỹ thuật. Repo hiện tại không cấp license riêng cho code project ngoài các tệp `LICENSE` của model.
 
 ## Demo Gradio cục bộ
 

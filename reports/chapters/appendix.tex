@@ -43,7 +43,7 @@ HiFaceGAN-x4 & \texttt{HiFaceGANX4} (\path{face_sr/hifacegan.py}) \texttt{d79966
 \midrule
 PSFR-FPN-x4 (Stage 1) & \texttt{ParseNet} (\path{face_sr/models/psfrgan/networks.py}) \texttt{ab853cdc} & Đổi \texttt{in\_size=128}, \texttt{out\_size=512}, \texttt{min\_feat\_size=16}, \texttt{parsing\_ch=19}; đóng băng \texttt{.eval()} sau train 10k. & \path{psfr_fpn_10k.pt} (step $10.000$, raw): \texttt{4d1b9bf8...f43e} & Tái sử dụng y nguyên \texttt{ParseNet} 10k nhúng trong \path{psfrgan_best.pt} \\
 \midrule
-PSFRGAN-x4 (Stage 2 + Tổng) & \texttt{PSFRGANX4} (\path{face_sr/psfrgan.py}) \texttt{ab853cdc} & Ghép \texttt{ParseNet} + \texttt{PSFRGenerator} (\texttt{max\_ch=1024}, \path{spectral_norm}, $12$ IN, $0$ BN); không GAN / EMA. & \path{psfrgan_10k.pt} (step $10.000$, raw): \texttt{3e25337d...d9d5} & \path{psfrgan_best.pt} (step $21.000$, raw): \texttt{d52a492a...bc55} \\
+PSFRGAN-x4 (Stage 2 + Tổng) & \texttt{PSFRGANX4} (\path{face_sr/psfrgan.py}) \texttt{ab853cdc} & Ghép \texttt{ParseNet} + \texttt{PSFRGenerator} (\texttt{max\_ch=1024}, \path{spectral_norm}, $12$ IN, $0$ BN); không GAN / EMA. & \path{psfrgan_10k.pt} (step $10.000$, raw): \texttt{3e25337d...b9d5} & \path{psfrgan_best.pt} (step $21.000$, raw): \texttt{d52a492a...bc55} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -51,7 +51,7 @@ PSFRGAN-x4 (Stage 2 + Tổng) & \texttt{PSFRGANX4} (\path{face_sr/psfrgan.py}) \
 \paragraph{Nguồn dữ liệu định lượng đối chứng:}
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Nhánh Bicubic sạch (\texttt{track\_a}):} \path{results/final_test_2824_v1/comparison_test2824.json}, \path{test_run_info.json}, các tệp \path{*_test2824.csv} và \path{results/psfrgan_gate_v1/fpn_val256.json}.
-  \item \textbf{Nhánh suy giảm tổng hợp (\texttt{track\_b}, mã pha B1--B4):} \path{results/track_b_b1_v1/reports_b1_1/b1_1_calibration_report.json}, \path{reports_b1_2/b1_2_probe_report.json}, \path{results/track_b_b2_v1/reports/b2_zero_shot_report.json}, \path{results/track_b_b3_v1/{sparnet,hifacegan,psfrgan}/val_step_*.json}, \path{results/track_b_b3_v1/reports/b4_preflight_cost_audit.json} và \path{results/track_b_b4_v1/reports/b4_final_test_report.json} kèm 12 tệp CSV chi tiết từng ảnh.
+  \item \textbf{Nhánh suy giảm tổng hợp (\texttt{track\_b}, mã pha B1--B4):} \path{results/track_b_b1_v1/reports_b1_1/b1_1_calibration_report.json}, \path{results/track_b_b1_v1/reports_b1_2/b1_2_probe_report.json}, \path{results/track_b_b2_v1/reports/b2_zero_shot_report.json}, \path{results/track_b_b3_v1/{sparnet,hifacegan,psfrgan}/val_step_*.json}, \path{results/track_b_b3_v1/reports/b4_preflight_cost_audit.json} và \path{results/track_b_b4_v1/reports/b4_final_test_report.json} kèm 12 tệp CSV chi tiết từng ảnh.
   \item \textbf{Chẩn đoán BatchNorm:} \path{results/track_b_hifacegan_bn_modes_v1/hifacegan_bn_modes_report.json} và \path{results/track_b_hifacegan_bn_diag_v1/hifacegan_bn_diag_report.json}.
 \end{itemize}
 

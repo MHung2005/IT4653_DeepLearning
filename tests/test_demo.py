@@ -3,6 +3,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 import torch
@@ -164,6 +165,24 @@ class DemoTests(unittest.TestCase):
         self.assertTrue(torch.equal(hf_mock.bn.running_var, var_before))
         self.assertNotEqual(list(out_saved.outputs["hifacegan"].getdata())[0], list(out_per_img.outputs["hifacegan"].getdata())[0])
 
+    def test_visual_reference_keeps_images_without_scoring(self) -> None:
+        engine, _ = self._dummy_engine()
+        image = Image.new("RGB", (512, 512), (110, 130, 150))
+
+        with patch("demo.app.evaluate_sample") as score:
+            result = engine.run_inference(
+                image,
+                mode=MODE_HR_REF,
+                selected_models=["sparnet"],
+                degradation_key="clean",
+                include_metrics=False,
+            )
+
+        score.assert_not_called()
+        self.assertEqual(result.metrics_rows, [])
+        self.assertEqual(result.hr_image.size, (512, 512))
+        self.assertEqual(set(result.outputs), {"bicubic", "sparnet"})
+
     def test_checkpoint_validation_errors(self) -> None:
         device = torch.device("cpu")
         with self.assertRaises(CheckpointValidationError):
@@ -201,6 +220,7 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(len(input_props), 1)
         self.assertIsNone(input_props[0].get("value"))
         self.assertEqual(input_props[0]["sources"], ["upload", "webcam", "clipboard"])
+        self.assertFalse(any(comp["type"] == "dataframe" for comp in cfg["components"]))
 
 
 if __name__ == "__main__":
