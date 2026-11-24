@@ -1,0 +1,68 @@
+\begin{tikzpicture}[arch diagram]
+  \node[arch title] at (0,0) {(a) Nhánh học của SwinIR-M $\times4$};
+  \draw[archRule] (0,-.26) -- (15.55,-.26);
+  \node[arch block, minimum width=22mm] (shallow) at (1.14,-1.06)
+    {\textbf{Conv đầu}\\$3\to180$ kênh};
+  \node[arch teal, minimum width=34mm] (deep) at (4.54,-1.06)
+    {\textbf{6 RSTB nối tiếp}\\6 Swin block / RSTB};
+  \node[arch block, minimum width=16mm] (body-conv) at (7.34,-1.06)
+    {\textbf{Conv}\\$3\times3$};
+  \node[arch op] (merge) at (8.7,-1.06) {$+$};
+  \node[arch block, minimum width=35mm] (recon) at (11.46,-1.06)
+    {\textbf{Tái tạo RGB}\\Hai lần PixelShuffle $\times2$};
+  \node[arch block, minimum width=17mm] (delta) at (14.68,-1.06) {$\Delta_\theta$};
+  \coordinate (fork) at (2.58,-1.06);
+  \draw[arch arrow] (shallow) -- (deep);
+  \draw[arch arrow] (deep) -- (body-conv);
+  \draw[arch arrow] (body-conv) -- (merge);
+  \draw[arch arrow] (merge) -- (recon);
+  \draw[arch arrow] (recon) -- (delta);
+  \draw[arch skip] (fork) -- (2.58,-1.91) --
+    node[arch note, below, text=archOrange] {Đường tắt đặc trưng nông} (8.7,-1.91) -- (merge.south);
+  \fill[archLine] (fork) circle [radius=1.2pt];
+
+  \node[arch title] at (0,-2.62) {(b) Bên trong một RSTB};
+  \draw[archRule] (0,-2.88) -- (15.55,-2.88);
+  \node[arch block, minimum width=13mm] (token-in) at (.7,-3.65) {$X$};
+  \node[arch teal, minimum width=58mm] (layers) at (5.02,-3.65)
+    {\textbf{6 Swin Transformer block}\\3 cặp W-MSA $\to$ SW-MSA};
+  \node[arch block, minimum width=20mm] (conv) at (9.43,-3.65) {Conv $3\times3$};
+  \node[arch op] (sum) at (11.66,-3.65) {$+$};
+  \node[arch block, minimum width=22mm] (token-out) at (14.28,-3.65) {$X_{\mathrm{out}}$};
+  \coordinate (token-fork) at (1.66,-3.65);
+  \draw[arch arrow] (token-in) -- (layers);
+  \draw[arch arrow] (layers) -- (conv);
+  \draw[arch arrow] (conv) -- (sum);
+  \draw[arch arrow] (sum) -- (token-out);
+  \draw[arch skip] (token-fork) -- (1.66,-4.53) --
+    node[arch note, below, text=archOrange] {Đường tắt cục bộ trong RSTB} (11.66,-4.53) -- (sum.south);
+  \fill[archLine] (token-fork) circle [radius=1.2pt];
+
+  \node[arch title] at (0,-5.25) {(c) Từ cửa sổ chuẩn đến cửa sổ dịch};
+  \draw[archRule] (0,-5.51) -- (15.55,-5.51);
+  % Upper-left and lower-right quadrants identify the old window partition.
+  \coordinate (regular-grid) at (.85,-8.52);
+  \coordinate (shifted-grid) at (5.65,-8.52);
+  \foreach \origin in {regular-grid,shifted-grid} {
+    \begin{scope}[shift={(\origin)}, x=.15cm, y=.15cm]
+      \fill[archBlue] (0,8) rectangle (8,16);
+      \fill[archBlue] (8,0) rectangle (16,8);
+      \draw[step=1, archRule, line width=.18pt] (0,0) grid (16,16);
+      \draw[archLine, line width=.65pt] (0,0) rectangle (16,16);
+      \draw[archLine, line width=.65pt] (8,0) -- (8,16) (0,8) -- (16,8);
+    \end{scope}
+  }
+  \begin{scope}[shift={(shifted-grid)}, x=.15cm, y=.15cm]
+    \fill[archGreen, opacity=.12] (4,4) rectangle (12,12);
+    \draw[archGreen, line width=.85pt] (4,0) -- (4,16) (12,0) -- (12,16)
+      (0,4) -- (16,4) (0,12) -- (16,12);
+    \draw[archGreen, line width=1.3pt] (4,4) rectangle (12,12);
+  \end{scope}
+  \node[arch note, font=\sffamily\bfseries] at (2.05,-8.78) {W-MSA};
+  \node[arch note, font=\sffamily\bfseries] at (6.85,-8.78) {SW-MSA};
+  \draw[arch arrow] (3.55,-7.30) -- node[arch note, above, align=center] {Dịch cửa sổ\\4 token} (5.32,-7.30);
+  \draw[arch arrow, draw=archGreen] (9.57,-7.30) -- (7.49,-7.30);
+  \node[arch note, anchor=west, align=left, text width=5.45cm] at (9.75,-7.30)
+    {\textbf{Cửa sổ $8\times8$ sau khi dịch}\\[2pt]
+     Cửa sổ tô xanh bao phủ token từ bốn cửa sổ cũ. Các token này có thể trao đổi thông tin trong block kế tiếp.};
+\end{tikzpicture}

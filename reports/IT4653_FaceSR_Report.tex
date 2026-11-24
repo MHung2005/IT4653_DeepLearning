@@ -24,6 +24,9 @@
 % Code and links
 \usepackage{listings}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\input{figures/architecture_style}
 \usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue,unicode=true]{hyperref}
 
 % Header and chapter headings
@@ -120,11 +123,12 @@ Trên 2.824 ảnh kiểm tra CelebAMask-HQ có LR tạo bằng bicubic, SwinIR 3
 \clearpage
 \phantomsection
 \addcontentsline{toc}{chapter}{Tài liệu tham khảo}
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \bibitem{hust} Trường CNTT\&TT, Đại học Bách khoa Hà Nội. \emph{Chương trình đào tạo: IT4653 Học sâu và ứng dụng}. \url{https://soict.hust.edu.vn/wp-content/uploads/CTDT-CN.KHMT-K70-V2025.03.28.pdf}.
 \bibitem{celebamask} Lee và cộng sự. \emph{MaskGAN: Towards Diverse and Interactive Facial Image Manipulation}. CVPR, 2020; giới thiệu CelebAMask-HQ. \url{https://openaccess.thecvf.com/content_CVPR_2020/html/Lee_MaskGAN_Towards_Diverse_and_Interactive_Facial_Image_Manipulation_CVPR_2020_paper.html}.
 \bibitem{sparnet} Chen và cộng sự. \emph{Learning Spatial Attention for Face Super-Resolution}. IEEE Transactions on Image Processing, 2021. \url{https://arxiv.org/abs/2012.01211}.
-\bibitem{swinir} Liang và cộng sự. \emph{SwinIR: Image Restoration Using Swin Transformer}. ICCV Workshops, 2021. \url{https://openaccess.thecvf.com/content/ICCV2021W/AIM/html/Liang_SwinIR_Image_Restoration_Using_Swin_Transformer_ICCVW_2021_paper.html}.
+\bibitem{swinir} Liang và cộng sự. \emph{SwinIR: Image Restoration Using Swin Transformer}. ICCV Workshops, 2021. \href{https://openaccess.thecvf.com/content/ICCV2021W/AIM/html/Liang_SwinIR_Image_Restoration_Using_Swin_Transformer_ICCVW_2021_paper.html}{Bản Open Access của CVF}.
+\bibitem{swin} Liu và cộng sự. \emph{Swin Transformer: Hierarchical Vision Transformer Using Shifted Windows}. ICCV, 2021. \href{https://openaccess.thecvf.com/content/ICCV2021/html/Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.html}{Bản Open Access của CVF}.
 \bibitem{realesrgan} Wang và cộng sự. \emph{Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data}. ICCV Workshops, 2021. \url{https://arxiv.org/abs/2107.10833}.
 \bibitem{ssim} Wang, Bovik, Sheikh và Simoncelli. \emph{Image quality assessment: from error visibility to structural similarity}. IEEE Transactions on Image Processing, 2004. \url{https://ieeexplore.ieee.org/document/1284395}.
 \bibitem{widerface} Yang và cộng sự. \emph{WIDER FACE: A Face Detection Benchmark}. CVPR, 2016. \url{https://openaccess.thecvf.com/content_cvpr_2016/html/Yang_WIDER_FACE_A_CVPR_2016_paper.html}.
@@ -140,10 +144,18 @@ python -m pytest -q
 python demo/phase_e_app.py --device cpu --headless-verify
 python demo/phase_e_app.py --device cpu --port 7860
 \end{verbatim}
-Mở \url{http://127.0.0.1:7860}. Gói source-only không chứa checkpoint, còn gói demo kèm đúng ba checkpoint cần thiết. Không cần tải CelebAMask-HQ để chạy demo với ảnh do người chấm cung cấp. Nếu có các checkpoint, chạy lệnh sau để dựng lại Hình \ref{fig:paired}:
+Mở \url{http://127.0.0.1:7860}. Gói source-only không chứa checkpoint, còn gói demo kèm đúng ba checkpoint cần thiết. Nếu clone trực tiếp từ kho Git thay vì giải nén gói demo, cần cài Git LFS và kéo ba checkpoint demo trước khi chạy:
+\begin{verbatim}
+git lfs install
+git lfs pull --include="\
+runs/final_baseline/best.pt,\
+runs/phase_e3_30k/best.pt,\
+runs/phase_e4_finetune_5k/checkpoint_step_5000.pt"
+\end{verbatim}
+Không cần tải CelebAMask-HQ để chạy demo với ảnh do người chấm cung cấp. Nếu có các checkpoint, chạy lệnh sau để dựng lại Hình \ref{fig:paired}:
 \begin{verbatim}
 python reports/build_paired_example.py
 \end{verbatim}
-Chi tiết cấu hình và các bước khôi phục kết quả ở \path{README.md}, \path{SUBMISSION.md} và \path{docs/PHASE_E_FINAL_REPORT.md}.
+Chi tiết cấu hình, danh mục 65 checkpoint trên Git LFS và các bước khôi phục kết quả ở \path{README.md}, \path{SUBMISSION.md}, \path{docs/CHECKPOINTS.md} và \path{docs/PHASE_E_FINAL_REPORT.md}.
 
 \end{document}

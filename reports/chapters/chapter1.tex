@@ -9,7 +9,7 @@ Với khuôn mặt, thông tin ở mắt, lông mày, khóe miệng và ranh gi�
 Đề tài phù hợp với nội dung học phần IT4653 về thiết kế, huấn luyện và đánh giá các kiến trúc học sâu trong ứng dụng thực tế \cite{hust}. Mục tiêu của nhóm là có một pipeline huấn luyện và demo chạy được, đồng thời trả lời trung thực hai câu hỏi: cơ chế spatial attention đơn giản có cải thiện CNN cùng quy mô không; và một mô hình mạnh hơn có thể bớt phụ thuộc vào cách tạo LR bicubic hay không.
 
 \section{Phạm vi và mục tiêu thực nghiệm}
-Đầu vào chuẩn là ảnh khuôn mặt đã crop, RGB $64\times64$; đầu ra là RGB $256\times256$. Demo cũng chấp nhận crop LR $128\times128$ và cho ảnh $512\times512$. Hệ thống chưa tự phát hiện hoặc căn chỉnh khuôn mặt. Nhóm thực hiện ba phần chính:
+Đầu vào chuẩn là ảnh khuôn mặt đã crop, RGB $64\times64$; đầu ra là RGB $256\times256$. Demo cũng chấp nhận crop LR $128\times128$ (cho ảnh $512\times512$) và ảnh HR hoặc ảnh webcam có cả hai cạnh từ $256\text{ px}$ trở lên; ảnh chữ nhật được crop vuông ở giữa rồi resize về $256\times256$ trước khi tạo LR tổng hợp. Hệ thống chưa tự phát hiện hoặc căn chỉnh khuôn mặt. Nhóm thực hiện ba phần chính:
 \begin{enumerate}
   \item Xây dựng cặp CNN đối chứng có cùng số khối, kênh, dữ liệu và số bước train để kiểm tra spatial attention.
   \item Thích nghi cấu hình SwinIR-M x4 cho ảnh mặt, bổ sung EMA, checkpoint có thể resume, validation định kỳ và bộ đánh giá cố định.

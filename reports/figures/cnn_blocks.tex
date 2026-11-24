@@ -1,0 +1,41 @@
+\begin{tikzpicture}[arch diagram]
+  \node[arch title] at (0,0) {(a) ResidualSmall};
+  \draw[archRule] (0,-.26) -- (15.55,-.26);
+  \node[arch block, minimum width=13mm] (a-in) at (.7,-1.02) {$F$};
+  \node[arch block, minimum width=51mm] (a-conv) at (4.55,-1.02)
+    {\textbf{Nhánh phần dư}\\Conv $3\times3$ $\to$ ReLU $\to$ Conv $3\times3$};
+  \node[arch op] (a-sum) at (12.0,-1.02) {$+$};
+  \node[arch block, minimum width=24mm] (a-out) at (14.22,-1.02) {$F_{\mathrm{out}}$};
+  \coordinate (a-fork) at (1.65,-1.02);
+  \draw[arch arrow] (a-in) -- (a-conv);
+  \draw[arch arrow] (a-conv) -- node[arch note, above] {$R(F)$} (a-sum);
+  \draw[arch arrow] (a-sum) -- (a-out);
+  \draw[arch skip] (a-fork) -- (1.65,-1.92) --
+    node[arch note, below, text=archOrange] {Đường tắt giữ nguyên $F$} (12,-1.92) -- (a-sum.south);
+  \fill[archLine] (a-fork) circle [radius=1.2pt];
+
+  \node[arch title] at (0,-2.65) {(b) FaceAttnSR};
+  \draw[archRule] (0,-2.91) -- (15.55,-2.91);
+  \node[arch block, minimum width=13mm] (b-in) at (.7,-4.05) {$F$};
+  \node[arch block, minimum width=51mm] (b-conv) at (4.55,-4.05)
+    {\textbf{Nhánh phần dư}\\Conv $3\times3$ $\to$ ReLU $\to$ Conv $3\times3$};
+  \node[arch op, draw=archGreen, fill=archTeal] (b-mul) at (10,-4.05) {$\odot$};
+  \node[arch op] (b-sum) at (12,-4.05) {$+$};
+  \node[arch block, minimum width=24mm] (b-out) at (14.22,-4.05) {$F_{\mathrm{out}}$};
+  \node[arch teal, minimum width=33mm] (b-mask) at (7.65,-5.48)
+    {\textbf{Spatial attention}\\Conv $48\to1$ $\to$ sigmoid};
+  \coordinate (b-fork) at (1.65,-4.05);
+  \coordinate (b-res) at (7.65,-4.05);
+  \draw[arch arrow] (b-in) -- (b-conv);
+  \draw[arch arrow] (b-conv) -- (b-res) -- node[arch note, above] {$R(F)$} (b-mul);
+  \draw[arch arrow] (b-mul) -- (b-sum);
+  \draw[arch arrow] (b-sum) -- (b-out);
+  \draw[arch skip] (b-fork) -- (1.65,-3.39) --
+    node[arch note, above, text=archOrange] {Đường tắt giữ nguyên $F$} (12,-3.39) -- (b-sum.north);
+  \draw[arch arrow, draw=archGreen] (b-res) -- (b-mask.north);
+  \draw[arch arrow, draw=archGreen] (b-mask.east) -| (b-mul.south);
+  \node[arch note, anchor=west, text=archGreen] at (10.25,-5.12) {$A(F)$};
+  \fill[archLine] (b-fork) circle [radius=1.2pt];
+  \fill[archGreen] (b-res) circle [radius=1.2pt];
+  \node[arch note, anchor=west, text=archGreen] at (10.25,-5.54) {Một trọng số cho 48 kênh tại mỗi vị trí};
+\end{tikzpicture}

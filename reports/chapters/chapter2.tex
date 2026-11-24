@@ -25,7 +25,7 @@ F_{\mathrm{out}}=F+R(F).
 \end{equation}
 Phép cộng tắt cho phép block chỉ học phần thay đổi cần thiết, trong khi đặc trưng đầu vào vẫn có đường truyền trực tiếp. Về tối ưu, gradient cũng có thể đi qua phép cộng thay vì bắt buộc xuyên qua mọi convolution; điều này làm mạng residual dễ huấn luyện hơn một chuỗi convolution thuần có cùng độ sâu.
 
-Sau sáu block, một convolution nữa được cộng với đặc trưng nông $F_0$, tạo \emph{long skip} trong thân mạng. Đầu tái tạo gồm hai tầng tăng kích thước gấp đôi. Ở mỗi tầng, convolution đổi tensor $[B,48,H,W]$ thành $[B,192,H,W]$; PixelShuffle với hệ số 2 sắp xếp $192=48\times2^2$ kênh thành tensor $[B,48,2H,2W]$. Như vậy phép học diễn ra chủ yếu trong không gian LR, tiết kiệm tính toán hơn so với phóng ảnh lên từ đầu.
+Sau sáu block, một convolution nữa được cộng với đặc trưng nông $F_0$, tạo \emph{long skip} trong thân mạng. Đầu tái tạo gồm hai tầng tăng kích thước gấp đôi. Ở mỗi tầng, convolution đổi tensor $[B,48,H,W]$ thành $[B,192,H,W]$, PixelShuffle với hệ số 2 sắp xếp $192=48\times2^2$ kênh thành tensor $[B,48,2H,2W]$, rồi đi qua hàm kích hoạt PReLU (mỗi tầng có một tham số học được). Như vậy phép học diễn ra chủ yếu trong không gian LR, tiết kiệm tính toán hơn so với phóng ảnh lên từ đầu.
 
 \begin{table}[H]
 \centering
@@ -39,8 +39,8 @@ Khối & Tensor ra & Ý nghĩa \\
 LR đầu vào & $[B,3,64,64]$ & Ảnh RGB độ phân giải thấp \\
 Conv đầu & $[B,48,64,64]$ & Đặc trưng nông \\
 6 residual block + long skip & $[B,48,64,64]$ & Trích đặc trưng sâu ở miền LR \\
-Conv $48\rightarrow192$ + PixelShuffle2 & $[B,48,128,128]$ & Tăng kích thước lần 1 \\
-Conv $48\rightarrow192$ + PixelShuffle2 & $[B,48,256,256]$ & Tăng kích thước lần 2 \\
+Conv $48\rightarrow192$ + PixelShuffle2 + PReLU & $[B,48,128,128]$ & Tăng kích thước lần 1 \\
+Conv $48\rightarrow192$ + PixelShuffle2 + PReLU & $[B,48,256,256]$ & Tăng kích thước lần 2 \\
 Conv cuối $48\rightarrow3$ & $[B,3,256,256]$ & Phần hiệu chỉnh RGB $\Delta_\theta$ \\
 \bottomrule
 \end{tabular}
@@ -71,8 +71,8 @@ Nếu $A(F)$ gần 1 tại một vị trí, phần dư được giữ lại; n�
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.98\textwidth]{cnn_blocks_detail.png}
-\caption[Chi tiết residual block và spatial-attention block]{Chi tiết hai block CNN được cài đặt trong dự án. FaceAttnSR không thay backbone hoặc đầu PixelShuffle; nó chỉ dùng bản đồ một kênh $A(F)$ để điều tiết phần dư theo vị trí.}
+\input{figures/cnn_blocks}
+\caption[Residual block của ResidualSmall và FaceAttnSR]{Hai residual block trong mã nguồn của nhóm. Nút $\odot$ nhân phần dư với bản đồ attention một kênh theo từng vị trí, sau đó nút $+$ cộng đặc trưng đầu vào $F$.}
 \label{fig:cnn-blocks}
 \end{figure}
 
@@ -108,16 +108,16 @@ Toàn mô hình hoạt động như sau:
 \begin{enumerate}
   \item Conv đầu biến $[B,3,64,64]$ thành $[B,180,64,64]$.
   \item Patch embedding chỉ làm phẳng lưới thành $[B,4096,180]$ và LayerNorm; nó không chia ảnh thành patch lớn nên vẫn giữ một token cho mỗi vị trí LR.
-  \item Sáu RSTB, tổng cộng 36 Swin block, xử lý đặc trưng nhưng giữ nguyên kích thước không gian.
+  \item Sáu RSTB, tổng cộng 36 Swin block, xử lý đặc trưng nhưng giữ nguyên kích thước không gian rồi đi qua LayerNorm.
   \item Conv sau thân và long skip cộng đặc trưng sâu với đặc trưng nông.
-  \item Conv $180\rightarrow64$, hai tầng PixelShuffle2 và conv $64\rightarrow3$ tạo phần hiệu chỉnh ở $256\times256$.
+  \item Conv $180\rightarrow64$ kèm LeakyReLU($0{,}2$), hai tầng PixelShuffle2 và conv $64\rightarrow3$ tạo phần hiệu chỉnh ở $256\times256$.
   \item Ảnh bicubic x4 được cộng vào đầu ra cuối cùng.
 \end{enumerate}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.98\textwidth]{swinir_detail.png}
-\caption[Chi tiết Swin block và cấu trúc SwinIR-M x4]{Từ một Swin Transformer block đến toàn mô hình SwinIR-M x4 của dự án. W-MSA và SW-MSA xen kẽ để trao đổi thông tin qua biên cửa sổ; RSTB thêm một residual bao quanh sáu block.}
+\input{figures/swinir_detail}
+\caption[Phân cấp SwinIR-M x4 và cửa sổ dịch chuyển]{Nhánh học của SwinIR-M x4, một RSTB và cách hai block liên tiếp chia cửa sổ. Nhóm vẽ lại dựa trên cài đặt của dự án và Hình~2 của các bài báo SwinIR~\cite{swinir} và Swin Transformer~\cite{swin}.}
 \label{fig:swinir-detail}
 \end{figure}
 
@@ -125,8 +125,8 @@ Mô hình có 11.900.199 tham số, lớn gấp khoảng 27 lần hai CNN. Vì v
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.98\textwidth]{architecture_overview.png}
-\caption[Luồng xử lý tổng quát của ba mô hình Face-SR]{Luồng xử lý tổng quát. Ba mô hình đều nhận LR, tái tạo bằng PixelShuffle và cộng bicubic ở đầu ra; khác biệt nằm chủ yếu ở bộ xử lý đặc trưng.}
+\input{figures/architecture_overview}
+\caption[Luồng xử lý tổng quát của ba mô hình Face-SR]{Mỗi lượt suy luận dùng một trong ba thân mạng. Đầu tái tạo sinh phần hiệu chỉnh RGB $\Delta_\theta$, được cộng với ảnh nội suy bicubic để tạo ảnh SR.}
 \label{fig:architecture}
 \end{figure}
 
