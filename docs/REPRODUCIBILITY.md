@@ -228,8 +228,10 @@ for pair in \
 do
   set -- $pair
   arch=$1; ckpt=$2
+  fpn_args=()
+  if [ "$arch" = "psfrgan" ]; then fpn_args=(--fpn-checkpoint runs/checkpoints/track_a/psfr_fpn_10k.pt); fi
   python -m tools.b1_calibration_and_profile calibrate \
-    --architecture "$arch" --checkpoint "$ckpt" \
+    --architecture "$arch" --checkpoint "$ckpt" "${fpn_args[@]}" \
     --calibration-dir data/track_b_b1_benchmarks/calibration_8 \
     --output "runs/reproduce_b1/cal_${arch}.json"
 done
@@ -248,8 +250,10 @@ for pair in \
 do
   set -- $pair
   arch=$1; ckpt=$2
+  fpn_args=()
+  if [ "$arch" = "psfrgan" ]; then fpn_args=(--fpn-checkpoint runs/checkpoints/track_a/psfr_fpn_10k.pt); fi
   python -m tools.b1_calibration_and_profile probe \
-    --architecture "$arch" --checkpoint "$ckpt" \
+    --architecture "$arch" --checkpoint "$ckpt" "${fpn_args[@]}" \
     --source-root data/CelebAMask-HQ/CelebA-HQ-img \
     --calibration-summary runs/reproduce_b1/calibration_summary.json \
     --output "runs/reproduce_b1/probe_${arch}.json"
@@ -279,6 +283,7 @@ do
   method=$1; ckpt=${2:-}
   args=()
   if [ -n "$ckpt" ]; then args=(--checkpoint "$ckpt"); fi
+  if [ "$method" = "psfrgan" ]; then args+=(--fpn-checkpoint runs/checkpoints/track_a/psfr_fpn_10k.pt); fi
   python -m tools.b2_zero_shot_val eval-method \
     --method "$method" \
     --benchmarks-root data/track_b_b1_benchmarks \
@@ -299,9 +304,11 @@ for pair in \
 do
   set -- $pair
   arch=$1; ckpt=$2
+  fpn_args=()
+  if [ "$arch" = "psfrgan" ]; then fpn_args=(--fpn-checkpoint runs/checkpoints/track_a/psfr_fpn_10k.pt); fi
   python -m tools.b3_train \
     --architecture "$arch" \
-    --checkpoint "$ckpt" \
+    --checkpoint "$ckpt" "${fpn_args[@]}" \
     --manifest data/manifest.csv --sources data/sources.json \
     --source-root data/CelebAMask-HQ/CelebA-HQ-img \
     --benchmarks-root data/track_b_b1_benchmarks \
@@ -347,7 +354,7 @@ The preflight runner reads the selected checkpoints from the Modal volume and wr
 
 ### 6.3 Reproduce the HiFaceGAN BatchNorm diagnostic (Table 4.3)
 
-Run the standalone local diagnostic CLI (no Modal required) against `val256_{mild,medium,severe}` to reproduce the *Saved BN*, *Train-BN recalibration* (`bs=4`, 1,000 train samples), and *Per-image BN* (`bs=1`) comparison:
+Run the standalone local diagnostic CLI (no Modal required) against `val256_{mild,medium,severe}` to reproduce the *Saved BN*, *Train-BN recalibration* (`bs=4`, 512 train samples), and *Per-image BN* (`bs=1`) comparison:
 
 ```bash
 python -m tools.diagnose_hifacegan_bn \

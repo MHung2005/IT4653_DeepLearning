@@ -353,7 +353,7 @@ def evaluate_val256_modes(
     source_root: Path | None = None,
     manifest: Path = Path("data/manifest.csv"),
     sources: Path = Path("data/sources.json"),
-    recal_samples: int = 1000,
+    recal_samples: int = 512,
     recal_batch_size: int = 4,
     device: str = "auto",
     enable_lpips: bool = False,
@@ -599,7 +599,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=Path("runs/checkpoints/track_b/hifacegan_25k_bn_recal.pt"),
         help="Output checkpoint path when --run-recal is enabled.",
     )
-    parser.add_argument("--recal-samples", type=int, default=1000)
+    parser.add_argument("--recal-samples", type=int, default=512)
     parser.add_argument("--recal-batch-size", type=int, default=4)
     parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     parser.add_argument("--lpips", action="store_true", help="Also compute AlexNet v0.1 LPIPS.")
