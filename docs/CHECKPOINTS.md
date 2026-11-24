@@ -31,7 +31,7 @@ Các số trong cột mốc định kỳ tương ứng với tên `checkpoint_st
 | [`phase_e2b/pilot_5k_b32`](../runs/phase_e2b/pilot_5k_b32) | 2500, 5000 | 5000 | 5000 |
 | [`phase_e2b/profile`](../runs/phase_e2b/profile) | 100, 120 | 120 | 120 |
 | [`phase_e2b/gpu_smoke`](../runs/phase_e2b/gpu_smoke) | 18, 20 | 20 | 20 |
-| [`phase_e2b/gpu_smoke/ref`](../runs/phase_e2b/gpu_smoke/ref) | 20 | 20 | — |
+| [`phase_e2b/gpu_smoke/ref`](../runs/phase_e2b/gpu_smoke/ref) | 20 | 20 | 20 |
 | [`milestone_b_baseline`](../runs/milestone_b_baseline) | 250, 500 | 500 | 500 |
 | [`milestone_b_attention`](../runs/milestone_b_attention) | 250, 500 | 500 | 500 |
 | [`real_lr_demo/pilot_real`](../runs/real_lr_demo/pilot_real) | 250, 500 | 500 | 500 |

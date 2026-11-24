@@ -48,7 +48,7 @@ python demo/phase_e_app.py --device cpu --headless-verify
 python demo/phase_e_app.py --device cpu --port 7860
 ```
 
-Sau đó mở `http://127.0.0.1:7860`. Demo nhận crop mặt LR 64×64, LR 128×128 hoặc ảnh HR vuông từ 256×256. Demo không tự phát hiện/căn chỉnh mặt và không thể khôi phục chắc chắn chi tiết đã mất hoàn toàn.
+Sau đó mở `http://127.0.0.1:7860`. Demo nhận crop mặt LR 64×64, LR 128×128 hoặc ảnh HR/webcam có cả hai cạnh từ 256 px trở lên (ảnh chữ nhật tự crop vuông ở giữa rồi resize về 256×256). Demo không tự phát hiện/căn chỉnh mặt và không thể khôi phục chắc chắn chi tiết đã mất hoàn toàn.
 
 Các checkpoint demo mặc định:
 

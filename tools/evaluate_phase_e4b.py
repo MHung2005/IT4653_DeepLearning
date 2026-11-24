@@ -64,7 +64,7 @@ def validate_frozen_swinir(checkpoint: dict, sha256: str, manifest_checksum: str
 
 
 def make_visual(sample: dict, image_id: str) -> Image.Image:
-    labels = ("LR nearest", "Bicubic", "ResidualSmall", "FaceAttnSR", "FaceSwinIR EMA", "Target HR")
+    labels = ("LR nearest", "Bicubic", "ResidualSmall", "FaceAttnSR", "FaceSwinIR EMA", f"Target HR (ID {image_id})")
     model_keys = (None, "bicubic", "baseline", "attention", "swinir_ema", None)
     lr_preview = TF.resize(sample["lr"], [256, 256], interpolation=InterpolationMode.NEAREST)
     tensors = (lr_preview, sample["bicubic"], sample["baseline"], sample["attention"], sample["swinir_ema"], sample["hr"])
@@ -74,7 +74,6 @@ def make_visual(sample: dict, image_id: str) -> Image.Image:
         caption = label if model_key is None else f"{label} {sample[model_key + '_psnr']:.2f} dB"
         draw.text((col * 256 + 8, 10), caption, fill=(240, 240, 240))
         canvas.paste(TF.to_pil_image(tensor), (col * 256, 36))
-    draw.text((1320, 10), f"ID {image_id}", fill=(240, 240, 240))
     return canvas
 
 

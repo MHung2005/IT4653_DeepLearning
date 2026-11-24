@@ -21,9 +21,9 @@ src/face_sr/
 │   └── manifest.py       # schema/split/checksum
 ├── eval/                 # benchmark selection và bootstrap helpers
 └── models/
+    ├── blocks.py         # ResidualBlock (có cờ spatial attention)
     ├── registry.py       # build_model(config)
-    ├── residual_sr.py    # ResidualSmall
-    ├── attention_sr.py   # FaceAttnSR
+    ├── residual_sr.py    # ResidualSmall và FaceAttnSR (dùng chung backbone)
     └── swinir.py         # SwinIR/RSTB/window attention
 ```
 
