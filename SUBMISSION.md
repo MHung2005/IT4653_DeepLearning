@@ -5,7 +5,7 @@
 - `face_sr_source_<commit>.zip`: mã nguồn, cấu hình, test, báo cáo và giấy phép. Không chứa dataset hay checkpoint.
 - `face_sr_demo_<commit>.zip`: cùng mã nguồn và ba checkpoint cần cho demo E3/5k. Gói có sẵn hai ảnh mẫu CC0 trong `demo/examples/` để tải lên kiểm tra thủ công sau khi cài thư viện Python.
 
-Bản PDF nộp nằm tại `reports/IT4653_FaceSR_Report.pdf` và có trong cả hai ZIP. Nguồn LaTeX dùng lớp `report`, gồm năm chương trong `reports/chapters/` và hình trong `reports/images/`. PDF dùng ảnh CC0 từ Wikimedia Commons để minh họa LR thật và một lưới kết quả CelebAMask-HQ test đã được xuất từ artifact đánh giá. Dataset gốc, gallery WIDER FACE và ảnh nhận dạng cá nhân vẫn không nằm trong gói.
+Bản PDF nộp nằm tại `reports/IT4653_FaceSR_Report.pdf` và có trong cả hai ZIP. Nguồn LaTeX dùng lớp `report`, gồm năm chương trong `reports/chapters/`, sơ đồ TikZ trong `reports/figures/` và hình kết quả trong `reports/images/`. PDF dùng ảnh CC0 từ Wikimedia Commons để minh họa LR thật và một lưới kết quả CelebAMask-HQ test đã được xuất từ artifact đánh giá. Dataset gốc, gallery WIDER FACE và ảnh nhận dạng cá nhân vẫn không nằm trong gói.
 
 Mỗi ZIP có một thư mục gốc `face_sr/` và `PACKAGE_MANIFEST.json` ghi commit, danh sách tệp, kích thước và SHA-256. Tạo lại bằng:
 
