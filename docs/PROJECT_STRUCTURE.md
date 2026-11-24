@@ -20,10 +20,12 @@ src/face_sr/
 │   ├── degrade.py        # Track A và SPARNetHD-style degradation
 │   └── manifest.py       # schema/split/checksum
 ├── eval/                 # benchmark selection và bootstrap helpers
+├── interpret/            # forward hook, thống kê, hình cho notebook diễn giải layer
 └── models/
     ├── registry.py       # build_model(config)
-    ├── residual_sr.py    # ResidualSmall
-    ├── attention_sr.py   # FaceAttnSR
+    ├── blocks.py         # ResidualBlock dùng chung (không norm, attention tùy chọn)
+    ├── residual_sr.py    # ResidualSmall; FaceAttnSR = ResidualSmall(attention=True)
+    ├── res_unet.py       # FaceResUNet (pre-upsampling residual U-Net)
     └── swinir.py         # SwinIR/RSTB/window attention
 ```
 

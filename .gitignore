@@ -41,6 +41,7 @@ htmlcov/
 /runs/
 /local_galleries/
 /submission/
+/outputs/
 *.pt
 *.pth
 *.ckpt
