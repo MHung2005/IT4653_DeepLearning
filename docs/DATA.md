@@ -4,7 +4,7 @@ Everything in the frozen experiment protocol is reproducible from the tracked sp
 
 ## Dataset source and layout
 
-The only image source used in the protocol is CelebAMask-HQ.  Place it under the default root in `data/sources.json`:
+The only image source used in the protocol is [CelebAMask-HQ](https://github.com/switchablenorms/CelebAMask-HQ). Download the official dataset archive after reviewing the [CelebAMask-HQ dataset agreement](https://github.com/switchablenorms/CelebAMask-HQ#dataset-agreement), then place it under the default root in `data/sources.json`:
 
 ```
 data/

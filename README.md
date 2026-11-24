@@ -45,7 +45,7 @@ CelebAMask-HQ có 24.183 ảnh train, 2.993 ảnh validation và 2.824 ảnh tes
 | `face_sr/` | Adapter mô hình, dataset, suy luận và metric dùng chung. |
 | `face_sr/models/` | Mã nguồn kiến trúc HiFaceGAN, SPARNet và PSFRGAN được nhúng sẵn, kèm license và revision gốc. |
 | `face_sr/hifacegan.py`, `face_sr/sparnet.py`, `face_sr/psfrgan.py` | Adapter trỏ đến `face_sr/models/` (hàm `upstream` cũ chỉ giữ signature). |
-| `tools/` | Lệnh chuẩn bị dữ liệu, train, đánh giá và tổng hợp kết quả. |
+| `tools/` | Lệnh chuẩn bị dữ liệu, train, đánh giá, tổng hợp kết quả và chẩn đoán BatchNorm (`diagnose_hifacegan_bn.py`). |
 | `cloud/` | Các lệnh chạy trên Modal cho huấn luyện, đánh giá và chẩn đoán HiFaceGAN. |
 | `benchmarks/`, `tests/`, `results/` | ID cố định, kiểm thử, và bản ghi kết quả tái lập. |
 | `checkpoints/` | Bản mô tả + hướng dẫn download/verify checkpoint. |
@@ -72,7 +72,7 @@ python -m tools.build_face_masks \
   --output data/celebamaskhq_labels_512 --workers 4
 ```
 
-Nếu người dùng quen data nằm ở đường dẫn khác, dùng `--source-root` hoặc sửa `data/sources.json`. Ảnh/mask của CelebAMask-HQ không nằm trong repo theo license tác giả.
+Nếu người dùng quen data nằm ở đường dẫn khác, dùng `--source-root` hoặc sửa `data/sources.json`. Tải ảnh và mask gốc từ [CelebAMask-HQ](https://github.com/switchablenorms/CelebAMask-HQ) theo [điều kiện sử dụng của tác giả](https://github.com/switchablenorms/CelebAMask-HQ#dataset-agreement) (không đóng gói trong repo).
 
 ## Checkpoint
 
@@ -97,7 +97,7 @@ python -m tools.evaluate --pairs data/benchmarks/celebahq_test_2824_pairs \
 
 ## Chạy thí nghiệm suy giảm tổng hợp trên Modal
 
-Phần này ghi lại quy trình tham chiếu trên Modal. Để tái đo các chỉ số bằng checkpoint trên máy riêng, dùng [hướng dẫn chạy cục bộ](docs/REPRODUCIBILITY.md#2-quick-evaluation-path).
+Phần này ghi lại quy trình tham chiếu trên Modal (cùng các lệnh [chạy lại B1→B4 và fine-tune thuần GPU cục bộ](docs/REPRODUCIBILITY.md#6-optional-retrain-track-b)). Để tái đo nhanh các chỉ số bằng checkpoint có sẵn trên máy riêng, dùng [hướng dẫn đánh giá cục bộ](docs/REPRODUCIBILITY.md#2-quick-evaluation-path).
 
 Chạy từ thư mục gốc của repo. Các lệnh dùng gói do `python -m tools.package_code` tạo, cùng dữ liệu và checkpoint trên các volume của project.
 
@@ -122,9 +122,12 @@ Góc đóng góp của project được mô tả riêng ở [`docs/FACE_MODEL_RE
 
 Ứng dụng trình diễn tại [`demo/app.py`](demo/app.py), nạp checkpoint từ `runs/checkpoints/`, dataset và ảnh thử nghiệm người dùng nằm ngoài Git (`runs/`, `*.pt` trong `.gitignore`).
 
+Nếu chưa tải CelebAMask-HQ, đặt `IMAGE` tới bất kỳ ảnh khuôn mặt nào có cạnh ngắn từ `512` px khi chạy `--headless-verify`:
+
 ```bash
-python demo/app.py --track track_b --device auto --headless-verify
-python demo/app.py --track track_a --device auto --headless-verify
+IMAGE=data/CelebAMask-HQ/CelebA-HQ-img/15535.jpg
+python demo/app.py --track track_b --device auto --headless-verify --verify-image "$IMAGE"
+python demo/app.py --track track_a --device auto --headless-verify --verify-image "$IMAGE"
 python demo/app.py --track track_b --device auto --port 7860
 ```
 

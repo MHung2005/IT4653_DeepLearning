@@ -213,16 +213,130 @@ The official HiFaceGAN artifact (`hifacegan_10k.pt`) was warmed/stabilized from 
 
 ## 6. Optional: retrain Track B
 
-The reference Track B path uses the prepared Modal volumes and the project code archive. Run the phases from the repository root.
+You can run the entire Track B pipeline **locally on one GPU** without a Modal account, or run the archived cloud drivers on your own Modal account.
+
+### 6.1 Full local GPU pipeline (B1 → B2 → B3 → B4, no Modal required)
+
+First build the Track B degraded benchmarks (`calibration_8`, `val256_*`, `test_*`) using `tools.build_track_b_pairs` as shown in Section 2, then run:
+
+```bash
+# B1.1 Calibration on calibration_8 (for SPARNet, HiFaceGAN, PSFRGAN)
+for pair in \
+  "sparnet runs/checkpoints/track_a/sparnet_25k.pt" \
+  "hifacegan runs/checkpoints/track_a/hifacegan_10k.pt" \
+  "psfrgan runs/checkpoints/track_a/psfrgan_10k.pt"
+do
+  set -- $pair
+  arch=$1; ckpt=$2
+  python -m tools.b1_calibration_and_profile calibrate \
+    --architecture "$arch" --checkpoint "$ckpt" \
+    --calibration-dir data/track_b_b1_benchmarks/calibration_8 \
+    --output "runs/reproduce_b1/cal_${arch}.json"
+done
+
+python -m tools.b1_calibration_and_profile summarize-calibration \
+  --inputs runs/reproduce_b1/cal_sparnet.json \
+           runs/reproduce_b1/cal_hifacegan.json \
+           runs/reproduce_b1/cal_psfrgan.json \
+  --output runs/reproduce_b1/calibration_summary.json
+
+# B1.2 Short GPU probe (up to 50 steps) + ParseNet robustness diagnostic
+for pair in \
+  "sparnet runs/checkpoints/track_a/sparnet_25k.pt" \
+  "hifacegan runs/checkpoints/track_a/hifacegan_10k.pt" \
+  "psfrgan runs/checkpoints/track_a/psfrgan_10k.pt"
+do
+  set -- $pair
+  arch=$1; ckpt=$2
+  python -m tools.b1_calibration_and_profile probe \
+    --architecture "$arch" --checkpoint "$ckpt" \
+    --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+    --calibration-summary runs/reproduce_b1/calibration_summary.json \
+    --output "runs/reproduce_b1/probe_${arch}.json"
+done
+
+python -m tools.b1_fpn_diagnostic \
+  --fpn-checkpoint runs/checkpoints/track_a/psfr_fpn_10k.pt \
+  --masks-root data/celebamaskhq_labels_512 \
+  --val-clean data/benchmarks/celebahq_val_256_pairs \
+  --val-mild data/track_b_b1_benchmarks/val256_mild \
+  --val-medium data/track_b_b1_benchmarks/val256_medium \
+  --val-severe data/track_b_b1_benchmarks/val256_severe \
+  --output runs/reproduce_b1/fpn_diagnostic_val256.json
+
+# B2 Zero-shot baseline on val256 (writes runs/reproduce_b2/baseline_val/<method>/step000000_val.json)
+python -m tools.b2_zero_shot_val select-vis-ids \
+  --val-benchmark-json benchmarks/celebahq_val_256.json \
+  --output runs/reproduce_b2/visuals/selected_val_ids.json
+
+for pair in \
+  "bicubic" \
+  "sparnet runs/checkpoints/track_a/sparnet_25k.pt" \
+  "hifacegan runs/checkpoints/track_a/hifacegan_10k.pt" \
+  "psfrgan runs/checkpoints/track_a/psfrgan_10k.pt"
+do
+  set -- $pair
+  method=$1; ckpt=${2:-}
+  args=()
+  if [ -n "$ckpt" ]; then args=(--checkpoint "$ckpt"); fi
+  python -m tools.b2_zero_shot_val eval-method \
+    --method "$method" \
+    --benchmarks-root data/track_b_b1_benchmarks \
+    --vis-ids-json runs/reproduce_b2/visuals/selected_val_ids.json \
+    --output-dir runs/reproduce_b2 --workers 2 "${args[@]}"
+done
+
+python -m tools.b2_zero_shot_val compile-report \
+  --benchmarks-root data/track_b_b1_benchmarks \
+  --vis-ids-json runs/reproduce_b2/visuals/selected_val_ids.json \
+  --output-dir runs/reproduce_b2
+
+# B3 Fine-tune 25,000 steps per architecture (HiFaceGAN needs ~13.7 GB VRAM; use >=16-24 GB GPU)
+for pair in \
+  "sparnet runs/checkpoints/track_a/sparnet_25k.pt" \
+  "hifacegan runs/checkpoints/track_a/hifacegan_10k.pt" \
+  "psfrgan runs/checkpoints/track_a/psfrgan_10k.pt"
+do
+  set -- $pair
+  arch=$1; ckpt=$2
+  python -m tools.b3_train \
+    --architecture "$arch" \
+    --checkpoint "$ckpt" \
+    --manifest data/manifest.csv --sources data/sources.json \
+    --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+    --benchmarks-root data/track_b_b1_benchmarks \
+    --step0-val-json "runs/reproduce_b2/baseline_val/${arch}/step000000_val.json" \
+    --output-dir "runs/reproduce_b3/${arch}" \
+    --target-steps 25000 --val-interval 1000 --expected-val-count 256 --workers 2
+done
+```
+
+Each fine-tune writes `runs/reproduce_b3/<arch>/best.pt`. Evaluate them on `test_mild`, `test_medium`, and `test_severe` using `tools.evaluate` and `tools.compare_results` from Section 2.
+
+### 6.2 Modal cloud path (using your own Modal account)
+
+The scripts in `cloud/` look up two Modal volumes named `face-sr-data-v2` (mounted at `/source`) and `face-sr-runs-v2` (mounted at `/runs`). To run on a fresh Modal workspace:
+
+1. Create both volumes and upload CelebAMask-HQ images + `data/celebamaskhq_labels_512` masks + the Track A checkpoints matching the paths at the top of `cloud/run_track_b_b1.py`:
+
+```bash
+modal volume create face-sr-data-v2
+modal volume create face-sr-runs-v2
+modal volume put face-sr-data-v2 data/CelebAMask-HQ/CelebA-HQ-img /CelebAMask-HQ/CelebA-HQ-img
+modal volume put face-sr-data-v2 data/celebamaskhq_labels_512 /CelebAMask-HQ/labels512
+modal volume put face-sr-runs-v2 runs/checkpoints/track_a/sparnet_25k.pt /deep_learning_face_sr/celebahq_l1_pilot_v2/sparnet/latest.pt
+modal volume put face-sr-runs-v2 runs/checkpoints/track_a/hifacegan_10k.pt /deep_learning_face_sr/hifacegan_stable_gate_v2/hifacegan/latest.pt
+modal volume put face-sr-runs-v2 runs/checkpoints/track_a/psfrgan_10k.pt /deep_learning_face_sr/psfrgan_gate_v1/psfrgan/step010000.pt
+modal volume put face-sr-runs-v2 runs/checkpoints/track_a/psfr_fpn_10k.pt /deep_learning_face_sr/psfrgan_gate_v1/fpn/latest.pt
+```
+
+2. Build the code bundle and invoke the Modal entry points:
 
 ```bash
 python -m tools.package_code
 
-# Prepare degraded benchmarks and do a short probe.
 modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_1
 modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_2
-
-# Zero-shot validation, fine-tuning, checkpoint verification and final evaluation.
 modal run -m cloud.validate_before_finetuning::app.main
 modal run -m cloud.finetune_on_degraded_faces::app.main
 modal run -m cloud.b4_preflight_lock::app.main
@@ -231,23 +345,23 @@ modal run -m cloud.evaluate_degraded_test::app.main
 
 The preflight runner reads the selected checkpoints from the Modal volume and writes `runs/track_b_b3_v1/reports/b4_preflight_modal_lock.json` locally. The final evaluation runner reads that file.
 
-On one local GPU, the equivalent coarse entry point is `tools.b3_train`.  Example for SPARNet (T4 class):
+### 6.3 Reproduce the HiFaceGAN BatchNorm diagnostic (Table 4.3)
+
+Run the standalone local diagnostic CLI (no Modal required) against `val256_{mild,medium,severe}` to reproduce the *Saved BN*, *Train-BN recalibration* (`bs=4`, 1,000 train samples), and *Per-image BN* (`bs=1`) comparison:
 
 ```bash
-python -m tools.b3_train \
-  --architecture sparnet \
-  --checkpoint runs/checkpoints/track_a/sparnet_25k.pt \
-  --manifest data/manifest.csv --sources data/sources.json \
-  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+python -m tools.diagnose_hifacegan_bn \
+  --checkpoint runs/checkpoints/track_b/hifacegan_best.pt \
+  --track-a-checkpoint runs/checkpoints/track_a/hifacegan_10k.pt \
   --benchmarks-root data/track_b_b1_benchmarks \
-  --step0-val-json runs/track_b_b2_v1/baseline_val/sparnet/step000000_val.json \
-  --output-dir runs/reproduce_track_b/sparnet_v1 --target-steps 25000 --val-interval 1000 \
-  --expected-val-count 256 --workers 2
+  --run-recal \
+  --source-root data/CelebAMask-HQ/CelebA-HQ-img \
+  --recal-output runs/checkpoints/track_b/hifacegan_25k_bn_recal.pt \
+  --lpips \
+  --output runs/reproduce_bn_diag/hifacegan_bn_modes_report.json
 ```
 
-Use the same command with `--architecture hifacegan --checkpoint runs/checkpoints/track_a/hifacegan_10k.pt --step0-val-json runs/track_b_b2_v1/baseline_val/hifacegan/step000000_val.json`.  For PSFRGAN, add `--architecture psfrgan --checkpoint runs/checkpoints/track_a/psfrgan_10k.pt --step0-val-json runs/track_b_b2_v1/baseline_val/psfrgan/step000000_val.json`.
-
-B1 calibration/probe and B2 are referenced by the Modal runner and tools; use `--help` or `docs/EXPERIMENT_PROTOCOL.md` for exact phase commands.  Result snapshots for the official run are in `results/`.
+Pass `--skip-val-eval` alongside `--run-recal` if you only want to generate `runs/checkpoints/track_b/hifacegan_25k_bn_recal.pt` for plotting Figure 4.5.
 
 ## 7. Verify checkpoints
 
@@ -291,7 +405,7 @@ To regenerate the experimental figures with `reports/build_report_figures.py`, p
   | `test_severe` | test | 17451, 27065 |
   | `val256_medium` | val | 4246, 15585 |
 
-- **Weights.** Import the released checkpoints under `runs/checkpoints/`. The BatchNorm comparison figure also requires the optional `runs/checkpoints/track_b/hifacegan_25k_bn_recal.pt`. Its location on the project Modal volume is recorded as `recal_checkpoint_path` in the diagnostic report. Check its hash with `python -m tools.fetch_checkpoints --verify-only --include-optional`. [Checkpoint guide](../checkpoints/README.md) · [Diagnostic report](../results/track_b_hifacegan_bn_diag_v1/hifacegan_bn_diag_report.json)
+- **Weights.** Import the released checkpoints under `runs/checkpoints/`. The BatchNorm comparison figure also uses `runs/checkpoints/track_b/hifacegan_25k_bn_recal.pt` (either imported as the optional release asset via `--include-optional`, or regenerated locally in ~1 minute via `python -m tools.diagnose_hifacegan_bn --run-recal --skip-val-eval --output runs/reproduce_bn_diag/recal_only.json`). [Checkpoint guide](../checkpoints/README.md) · [Diagnostic report](../results/track_b_hifacegan_bn_diag_v1/hifacegan_bn_diag_report.json)
 
 With these inputs in place, run from the repository root. The script reads the archived numeric results from `results/` and the generated samples from `runs/`.
 
