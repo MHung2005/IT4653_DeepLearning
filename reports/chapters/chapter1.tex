@@ -11,7 +11,7 @@ Trong nhiều hệ thống thị giác máy tính thực tiễn như giám sát 
 Đối tượng xử lý đầu vào và đầu ra được khóa thống nhất trong toàn bộ mã nguồn:
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Đầu vào ($I_{\text{LR}}$):} Ảnh RGB 3 kênh kích thước cố định $128\times128\times3$ ($16.384$ điểm ảnh, tương đương $49.152$ giá trị vô hướng), khi đưa vào mô hình được chuẩn hóa tuyến tính từ kiểu nguyên không dấu $8$-bit $[0, 255]$ về khoảng số thực $[-1, 1]$ theo công thức $x = \text{pixel}/127{,}5 - 1$.
-  \item \textbf{Đầu ra ($I_{\text{SR}}$):} Ảnh RGB 3 kênh kích thước $512\times512\times3$ ($262.144$ điểm ảnh, $786.432$ giá trị vô hướng), xuất ra trên dải $[-1, 1]$ và được kẹp biên (\emph{clamp}) về $[0, 1]$ trước khi lượng tử hóa $8$-bit và tính toán các chỉ số đánh giá.
+  \item \textbf{Đầu ra ($I_{\text{SR}}$):} Tensor RGB kích thước $512\times512\times3$ ($262.144$ điểm ảnh, $786.432$ giá trị vô hướng). Bộ đánh giá áp dụng $(x+1)/2$ rồi kẹp vào $[0,1]$ để tính các chỉ số. Khi xuất ảnh, các giá trị đã kẹp được lượng tử hóa về $8$ bit.
 \end{itemize}
 
 \section{Phát biểu bài toán, khái niệm và tính đặt không chỉnh}
@@ -67,7 +67,7 @@ Theo kết quả lý thuyết của Blau và Michaeli~\cite{blau2018}, không t�
 
 \subsection*{Đóng góp thực tế của nhóm}
 \begin{enumerate}[leftmargin=1.5em]
-  \item Chuẩn hóa hoàn chỉnh bộ bao bọc (\emph{adapter}), giao thức đánh giá thống nhất $128\rightarrow 512$ (cắt viền $4$ pixel đối với PSNR/SSIM, cố định AlexNet v0.1 cho LPIPS) và quy trình sinh suy giảm xác định 5 chặng kèm bộ kiểm thử tự động ($70$ ca unit test trong \texttt{tests/}).
+  \item Chuẩn hóa bộ bao bọc (\emph{adapter}), giao thức đánh giá thống nhất $128\rightarrow 512$ (cắt viền $4$ pixel đối với PSNR/SSIM, cố định AlexNet v0.1 cho LPIPS) và quy trình sinh suy giảm xác định 5 chặng kèm bộ kiểm thử tự động trong \texttt{tests/}.
   \item Tiến hành đầy đủ thực nghiệm trên nhánh suy giảm Bicubic sạch ($n=2.824$) và quy trình 4 bước của nhánh suy giảm tổng hợp (hiệu chỉnh $\lambda_{\text{pcp}}$ khi không có khoảng giao chung và chạy thử kiểm tra VRAM; đánh giá baseline zero-shot; fine-tune $25.000$ bước có resume xác định và lưu vết SHA-256; kiểm định cuối trên $8.472$ lượt đánh giá mỗi mô hình với khoảng tin cậy bootstrap $95\%$).
   \item Thực hiện thí nghiệm chẩn đoán cô lập lỗi suy giảm độ sáng vùng tối của HiFaceGAN (so sánh \emph{Saved BN}, \emph{Train-BN recalibration bs=4} và \emph{Per-image BN bs=1} trên \texttt{val256}), giải thích trực tiếp cơ chế lệch thống kê \texttt{SynchronizedBatchNorm2d(affine=False)} khi \texttt{batch\_size = 1}.
   \item Xây dựng ứng dụng demo Gradio (\texttt{demo/app.py}) chạy bằng checkpoint thật với cơ chế nạp độc lập cả ba mô hình, kiểm tra chặt SHA-256/kiến trúc/trọng số \emph{raw}, hỗ trợ upload/webcam/clipboard và chế độ bật/tắt \emph{Per-image BN}.

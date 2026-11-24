@@ -41,7 +41,7 @@ SPARNet-x4 & \texttt{SPARNet} (\path{face_sr/sparnet.py}) \texttt{b1a09862} & Đ
 \midrule
 HiFaceGAN-x4 & \texttt{HiFaceGANX4} (\path{face_sr/hifacegan.py}) \texttt{d7996608} & Wrapper bicubic $128\rightarrow 512$; giảm \texttt{ngf=48}; \texttt{train\_phase=3}; ép \texttt{lip2d} \texttt{exp()} ở FP32 clamp $12{,}0$; không GAN / EMA. & \path{hifacegan_10k.pt} (step $10.000$ từ 5k, raw): \texttt{962d310b...efab} & \path{hifacegan_best.pt} (step $25.000$, raw): \texttt{27ba1109...ac98}; bản recal \texttt{bs=4}: \texttt{479de13e...ef7fa} \\
 \midrule
-PSFR-FPN-x4 (Stage 1) & \texttt{FPNHigh\allowbreak{}ResolutionNet} (\path{face_sr/psfrgan.py}) \texttt{ab853cdc} & Đổi \texttt{in\_size=128}, \texttt{out\_size=512}, \texttt{min\_feat\_size=16}, \texttt{parsing\_ch=19}; đóng băng \texttt{.eval()} sau train 10k. & \path{psfr_fpn_10k.pt} (step $10.000$, raw): \texttt{4d1b9bf8...f43e} & Tái sử dụng y nguyên \texttt{ParseNet} 10k nhúng trong \path{psfrgan_best.pt} \\
+PSFR-FPN-x4 (Stage 1) & \texttt{ParseNet} (\path{face_sr/models/psfrgan/networks.py}) \texttt{ab853cdc} & Đổi \texttt{in\_size=128}, \texttt{out\_size=512}, \texttt{min\_feat\_size=16}, \texttt{parsing\_ch=19}; đóng băng \texttt{.eval()} sau train 10k. & \path{psfr_fpn_10k.pt} (step $10.000$, raw): \texttt{4d1b9bf8...f43e} & Tái sử dụng y nguyên \texttt{ParseNet} 10k nhúng trong \path{psfrgan_best.pt} \\
 \midrule
 PSFRGAN-x4 (Stage 2 + Tổng) & \texttt{PSFRGANX4} (\path{face_sr/psfrgan.py}) \texttt{ab853cdc} & Ghép \texttt{ParseNet} + \texttt{PSFRGenerator} (\texttt{max\_ch=1024}, \path{spectral_norm}, $12$ IN, $0$ BN); không GAN / EMA. & \path{psfrgan_10k.pt} (step $10.000$, raw): \texttt{3e25337d...d9d5} & \path{psfrgan_best.pt} (step $21.000$, raw): \texttt{d52a492a...bc55} \\
 \bottomrule
@@ -72,38 +72,42 @@ Tách tuyệt đối theo danh tính người (\emph{identity-disjoint}) giữa 
 Độ đo định lượng trên cặp LR--HR chụp bằng hai camera/tiêu cự thật & Chưa đo & Dự án không thu thập cặp LR--HR song song ngoài đời; ảnh LR thật trong Demo chỉ đánh giá trực quan. \\
 Đánh giá định lượng ngoài CelebAMask-HQ (FFHQ, WIDER FACE, ảnh đa góc) & Chưa đo & Mã chuẩn bị FFHQ có sẵn nhưng $0$ ảnh FFHQ được dùng ở mọi bước huấn luyện/kiểm định. \\
 \texttt{Per-image BN} của HiFaceGAN trên tập \texttt{test\_*} ($2.824\times 3$) & Chưa đo (cố ý) & Chỉ đo trên \texttt{val256} ($768$ mẫu: $26{,}3045$ dB) để không sửa hay đánh giá lại hậu nghiệm tập kiểm định cuối (\texttt{B4}). \\
-Điểm validation \texttt{val\_step\_007000} của PSFRGAN khi fine-tune & Khuyết bản ghi & Container Modal khởi động lại đúng bước $7.000$ rồi resume tự động từ bước $7.001$; ảnh hưởng không đáng kể tới bước tối ưu $21.000$. \\
+Điểm validation \texttt{val\_step\_007000} của PSFRGAN khi fine-tune & Khuyết bản ghi & Container Modal khởi động lại ở mốc $7.000$. Checkpoint $21.000$ có LPIPS thấp nhất trong các mốc đã đo. \\
 So sánh tốc độ kiểm định (\texttt{B4}) giữa HiFaceGAN ($79$ ms) và SPARNet/PSFRGAN ($73$--$85$ ms) & Không so trực tiếp & HiFaceGAN (giai đoạn \texttt{B3/B4}) chạy trên \textbf{NVIDIA L4} do cần VRAM lớn ($13{,}65$ GB khi train); các mô hình còn lại chạy trên \textbf{Tesla T4}. \\
 Thử nghiệm webcam phần cứng \& OS clipboard trực tiếp trên GUI desktop & Chưa thử trực tiếp & Đã kiểm tra DOM, nút nguồn, hàm crop/resize giả lập khung webcam $640\times 480$ và Chrome CDP upload/suy luận thật. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\clearpage
 \section{Câu lệnh tái lập thực nghiệm, sinh hình báo cáo và Demo}
 \label{app:repro_cmds}
 
-Toàn bộ lệnh dưới đây được chạy từ thư mục gốc của kho lưu trữ \path{deep_learning_face_sr} với trình thông dịch Python trong môi trường \texttt{test\_env} (\path{/home/hunganh/miniconda3/envs/test_env/bin/python}):
+Chạy từ thư mục gốc của repo với Python 3.11. Các lệnh bên dưới dùng môi trường ảo cục bộ trên Linux hoặc WSL.
 
 \begin{lstlisting}[language=bash]
-# 0. Kich hoat hoac dat bien python cho moi truong test_env
-PY=/home/hunganh/miniconda3/envs/test_env/bin/python
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-lock.txt
+python -m pytest -q tests
+\end{lstlisting}
 
-# 1. Chay toan bo 70 unit test (bao gom ca test_demo.py)
-$PY -m unittest discover -s tests -v
+Để chạy demo, nhập các checkpoint theo \path{checkpoints/README.md} và đặt \texttt{IMAGE} thành đường dẫn đến ảnh tham chiếu có cạnh ngắn ít nhất $512$ pixel. Dùng \texttt{-{}-device auto} để chọn thiết bị theo máy.
 
-# 2. Kiem chung Demo khong giao dien bang checkpoint that (track_b va track_a)
-$PY demo/app.py --track track_b --device cuda --headless-verify
-$PY demo/app.py --track track_a --device cuda --headless-verify
+\begin{lstlisting}[language=bash]
+python -m tools.fetch_checkpoints --verify-only
+IMAGE=data/CelebAMask-HQ/CelebA-HQ-img/15535.jpg
+python demo/app.py --track track_b --device auto \
+  --headless-verify --verify-image "$IMAGE"
+python demo/app.py --track track_a --device auto \
+  --headless-verify --verify-image "$IMAGE"
+python demo/app.py --track track_b --device auto --port 7860
+\end{lstlisting}
 
-# 3. Khoi chay giao dien web Gradio cuc bo tai http://127.0.0.1:7860
-$PY demo/app.py --track track_b --device cuda --port 7860
+Xem \path{docs/REPRODUCIBILITY.md} để tái đo Track A, Track B và chuẩn bị đầu vào khi tạo lại hình. Có thể biên dịch PDF trực tiếp từ các hình có sẵn trong \path{reports/images/} bằng LaTeX và \texttt{latexmk}.
 
-# 4. Tao lai toan bo hinh ve bao cao va kiem khop < 0.05 dB voi CSV kiem dinh cuoi
-$PY reports/build_report_figures.py
-
-# 5. Bien dich bao cao PDF LaTeX (3 luot de khop muc luc va tham chieu cheo)
+\begin{lstlisting}[language=bash]
 cd reports
-pdflatex -interaction=nonstopmode IT4653_FaceSR_Report.tex
-pdflatex -interaction=nonstopmode IT4653_FaceSR_Report.tex
-pdflatex -interaction=nonstopmode IT4653_FaceSR_Report.tex
+latexmk -pdf -interaction=nonstopmode -halt-on-error \
+  IT4653_FaceSR_Report.tex
 \end{lstlisting}

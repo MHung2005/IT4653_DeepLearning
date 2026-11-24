@@ -107,7 +107,10 @@ Chạy từ thư mục gốc của repo. Các lệnh dùng gói do `python -m to
 | Chạy thử trên GPU sau khi hiệu chỉnh | `modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_2` |
 | Đánh giá trên validation trước khi fine-tune | `modal run -m cloud.validate_before_finetuning::app.main` |
 | Fine-tune và chọn checkpoint theo LPIPS trên validation | `modal run -m cloud.finetune_on_degraded_faces::app.main` |
+| Xác minh checkpoint và tạo tệp khóa trước B4 | `modal run -m cloud.b4_preflight_lock::app.main` |
 | Đánh giá checkpoint đã chọn trên tập test | `modal run -m cloud.evaluate_degraded_test::app.main` |
+
+Bước xác minh tạo `runs/track_b_b3_v1/reports/b4_preflight_modal_lock.json` trên máy. Bước đánh giá cuối dùng tệp này để kiểm tra checkpoint trên volume Modal.
 
 ## Kaggle T4
 
@@ -131,13 +134,14 @@ python demo/app.py --track track_b --device auto --port 7860
 
 ## Báo cáo kỹ thuật PDF
 
-Mã nguồn LaTeX theo mẫu báo cáo IT4653 nằm trong [`reports/`](reports/). Tái tạo các hình minh họa và đồ thị B1–B4 bằng:
+Mã nguồn LaTeX và các hình dùng để biên dịch đã có trong `reports/`. Từ thư mục gốc, chạy các lệnh sau với `latexmk` và bộ LaTeX có hỗ trợ tiếng Việt.
 
 ```bash
-python reports/build_report_figures.py
+cd reports
+latexmk -pdf -interaction=nonstopmode -halt-on-error IT4653_FaceSR_Report.tex
 ```
 
-(Chạy cần dữ liệu `CELEBA_REF_IMG_DIR`; đặt `FACE_SR_RUNS_ROOT=results` để dùng snapshot có theo dõi.) Biên dịch PDF theo hướng dẫn ở README cũ/hỗ trợ của repo. Báo cáo đã biên dịch được xuất tại [`reports/IT4653_FaceSR_Report.pdf`](reports/IT4653_FaceSR_Report.pdf).
+Xem [PDF đã biên dịch](reports/IT4653_FaceSR_Report.pdf) và [hướng dẫn tái tạo các hình từ dữ liệu và checkpoint](docs/REPRODUCIBILITY.md#9-build-the-report).
 
 ## Tài liệu tái lập
 

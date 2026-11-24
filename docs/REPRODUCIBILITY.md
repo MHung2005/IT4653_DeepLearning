@@ -127,6 +127,21 @@ Expected Track B macro means across the three tiers:
 
 The reference metrics are recorded in [Track A results](../results/final_test_2824_v1/comparison_test2824.json) and the [Track B final report](../results/track_b_b4_v1/reports/b4_final_test_report.json). Local runs can differ slightly due to floating-point arithmetic. Timing and VRAM depend on the machine. The Modal path runs the original B4 preflight and writes its audit report.
 
+To reproduce the paired bootstrap intervals in Table 4.2, run the comparison on the committed CSVs for each tier.
+
+```bash
+for tier in mild medium severe; do
+  root=results/track_b_b4_v1
+  python -m tools.compare_results \
+    --bicubic "$root/bicubic/test_${tier}_bicubic.csv" \
+    --sparnet "$root/sparnet/test_${tier}_sparnet.csv" \
+    --hifacegan "$root/hifacegan/test_${tier}_hifacegan.csv" \
+    --psfrgan "$root/psfrgan/test_${tier}_psfrgan.csv" \
+    --repeats 2000 --seed 42 \
+    --output "runs/reproduce_track_b/${tier}/bootstrap.json"
+done
+```
+
 ## 3. Smoke checks
 
 ```bash
@@ -198,18 +213,23 @@ The official HiFaceGAN artifact (`hifacegan_10k.pt`) was warmed/stabilized from 
 
 ## 6. Optional: retrain Track B
 
-The reference Track B path is Modal.  After building Track B benchmarks:
+The reference Track B path uses the prepared Modal volumes and the project code archive. Run the phases from the repository root.
 
 ```bash
+python -m tools.package_code
+
 # Prepare degraded benchmarks and do a short probe.
 modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_1
 modal run -m cloud.prepare_degraded_benchmarks::app.main --mode b1_2
 
-# Zero-shot validation, then fine-tune, then final evaluation.
+# Zero-shot validation, fine-tuning, checkpoint verification and final evaluation.
 modal run -m cloud.validate_before_finetuning::app.main
 modal run -m cloud.finetune_on_degraded_faces::app.main
+modal run -m cloud.b4_preflight_lock::app.main
 modal run -m cloud.evaluate_degraded_test::app.main
 ```
+
+The preflight runner reads the selected checkpoints from the Modal volume and writes `runs/track_b_b3_v1/reports/b4_preflight_modal_lock.json` locally. The final evaluation runner reads that file.
 
 On one local GPU, the equivalent coarse entry point is `tools.b3_train`.  Example for SPARNet (T4 class):
 
@@ -246,3 +266,37 @@ Use `requirements-lock.txt` (Python 3.11) for the closest reproduction of the of
 - `checkpoints/manifest.json` + `checkpoints/README.md` define the release assets and hashes.
 - `docs/DATA.md` defines the frozen data recipe.
 - `THIRD_PARTY_NOTICES.md` defines vendored provenance.
+
+## 9. Build the report
+
+Build the PDF from the committed LaTeX and figures. Run these commands from the repository root with `latexmk` and Vietnamese LaTeX support installed.
+
+```bash
+cd reports
+latexmk -pdf -interaction=nonstopmode -halt-on-error IT4653_FaceSR_Report.tex
+```
+
+To redraw just the three model architecture diagrams, run `python -m reports.build_model_diagrams` from the repository root.
+
+To regenerate the experimental figures with `reports/build_report_figures.py`, prepare the following inputs:
+
+- **Source images.** Set `CELEBA_REF_IMG_DIR` to the folder containing the CelebAMask-HQ JPEGs. The Track A visual comparisons use IDs `1816`, `9658` and `12754`. [Dataset guide](DATA.md)
+- **Track A predictions.** For each of the four methods in section 2, add `--sample-ids benchmarks/celebahq_test_vis_12.json --samples-dir "runs/final_test_2824_v1/samples_12/$method"` to the Track A evaluation command.
+- **Track B inputs.** Build the degraded benchmarks from section 2. Place the PNGs for these IDs in `runs/report_samples/<tier>/lr/` and `runs/report_samples/<tier>/hr/`, retaining names such as `celebamask_hq__1816.png`. The generated pairs are inside `<benchmark-root>/<tier>/<split>/`.
+
+  | Benchmark tier | Split | Image IDs |
+  | --- | --- | --- |
+  | `test_mild` | test | 1816 |
+  | `test_medium` | test | 1816, 14754, 15535, 25573 |
+  | `test_severe` | test | 17451, 27065 |
+  | `val256_medium` | val | 4246, 15585 |
+
+- **Weights.** Import the released checkpoints under `runs/checkpoints/`. The BatchNorm comparison figure also requires the optional `runs/checkpoints/track_b/hifacegan_25k_bn_recal.pt`. Its location on the project Modal volume is recorded as `recal_checkpoint_path` in the diagnostic report. Check its hash with `python -m tools.fetch_checkpoints --verify-only --include-optional`. [Checkpoint guide](../checkpoints/README.md) · [Diagnostic report](../results/track_b_hifacegan_bn_diag_v1/hifacegan_bn_diag_report.json)
+
+With these inputs in place, run from the repository root. The script reads the archived numeric results from `results/` and the generated samples from `runs/`.
+
+```bash
+FACE_SR_RESULTS_ROOT=results python reports/build_report_figures.py
+```
+
+The Gradio screenshot is a separate capture already in `reports/images/`. The compiled report uses it alongside the generated figures.

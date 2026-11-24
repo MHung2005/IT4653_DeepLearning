@@ -19,6 +19,7 @@ import torch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNS_ROOT = Path(os.environ.get("FACE_SR_RUNS_ROOT", REPO_ROOT / "runs")).resolve()
+RESULTS_ROOT = Path(os.environ.get("FACE_SR_RESULTS_ROOT", RUNS_ROOT)).resolve()
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -194,8 +195,8 @@ def build_ch1_problem_scale(engine_b: FaceSRDemoEngine) -> None:
     lr_near = lr.resize((HR_SIZE, HR_SIZE), Image.Resampling.NEAREST)
     bic = _run_model_on_lr(None, lr, engine_b.device)
     psfr = _run_model_on_lr(engine_b.models["psfrgan"], lr, engine_b.device)
-    row_bic = _read_csv_row(RUNS_ROOT / "track_b_b4_v1/bicubic/test_medium_bicubic.csv", "celebamask_hq:15535")
-    row_psfr = _read_csv_row(RUNS_ROOT / "track_b_b4_v1/psfrgan/test_medium_psfrgan.csv", "celebamask_hq:15535")
+    row_bic = _read_csv_row(RESULTS_ROOT / "track_b_b4_v1/bicubic/test_medium_bicubic.csv", "celebamask_hq:15535")
+    row_psfr = _read_csv_row(RESULTS_ROOT / "track_b_b4_v1/psfrgan/test_medium_psfrgan.csv", "celebamask_hq:15535")
 
     crop_box = (128, 170, 344, 340)  # Eye/nose/upper cheek detail region
     panels = [
@@ -412,7 +413,7 @@ def build_ch3_degradation_pipeline() -> None:
 
 
 def build_ch4_b3_trajectories() -> None:
-    b2 = json.loads((RUNS_ROOT / "track_b_b2_v1/reports/b2_zero_shot_report.json").read_text())
+    b2 = json.loads((RESULTS_ROOT / "track_b_b2_v1/reports/b2_zero_shot_report.json").read_text())
     bic = b2["methods"]["bicubic"]["macro_mean"]
 
     series: dict[str, dict[str, list[Any]]] = {}
@@ -424,7 +425,7 @@ def build_ch4_b3_trajectories() -> None:
         lpips_vals = [m0["lpips_mean"]]
         psnr_vals = [m0["psnr_rgb_mean"]]
         ssim_vals = [m0["ssim_rgb_mean"]]
-        for val_file in sorted((RUNS_ROOT / "track_b_b3_v1" / model_key).glob("val_step_*.json")):
+        for val_file in sorted((RESULTS_ROOT / "track_b_b3_v1" / model_key).glob("val_step_*.json")):
             payload = json.loads(val_file.read_text())
             steps.append(int(payload["adaptation_step"]))
             lpips_vals.append(float(payload["macro_mean_lpips"]))
@@ -499,8 +500,8 @@ def build_ch4_b3_trajectories() -> None:
 
 
 def build_ch4_b4_metrics_bars() -> None:
-    ta = json.loads((RUNS_ROOT / "final_test_2824_v1/comparison_test2824.json").read_text())["methods"]
-    b4 = json.loads((RUNS_ROOT / "track_b_b4_v1/reports/b4_final_test_report.json").read_text())["methods"]
+    ta = json.loads((RESULTS_ROOT / "final_test_2824_v1/comparison_test2824.json").read_text())["methods"]
+    b4 = json.loads((RESULTS_ROOT / "track_b_b4_v1/reports/b4_final_test_report.json").read_text())["methods"]
 
     regimes = [
         ("Bicubic\n(Clean)", lambda m: {
@@ -590,10 +591,10 @@ def build_ch4_track_a_visual_zoom() -> None:
         ("12754", "12754 (bề mặt mịn, Bicubic rất cao)", (135, 175, 355, 355)),
     ]
     csv_map = {
-        "bicubic": RUNS_ROOT / "final_test_2824_v1/bicubic_test2824.csv",
-        "sparnet": RUNS_ROOT / "final_test_2824_v1/sparnet_step25000_test2824.csv",
-        "hifacegan": RUNS_ROOT / "final_test_2824_v1/hifacegan_step10000_test2824.csv",
-        "psfrgan": RUNS_ROOT / "final_test_2824_v1/psfrgan_step10000_test2824.csv",
+        "bicubic": RESULTS_ROOT / "final_test_2824_v1/bicubic_test2824.csv",
+        "sparnet": RESULTS_ROOT / "final_test_2824_v1/sparnet_step25000_test2824.csv",
+        "hifacegan": RESULTS_ROOT / "final_test_2824_v1/hifacegan_step10000_test2824.csv",
+        "psfrgan": RESULTS_ROOT / "final_test_2824_v1/psfrgan_step10000_test2824.csv",
     }
 
     nrows = len(sample_cases) * 2
@@ -667,7 +668,7 @@ def build_ch4_track_b_visual_zoom(engine_b: FaceSRDemoEngine) -> None:
             model = None if key == "bicubic" else engine_b.models[key]
             out_img = _run_model_on_lr(model, lr, engine_b.device)
             local_psnr, local_ssim = _metrics_vs_hr(out_img, hr)
-            csv_path = RUNS_ROOT / f"track_b_b4_v1/{key}/{tier}_{key}.csv"
+            csv_path = RESULTS_ROOT / f"track_b_b4_v1/{key}/{tier}_{key}.csv"
             csv_row = _read_csv_row(csv_path, sample_id)
             assert abs(local_psnr - csv_row["psnr_rgb"]) < 0.05, (
                 f"PSNR mismatch on {tier}/{sample_id}/{key}: local={local_psnr:.4f} vs csv={csv_row['psnr_rgb']:.4f}"
