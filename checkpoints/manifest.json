@@ -2,9 +2,10 @@
   "schema_version": 1,
   "release": {
     "tag": "checkpoints-v1",
+    "github_release_url": "https://github.com/MHung2005/IT4653_DeepLearning/releases/tag/checkpoints-v1",
     "github_base_url": null,
     "huggingface_url_template": null,
-    "notes": "The seven required checkpoints are distributed separately. See checkpoints/README.md."
+    "notes": "Sign in to GitHub with repository access, download the seven required assets from the release, and import them with --source-dir."
   },
   "totals": {
     "required_bytes": 3670176942,

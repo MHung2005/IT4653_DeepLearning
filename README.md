@@ -76,7 +76,7 @@ Nếu người dùng quen data nằm ở đường dẫn khác, dùng `--source-
 
 ## Checkpoint
 
-Đặt checkpoint theo cấu trúc trong [hướng dẫn checkpoint](checkpoints/README.md). Nếu bạn đã tải bảy tệp về một thư mục, nhập chúng vào `runs/checkpoints/` rồi kiểm tra checksum.
+Đăng nhập bằng tài khoản GitHub có quyền xem repo và tải bảy tệp về cùng một thư mục. Sau đó nhập chúng vào `runs/checkpoints/` và kiểm tra checksum. [GitHub Release checkpoints-v1](https://github.com/MHung2005/IT4653_DeepLearning/releases/tag/checkpoints-v1) · [Hướng dẫn checkpoint](checkpoints/README.md)
 
 ```bash
 python -m tools.fetch_checkpoints --source-dir "/duong-dan/thu-muc-checkpoint"

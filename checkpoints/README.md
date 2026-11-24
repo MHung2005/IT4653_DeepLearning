@@ -2,7 +2,7 @@
 
 These checkpoint files correspond to the official Track A and Track B results in [`results/`](../results/).
 
-The seven required files total about 3.42 GiB. The optional BatchNorm diagnostic is about 0.89 GiB. The manifest currently has no download URL. Use the local import commands below when you have the files.
+The seven required files total about 3.42 GiB. Sign in to GitHub with an account that can access the team repository, then download the release assets. [GitHub Release checkpoints-v1](https://github.com/MHung2005/IT4653_DeepLearning/releases/tag/checkpoints-v1)
 
 | File | Track | Step | Role | SHA-256 |
 | --- | --- | ---: | --- | --- |
@@ -33,8 +33,6 @@ python -m tools.fetch_checkpoints --files track_b/psfrgan_best.pt
 
 Verification is byte-exact: expected size plus SHA-256 from `checkpoints/manifest.json`.
 
-## GitHub Release
-
-Publish the seven required files as assets of the `checkpoints-v1` release using the exact `asset` filenames in the manifest. For direct downloads, pass the real release download base as `--base-url "$CHECKPOINT_RELEASE_URL"`. Once verified, record it in `release.github_base_url` so `python -m tools.fetch_checkpoints` can download by default. For a private release, team members can sign in to GitHub, download the assets, and import the files using `--source-dir`.
+The optional 0.89 GiB checkpoint is used for the BatchNorm diagnostic.
 
 Expected result snapshots are in [`results/`](../results/): Track A final test [`results/final_test_2824_v1/comparison_test2824.json`](../results/final_test_2824_v1/comparison_test2824.json) and Track B final report [`results/track_b_b4_v1/reports/b4_final_test_report.json`](../results/track_b_b4_v1/reports/b4_final_test_report.json).
