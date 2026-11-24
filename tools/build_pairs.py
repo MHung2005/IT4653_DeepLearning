@@ -194,7 +194,7 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--source-root", dest="source_roots", action="append",
-                        help="Override an image root, e.g. celebamask_hq=/kaggle/input/.../CelebA-HQ-img")
+                        help="Override an image root, e.g. celebamask_hq=/path/to/CelebA-HQ-img")
     args = parser.parse_args()
     print(json.dumps(build_pairs(**vars(args)), indent=2))
 

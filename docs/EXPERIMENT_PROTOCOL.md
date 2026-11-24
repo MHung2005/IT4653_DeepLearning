@@ -7,7 +7,7 @@ Trên cùng ảnh mặt LR 128×128, các kiến trúc chú ý không gian (SPAR
 ## Dữ liệu
 
 - Nguồn hiện có: CelebAMask-HQ gồm 30.000 ảnh 1024×1024. Giữ split sẵn có: 24.183 train, 2.993 val, 2.824 test; **không khẳng định identity-disjoint**.
-- Tạo HR RGB 512×512 từ ảnh nguồn bằng Pillow bicubic; tạo LR RGB 128×128 từ HR bằng Pillow bicubic. Bộ 30.000 cặp PNG đã được lưu ở máy cục bộ để kiểm tra recipe. Train trên Modal và notebook Kaggle sinh cặp LR/HR trực tiếp từ JPEG trong RAM để tiết kiệm lưu trữ; benchmark 256 validation vẫn lưu PNG và SHA-256 từng cặp trong `pairs.csv`.
+- Tạo HR RGB 512×512 từ ảnh nguồn bằng Pillow bicubic; tạo LR RGB 128×128 từ HR bằng Pillow bicubic. Bộ 30.000 cặp PNG đã được lưu ở máy cục bộ để kiểm tra recipe. Train trên Modal sinh cặp LR/HR trực tiếp từ JPEG trong RAM để tiết kiệm lưu trữ; benchmark 256 validation vẫn lưu PNG và SHA-256 từng cặp trong `pairs.csv`.
 - `benchmarks/celebahq_val_256.json` khóa 256 ID validation; test không dùng để chọn cấu hình hoặc checkpoint.
 - Mọi mô hình nhận cùng thông tin LR128. Mô hình cần khung 512 chỉ được nhận LR128 phóng bicubic lên 512.
 - Giao thức hiện tại chỉ có **bicubic x4 sạch**. Blur/noise/JPEG và ảnh thật là track riêng, chỉ thêm sau khi khóa recipe và train/eval hoạt động.
@@ -38,4 +38,4 @@ Baseline bicubic trên 256 validation: PSNR 31,0648 dB; SSIM 0,84735. Kết qu�
 
 ## Ngân sách
 
-Ưu tiên Kaggle T4 miễn phí khi có input dữ liệu hợp lệ. T4×2 có VRAM riêng. Pilot ảnh thật trên Modal T4, batch 1, PyTorch 2.6 AMP: SPARNet 128/10 có 12,02M tham số, 8,84 GiB VRAM đỉnh và khoảng 0,2 giây/bước sau khi khởi động; HiFaceGAN `ngf=48` có 79,87M tham số, **13,62 GiB** VRAM đỉnh và khoảng 0,35 giây/bước. Phép profile HiFaceGAN bằng tensor ngẫu nhiên trước đó chỉ báo 3,39 GiB và không đại diện cho train ảnh thật có optimizer; dùng số đo pilot thực để chọn GPU. [Bảng giá Modal](https://modal.com/pricing) cho T4 và chi phí CPU/RAM cần được kiểm tra theo thời điểm chạy; ngân sách project do người dùng nêu là khoảng $27.
+Pilot ảnh thật trên Modal T4, batch 1, PyTorch 2.6 AMP: SPARNet 128/10 có 12,02M tham số, 8,84 GiB VRAM đỉnh và khoảng 0,2 giây/bước sau khi khởi động; HiFaceGAN `ngf=48` có 79,87M tham số, **13,62 GiB** VRAM đỉnh và khoảng 0,35 giây/bước. Phép profile HiFaceGAN bằng tensor ngẫu nhiên trước đó chỉ báo 3,39 GiB và không đại diện cho train ảnh thật có optimizer; dùng số đo pilot thực để chọn GPU. [Bảng giá Modal](https://modal.com/pricing) cho T4 và chi phí CPU/RAM cần được kiểm tra theo thời điểm chạy; ngân sách project do người dùng nêu là khoảng $27.

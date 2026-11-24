@@ -1,4 +1,4 @@
-"""Bundle experiment code and manifests for a Kaggle notebook, without face images."""
+"""Bundle experiment code and manifests for cloud runs, without face images."""
 
 import argparse
 import json

@@ -112,15 +112,11 @@ Chạy từ thư mục gốc của repo. Các lệnh dùng gói do `python -m to
 
 Bước xác minh tạo `runs/track_b_b3_v1/reports/b4_preflight_modal_lock.json` trên máy. Bước đánh giá cuối dùng tệp này để kiểm tra checkpoint trên volume Modal.
 
-## Kaggle T4
-
-[Notebook pilot](kaggle/Face_SR_Pilot.ipynb) dùng một GPU T4 để tạo 256 cặp validation, train 200 bước cho mỗi generator SPARNet-x4 và HiFaceGAN-x4 từ ảnh nguồn JPEG đọc trực tiếp, rồi đánh giá trên benchmark. Nó không cần lưu 30.000 cặp PNG (~10 GB) trong phiên Kaggle. Mã nguồn được nhúng sẵn trong notebook. Tạo lại notebook khi code thay đổi bằng `python -m tools.package_code && python -m tools.make_kaggle_notebook`. Notebook chỉ cần một input dữ liệu: thư mục ảnh `CelebA-HQ-img` chứa `0.jpg` đến `29999.jpg`; không cần upload mask/annotation/cặp LR-HR/ZIP mã nguồn. [Điều kiện CelebAMask-HQ của tác giả](https://github.com/switchablenorms/CelebAMask-HQ#dataset-agreement) hạn chế sao chép và phân phối tập ảnh.
-
 ## Mã nguồn các mô hình và bản quyền
 
 Mã nguồn các kiến trúc được nhúng trực tiếp trong [`face_sr/models/`](face_sr/models/), bao gồm tệp `LICENSE` và revision gốc của từng mô hình. Xem [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Góc đóng góp của project được mô tả riêng ở [`docs/FACE_MODEL_REVIEW.md`](docs/FACE_MODEL_REVIEW.md): luồng đóng gói dữ liệu bên ngoài, đóng gói người dùng cuối bằng Modal/Kaggle, các bước B1–B4, cấu trúc repo, metric đo PSNR/SSIM/LPIPS và những điểm tái lập kỹ thuật. Repo hiện tại không cấp license riêng cho code project ngoài các tệp `LICENSE` của model.
+Góc đóng góp của project được mô tả riêng ở [`docs/FACE_MODEL_REVIEW.md`](docs/FACE_MODEL_REVIEW.md): luồng đóng gói dữ liệu bên ngoài, đóng gói người dùng cuối bằng Modal, các bước B1–B4, cấu trúc repo, metric đo PSNR/SSIM/LPIPS và những điểm tái lập kỹ thuật. Repo hiện tại không cấp license riêng cho code project ngoài các tệp `LICENSE` của model.
 
 ## Demo Gradio cục bộ
 
