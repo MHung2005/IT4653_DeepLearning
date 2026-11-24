@@ -18,7 +18,6 @@ data/manifest.csv                         # split, expected sha256 = 1b3c0a29d46
 data/sources.json                         # root: data/CelebAMask-HQ/CelebA-HQ-img
 data/pairs_celebahq_128_512_v1/{pairs.csv,recipe.json}
 data/celebamaskhq_labels_512/{masks.csv,recipe.json}
-data/benchmarks/celebahq_val_256.json
 benchmarks/celebahq_val_256.json          # frozen validation IDs
 benchmarks/celebahq_test_2824.json        # frozen test IDs
 ```

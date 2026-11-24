@@ -46,7 +46,7 @@ CelebAMask-HQ có 24.183 ảnh train, 2.993 ảnh validation và 2.824 ảnh tes
 | `face_sr/models/` | Mã nguồn kiến trúc HiFaceGAN, SPARNet và PSFRGAN được nhúng sẵn, kèm license và revision gốc. |
 | `face_sr/hifacegan.py`, `face_sr/sparnet.py`, `face_sr/psfrgan.py` | Adapter trỏ đến `face_sr/models/` (hàm `upstream` cũ chỉ giữ signature). |
 | `tools/` | Lệnh chuẩn bị dữ liệu, train, đánh giá và tổng hợp kết quả. |
-| `cloud/` | Các lệnh chạy trên Modal cho chuỗi thí nghiệm suy giảng và chẩn đoán HiFaceGAN. |
+| `cloud/` | Các lệnh chạy trên Modal cho huấn luyện, đánh giá và chẩn đoán HiFaceGAN. |
 | `benchmarks/`, `tests/`, `results/` | ID cố định, kiểm thử, và bản ghi kết quả tái lập. |
 | `checkpoints/` | Bản mô tả + hướng dẫn download/verify checkpoint. |
 
@@ -95,7 +95,9 @@ python -m tools.evaluate --pairs data/benchmarks/celebahq_test_2824_pairs \
 
 Để đánh giá Track B, tạo ba bộ `test_mild`, `test_medium` và `test_severe` rồi chạy cả bốn phương pháp trên mỗi mức. [Lệnh tạo bộ test, đánh giá và tính trung bình ba mức](docs/REPRODUCIBILITY.md#track-b-on-the-three-degraded-test-sets)
 
-## Chạy thí nghiệm suy giảng tổng hợp trên Modal
+## Chạy thí nghiệm suy giảm tổng hợp trên Modal
+
+Phần này ghi lại quy trình tham chiếu trên Modal. Để tái đo các chỉ số bằng checkpoint trên máy riêng, dùng [hướng dẫn chạy cục bộ](docs/REPRODUCIBILITY.md#2-quick-evaluation-path).
 
 Chạy từ thư mục gốc của repo. Các lệnh dùng gói do `python -m tools.package_code` tạo, cùng dữ liệu và checkpoint trên các volume của project.
 
