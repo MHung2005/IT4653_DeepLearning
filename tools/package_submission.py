@@ -37,7 +37,7 @@ def tracked_files() -> list[Path]:
     paths = [Path(raw.decode("utf-8")) for raw in git_output("ls-files", "-z").split(b"\0") if raw]
     if not paths or any(path.is_absolute() or ".." in path.parts for path in paths):
         raise ValueError("Invalid tracked file paths from Git.")
-    return sorted(paths)
+    return sorted(path for path in paths if path.parts[0] != "runs")
 
 
 def package(with_weights: bool, out_dir: Path) -> Path:

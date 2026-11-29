@@ -13,7 +13,7 @@ The main research result is a measured **tradeoff** between clean bicubic recons
 | E3 `runs/phase_e3_30k/best.pt` | FaceSwinIR EMA, step 30,000, clean Track A reference | `40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323` |
 | 5k `runs/phase_e4_finetune_5k/checkpoint_step_5000.pt` | FaceSwinIR EMA, step 5,000, real-LR demo default | `7b8ef3632ffc71337b7bd7c5763b41d32c970703af7968d039fb0bc1ab3a08da` |
 
-Both are loaded from `ema_state_dict` with strict state-dict matching. The demo refuses a missing or wrong checkpoint. Checkpoints, dataset images, and generated galleries stay outside Git.
+Both are loaded from `ema_state_dict` with strict state-dict matching. The demo refuses a missing or wrong checkpoint. The [checkpoint archive](CHECKPOINTS.md) uses Git LFS. Dataset images and generated galleries stay outside Git.
 
 The final CelebAMask-HQ **test** result belongs to E3 only: 31.8298 dB PSNR and 0.8874 SSIM on 2,824 Track A bicubic examples, versus 31.2664 dB and 0.8786 for ResidualSmall. This single-seed comparison is not compute matched. The 5k checkpoint was not evaluated on that final test set. See `runs/phase_e4b_test/summary.json` for the frozen test record.
 

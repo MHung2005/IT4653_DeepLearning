@@ -27,6 +27,12 @@ dependencies = [
 dev = [
     "pytest>=7.0.0",
 ]
+analysis = [
+    "matplotlib>=3.5.0",
+    "seaborn>=0.12.0",
+    "nbformat>=5.0.0",
+    "jupyterlab>=3.0.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

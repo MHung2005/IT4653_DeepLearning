@@ -34,10 +34,11 @@ Mô hình có khoảng 0,44 triệu tham số nên dễ train và chạy nhanh, 
 
 ## 4. FaceAttnSR
 
-`FaceAttnSR` giữ gần nguyên backbone của ResidualSmall và thêm spatial attention. Từ feature map, nhánh attention tạo mask không gian `A` trong khoảng `[0,1]`; feature được điều chế theo vị trí:
+`FaceAttnSR` giữ nguyên backbone của `ResidualSmall` và thêm nhánh spatial attention trong từng residual block. Từ nhánh phần dư `R(F)` gồm 48 kênh, một convolution `3×3` (`48 → 1`) qua hàm sigmoid tạo bản đồ spatial attention một kênh `A(F)` trong khoảng `(0,1)`. Bản đồ này được broadcast cho cả 48 kênh để điều chế phần dư trước phép cộng tắt:
 
 \[
-\mathbf{F}_{out}=\mathbf{F}\odot(1+\mathbf{A}).
+\mathbf{A}(\mathbf{F}) = \sigma\!\left(\operatorname{Conv}_{3\times 3}^{48\to 1}(R(\mathbf{F}))\right), \qquad
+\mathbf{F}_{\text{out}} = \mathbf{F} + R(\mathbf{F}) \odot \mathbf{A}(\mathbf{F}).
 \]
 
 Ý tưởng là tăng trọng số tại vùng hữu ích như mắt, miệng và đường biên. Tuy nhiên attention không tự tạo thêm thông tin đã mất; nếu backbone nhỏ hoặc mask chưa học được ngữ nghĩa mặt, lợi ích có thể rất ít. Kết quả test của dự án cho thấy FaceAttnSR không vượt ResidualSmall, đây là một kết quả âm cần được báo cáo trung thực.

@@ -60,6 +60,12 @@ def test_demo_uses_ema_and_does_not_invent_hr_for_lr(tmp_path):
     assert hr_outputs[5].size == (256, 256)
     assert "**PSNR RGB, crop 4:**" in hr_outputs[6]
 
+    webcam_outputs = engine.process_image(Image.new("RGB", (640, 480), (80, 90, 100)))
+    assert all(image.size == (256, 256) for image in webcam_outputs[:4])
+    assert webcam_outputs[5].size == (256, 256)
+    assert "crop vuông ở giữa (480×480)" in webcam_outputs[6]
+    assert "**PSNR RGB, crop 4:**" in webcam_outputs[6]
+
     with pytest.raises(ValueError, match="crop/căn chỉnh"):
         engine.process_image(Image.new("RGB", (320, 240)))
 

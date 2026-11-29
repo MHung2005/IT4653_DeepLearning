@@ -119,13 +119,26 @@ class PhaseE4DemoEngine:
             return None, None, None, None, None, None, "Hãy tải lên ảnh mặt đã crop."
 
         rgb = ImageOps.exif_transpose(image).convert("RGB")
-        size = rgb.size
+        original_size = rgb.size
+        size = original_size
         is_lr = size in ((64, 64), (128, 128))
-        if not is_lr and (size[0] != size[1] or size[0] < 256):
+        if not is_lr and min(size) < 256:
             raise ValueError(
                 f"Ảnh có kích thước {size[0]}×{size[1]}. "
                 "Hãy crop/căn chỉnh khuôn mặt thành LR 64×64, LR 128×128 "
-                "hoặc HR vuông từ 256×256 trở lên."
+                "hoặc dùng ảnh/webcam có cả hai cạnh từ 256 px trở lên."
+            )
+
+        crop_note = ""
+        if not is_lr and size[0] != size[1]:
+            crop_size = min(size)
+            left = (size[0] - crop_size) // 2
+            top = (size[1] - crop_size) // 2
+            rgb = rgb.crop((left, top, left + crop_size, top + crop_size))
+            size = rgb.size
+            crop_note = (
+                f"Ảnh {original_size[0]}×{original_size[1]} từ webcam/tệp tải lên "
+                f"đã được crop vuông ở giữa ({crop_size}×{crop_size}).  \n"
             )
         tensor = TF.to_tensor(rgb).float().clamp(0.0, 1.0)
         hr = None if is_lr else tensor
@@ -165,7 +178,7 @@ class PhaseE4DemoEngine:
             if finetune is not None:
                 finetune_psnr, _ = calculate_psnr(finetune, hr, crop_border=4)
                 description += f" Fine-tune 5k EMA {finetune_psnr:.2f} dB."
-        description = resize_note + description
+        description = crop_note + resize_note + description
         description += f"  \nThời gian suy luận: {elapsed:.2f} giây ({self.device})."
         return (
             TF.to_pil_image(lr_preview),
@@ -214,30 +227,19 @@ def packaged_examples() -> list[str]:
     return [str(path) for path in paths]
 
 
-def build_app(engine: PhaseE4DemoEngine, examples: list[str], lr_examples: list[str]) -> gr.Blocks:
+def build_app(engine: PhaseE4DemoEngine) -> gr.Blocks:
     with gr.Blocks(title="Face-SR: E3 vs fine-tune 5k") as app:
         gr.Markdown(
             "# Face Super-Resolution ×4\n"
             "So sánh Bicubic, ResidualSmall, E3 EMA và Fine-tune 5k EMA. "
             "Với ảnh LR thật, xem Fine-tune 5k là kết quả chính và dùng E3 để đối chiếu. "
             "Ảnh đầu vào phải là mặt đã crop/căn chỉnh: LR 64×64, LR 128×128 "
-            "hoặc HR vuông từ 256×256. "
-            "HR lớn hơn 256×256 sẽ được resize về 256×256 trước khi tạo LR. "
+            "hoặc HR có hai cạnh từ 256 px trở lên. "
+            "Ảnh webcam/chữ nhật sẽ được crop vuông ở giữa; HR sau đó được resize "
+            "về 256×256 trước khi tạo LR. Hãy đặt khuôn mặt ở giữa khung hình. "
             "Demo không tự phát hiện hay căn chỉnh khuôn mặt."
         )
         input_image = gr.Image(type="pil", label="Ảnh mặt đầu vào")
-        gr.Examples(
-            examples=packaged_examples(), inputs=input_image,
-            label="Ảnh CC0 kèm gói: HR 256×256 và LR 64×64 tổng hợp Track A",
-        )
-        gr.Markdown(
-            "Ảnh HR mẫu tạo LR tổng hợp để minh họa PSNR. Ảnh LR mẫu là cùng ảnh đã thu nhỏ; "
-            "khi chọn LR, demo không có HR đầu vào nên không hiển thị PSNR."
-        )
-        if lr_examples:
-            gr.Examples(examples=lr_examples, inputs=input_image, label="Ví dụ LR thật 128×128 (không có HR)")
-        if examples:
-            gr.Examples(examples=examples, inputs=input_image, label="Ví dụ từ validation split")
         run_button = gr.Button("Tạo ảnh SR", variant="primary")
         with gr.Row():
             lr_output = gr.Image(type="pil", label="LR (phóng gần nhất)")
@@ -320,7 +322,7 @@ def main():
         else:
             print("Không có ảnh validation local; đã kiểm tra bằng ảnh fixture HR/LR.")
         return
-    build_app(engine, examples, lr_examples).launch(server_name="127.0.0.1", server_port=args.port)
+    build_app(engine).launch(server_name="127.0.0.1", server_port=args.port)
 
 
 if __name__ == "__main__":

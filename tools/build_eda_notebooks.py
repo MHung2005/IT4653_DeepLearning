@@ -1041,6 +1041,7 @@ def build_notebook_5() -> nbf.NotebookNode:
         "import seaborn as sns\n"
         "from PIL import Image\n"
         "import torch\n"
+        "import torchvision.transforms.functional as TF\n"
         "\n"
         "PROJECT_ROOT = Path('.').resolve()\n"
         "if not (PROJECT_ROOT / 'src').exists() and (PROJECT_ROOT.parent / 'src').exists():\n"

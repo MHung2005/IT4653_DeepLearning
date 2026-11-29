@@ -1,0 +1,48 @@
+# FaceResUNet: pre-upsampling residual U-Net (bicubic x4 -> U-Net -> + bicubic).
+# Same data protocol and step budget as final_baseline.yaml (Track A, seed 42,
+# 30k steps, batch 16, Adam 2e-4, bf16_auto). Unlike the two legacy CNN runs it
+# also uses warmup-cosine and EMA (as SwinIR does) - report this difference.
+project_name: face_res_unet_celebahq
+seed: 42
+
+data:
+  images_root: data/CelebAMask-HQ/CelebA-HQ-img
+  manifests_root: data/splits
+
+model:
+  name: face_res_unet
+  upscale: 4
+  base_channels: 32
+  channel_mults: [1, 2, 4, 4]   # 256 -> 128 -> 64 -> 32 (bottleneck 32x32)
+  num_blocks: 2
+  bottleneck_blocks: 2
+  residual_scale: 1.0
+  norm: none                    # none | groupnorm (no BatchNorm)
+  num_groups: 8
+  skip_mode: concat             # concat | add
+  upsample: pixelshuffle        # pixelshuffle | bilinear | transpose
+  zero_init_tail: true          # step-0 output == bicubic
+  target_max_trainable_parameters: 4000000
+
+train:
+  steps: 30000
+  batch_size: 16
+  optimizer:
+    name: adam
+    betas: [0.9, 0.99]
+    weight_decay: 0.0
+  lr: 0.0002
+  scheduler:
+    name: warmup_cosine
+    total_steps: 30000
+    warmup_steps: 1000
+    min_lr: 0.000001
+  ema:
+    enabled: true
+    decay: 0.999
+    use_for_validation: true
+  amp: bf16_auto
+  val_interval: 1000
+  checkpoint_interval: 5000
+  log_interval: 100
+  num_workers: 4

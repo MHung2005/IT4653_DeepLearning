@@ -50,9 +50,9 @@ Truy cập `http://127.0.0.1:7860`. Nếu máy có CUDA và PyTorch nhận GPU, 
 
 - **64×64:** LR chuẩn của bài toán, xuất 256×256.
 - **128×128:** demo suy luận ở kích thước lớn hơn, xuất 512×512. Đây không phải giao thức đánh giá chính trong báo cáo.
-- **Ảnh vuông từ 256×256:** được xem là HR; demo tạo LR bằng Track A rồi mới chạy model, do đó có thể tính PSNR.
+- **Ảnh từ 256×256:** được xem là HR; ảnh chữ nhật hoặc ảnh chụp webcam được crop vuông ở giữa, resize về 256×256, rồi demo tạo LR bằng Track A. Do đó có thể tính PSNR cho pipeline mô phỏng này.
 
-Ảnh LR thật không có HR sẽ **không** được tính PSNR. Demo không tự tìm hoặc căn chỉnh khuôn mặt; hãy crop mặt trước khi tải lên.
+Ảnh LR thật không có HR sẽ **không** được tính PSNR. Demo không tự tìm hoặc căn chỉnh khuôn mặt; khi dùng webcam hãy đặt mặt ở giữa khung hình.
 
 ## 3. Smoke train không cần dataset
 
@@ -81,7 +81,7 @@ which python       # Windows: where python
 
 ### Thiếu checkpoint
 
-Checkpoint bị loại khỏi Git vì dung lượng lớn. Hãy lấy gói demo của nhóm hoặc đặt file đúng đường dẫn ở mục 2. Không đổi tên `best.pt` thành checkpoint khác nếu chưa kiểm tra metadata step và loại trọng số.
+Nếu file `.pt` còn là con trỏ Git LFS, hãy dùng lệnh tải ba checkpoint ở [README](../README.md). Có thể dùng gói demo của nhóm với các file nằm đúng đường dẫn ở mục 2. Xem [danh mục checkpoint](CHECKPOINTS.md) để tìm các mốc train khác.
 
 ### CPU chạy chậm
 

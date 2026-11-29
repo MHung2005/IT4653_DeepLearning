@@ -5,7 +5,7 @@ This project uses the **CelebAMask-HQ** dataset strictly for academic research a
 
 - **Non-Commercial / Research-Only**: The CelebAMask-HQ dataset is available for non-commercial research purposes only.
 - **No Redistribution**: In strict compliance with the dataset terms and project constraints (Section 0 and Section 8 of `IMPLEMENTATION_PLAN.md`), raw dataset images, segmentation masks, or any derived photos must **never** be committed or redistributed in this repository.
-- **Gitignore Protection**: Raw images and checkpoints under `data/` and `runs/` are excluded by `.gitignore`. The small, non-image benchmark specification `data/benchmarks/val_sparnethd_256.json` is intentionally tracked for reproducibility.
+- **Gitignore Protection**: Raw images and generated run artifacts are excluded by `.gitignore`. The repository tracks the non-image benchmark specification `data/benchmarks/val_sparnethd_256.json` and the [project-trained checkpoints](docs/CHECKPOINTS.md) for non-commercial research and education.
 
 ## Obtaining the Dataset
 Users must download and extract the dataset themselves from official sources:

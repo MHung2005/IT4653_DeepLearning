@@ -4,7 +4,7 @@
 
 1. Tạo nhánh theo mục đích: `feature/...`, `fix/...`, `docs/...` hoặc `refactor/...`.
 2. Giữ mỗi commit giải quyết một nhóm thay đổi rõ ràng.
-3. Không commit dataset, checkpoint, log, token hoặc đường dẫn cá nhân.
+3. Không commit dataset, log, token hoặc đường dẫn cá nhân.
 4. Chạy test và `git diff --check` trước khi push.
 
 ## Nguyên tắc kỹ thuật
@@ -17,7 +17,7 @@
 
 ## Không đưa lên Git
 
-Các đường dẫn `data/`, `runs/`, `submission/` và file `*.pt`, `*.pth`, `*.ckpt` đã được ignore. Trước commit, luôn kiểm tra:
+Dataset, gói nộp và artifact phát sinh trong `runs/` được Git bỏ qua theo mặc định. Các checkpoint của nhóm trong [danh mục lưu trữ](docs/CHECKPOINTS.md) được theo dõi bằng Git LFS. Trước commit, luôn kiểm tra:
 
 ```bash
 git status --short

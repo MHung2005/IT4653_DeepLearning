@@ -37,7 +37,7 @@ Các khóa config cũ cho Track B, LPIPS và profiler có thể để nguyên t�
 - Dùng một `manifest.csv` cố định với `image_id,relative_hr_path,split`; đường dẫn tương đối so với `images_root`. Nếu có mapping và partition chính thức, dùng `tools/prepare_manifest.py --mapping ... --partition ...`. Nếu không, tạo split train/val/test theo seed cố định, lưu manifest và ghi rõ đây là **image-level split tự tạo**, không phải official hoặc identity-disjoint. Kiểm tra file tồn tại, ID/đường dẫn không trùng giữa các split.
 - Chỉ horizontal flip cho train; val/test không augmentation. Không dùng test để chỉnh kiến trúc, số bước, checkpoint hoặc preprocessing.
 - Bắt đầu với một tập con nhỏ của **ảnh mặt thật** để xác nhận mô hình học được, sau đó tăng lên theo thời gian/GPU thực tế. Tám ảnh fixture chỉ để kiểm tra pipeline; không đưa metric fixture vào bảng kết quả đồ án.
-- Không commit ảnh dataset, ảnh dẫn xuất, checkpoint lớn hoặc ảnh demo chứa dữ liệu bị hạn chế. Xem `LICENSE_AND_DATA.md`.
+- Không commit ảnh dataset, ảnh dẫn xuất hoặc ảnh demo chứa dữ liệu bị hạn chế. Checkpoint huấn luyện của nhóm được lưu qua Git LFS theo [danh mục](docs/CHECKPOINTS.md). Xem [LICENSE_AND_DATA.md](LICENSE_AND_DATA.md).
 
 ## 4. Các mốc triển khai, theo thứ tự ưu tiên
 

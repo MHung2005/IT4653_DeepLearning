@@ -22,10 +22,15 @@ src/face_sr/
 ├── eval/                 # benchmark selection và bootstrap helpers
 ├── interpret/            # forward hook, thống kê, hình cho notebook diễn giải layer
 └── models/
+    ├── blocks.py         # ResidualBlock (có cờ spatial attention)
     ├── registry.py       # build_model(config)
+<<<<<<< HEAD
     ├── blocks.py         # ResidualBlock dùng chung (không norm, attention tùy chọn)
     ├── residual_sr.py    # ResidualSmall; FaceAttnSR = ResidualSmall(attention=True)
     ├── res_unet.py       # FaceResUNet (pre-upsampling residual U-Net)
+=======
+    ├── residual_sr.py    # ResidualSmall và FaceAttnSR (dùng chung backbone)
+>>>>>>> 274ab299ada135247175c531ba5f3c100094688d
     └── swinir.py         # SwinIR/RSTB/window attention
 ```
 
