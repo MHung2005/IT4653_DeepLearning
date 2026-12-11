@@ -4,7 +4,6 @@ A missing checkpoint is an error: inspection of randomly initialised weights is
 never produced silently.
 """
 
-import hashlib
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,8 +12,8 @@ from typing import Any, Dict, List, Optional
 import torch
 import torch.nn as nn
 
+from face_sr.checkpoints import select_checkpoint_weights, sha256_file
 from face_sr.data.degrade import bicubic_upsample, load_hr_image, track_a_degrade
-from face_sr.inference import select_checkpoint_weights
 from face_sr.models.registry import build_model, count_trainable_parameters
 
 RUNS_DIR_ENV = "FACE_SR_RUNS_DIR"
@@ -39,14 +38,6 @@ def find_project_root(start: Optional[Path] = None) -> Path:
 def runs_dir(project_root: Path) -> Path:
     override = os.environ.get(RUNS_DIR_ENV)
     return Path(override) if override else project_root / "runs"
-
-
-def sha256_file(path: Path, chunk: int = 1 << 20) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(chunk), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 @dataclass

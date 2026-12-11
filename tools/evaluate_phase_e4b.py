@@ -12,11 +12,11 @@ from torch.utils.data import DataLoader
 import torchvision.transforms.functional as TF
 from torchvision.transforms import InterpolationMode
 
+from face_sr.checkpoints import select_checkpoint_weights, sha256_file
 from face_sr.data.dataset import FaceSRDataset
 from face_sr.data.degrade import bicubic_upsample
 from face_sr.eval.bootstrap import compute_paired_bootstrap_ci
-from face_sr.inference import select_checkpoint_weights
-from face_sr.metrics import calculate_psnr, calculate_ssim
+from face_sr.metrics import calculate_psnr_ssim
 from face_sr.models.registry import build_model, count_trainable_parameters
 from tools.evaluate_milestone_d import validate_evaluation_preconditions
 
@@ -24,14 +24,6 @@ from tools.evaluate_milestone_d import validate_evaluation_preconditions
 FROZEN_E3_SHA256 = "40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323"
 EXPECTED_TEST_IMAGES = 2824
 METRIC_NAMES = ("bicubic", "baseline", "attention", "swinir_ema")
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def choose_visual_ids(image_ids: list[str], manifest_checksum: str, seed: int = 42) -> list[str]:
@@ -149,8 +141,7 @@ def run_final_test(
             }
             metrics = {}
             for name in METRIC_NAMES:
-                _, psnr = calculate_psnr(outputs[name], hr, crop_border=4)
-                _, ssim = calculate_ssim(outputs[name], hr, crop_border=4)
+                (_, psnr), (_, ssim) = calculate_psnr_ssim(outputs[name], hr, crop_border=4)
                 metrics[name] = (psnr, ssim)
             for index, image_id in enumerate(batch["image_id"]):
                 row = {"image_id": image_id}

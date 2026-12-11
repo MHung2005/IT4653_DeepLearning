@@ -1,7 +1,28 @@
 """Tests for PSNR and SSIM metric calculation and border cropping."""
 
+import math
+
+import pytest
 import torch
-from face_sr.metrics import calculate_psnr, calculate_ssim
+from face_sr.metrics import calculate_psnr, calculate_psnr_ssim, calculate_ssim
+
+
+def test_joint_metrics_keep_per_image_protocol():
+    hr = torch.full((3, 3, 20, 24), 0.5)
+    sr = hr.clone()
+    sr[0, :, :4] = 4.0  # Only the cropped border differs.
+    sr[1] = 1.0
+    sr[2] = -3.0  # Must be clamped before measuring the error.
+
+    (psnr_mean, psnr), (ssim_mean, ssim) = calculate_psnr_ssim(sr, hr, data_range=2.0)
+    expected = [100.0, 10 * math.log10(4.0 / 0.25), 10 * math.log10(4.0 / 0.25)]
+    assert psnr == pytest.approx(expected)
+    assert psnr_mean == pytest.approx(sum(expected) / 3)
+    assert ssim_mean == pytest.approx(sum(ssim) / 3)
+    assert ssim == pytest.approx([
+        calculate_ssim(prediction, target, data_range=2.0)[0]
+        for prediction, target in zip(sr, hr)
+    ], abs=1e-6)
 
 
 def test_psnr_identical_images():

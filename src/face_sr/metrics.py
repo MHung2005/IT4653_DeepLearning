@@ -1,9 +1,26 @@
 """Metric implementations: PSNR and SSIM calculations with border cropping."""
 
 import math
-from typing import List, Tuple, Union
+from functools import lru_cache
+from typing import List, Tuple
 import torch
 import torch.nn.functional as F
+
+
+def _prepare_pair(
+    sr: torch.Tensor, hr: torch.Tensor, crop_border: int, data_range: float
+) -> tuple[torch.Tensor, torch.Tensor]:
+    assert sr.shape == hr.shape, f"Shape mismatch: sr {sr.shape} vs hr {hr.shape}"
+    if sr.ndim == 3:
+        sr, hr = sr.unsqueeze(0), hr.unsqueeze(0)
+    if crop_border > 0:
+        h, w = sr.shape[-2:]
+        assert h > 2 * crop_border and w > 2 * crop_border, (
+            f"Image dimensions ({h}, {w}) too small for border crop {crop_border}"
+        )
+        border = slice(crop_border, -crop_border)
+        sr, hr = sr[..., border, border], hr[..., border, border]
+    return sr.detach().clamp(0.0, data_range), hr.detach().clamp(0.0, data_range)
 
 
 def calculate_psnr(
@@ -31,45 +48,22 @@ def calculate_psnr(
         mean_psnr: Float mean PSNR in dB
         per_image_psnrs: List of float PSNRs for each image
     """
-    assert sr.shape == hr.shape, f"Shape mismatch: sr {sr.shape} vs hr {hr.shape}"
-
-    # Clamp predictions to valid range [0, 1]
-    sr_clamped = sr.detach().clamp(0.0, data_range)
-    hr_clamped = hr.detach().clamp(0.0, data_range)
-
-    # Convert single image [3, H, W] to batch [1, 3, H, W]
-    if sr_clamped.ndim == 3:
-        sr_clamped = sr_clamped.unsqueeze(0)
-        hr_clamped = hr_clamped.unsqueeze(0)
-
-    # Apply border crop
-    if crop_border > 0:
-        h, w = sr_clamped.shape[-2:]
-        assert h > 2 * crop_border and w > 2 * crop_border, (
-            f"Image dimensions ({h}, {w}) too small for border crop {crop_border}"
-        )
-        sr_eval = sr_clamped[..., crop_border:-crop_border, crop_border:-crop_border]
-        hr_eval = hr_clamped[..., crop_border:-crop_border, crop_border:-crop_border]
-    else:
-        sr_eval = sr_clamped
-        hr_eval = hr_clamped
-
-    batch_size = sr_eval.shape[0]
-    psnr_list: List[float] = []
-
-    for i in range(batch_size):
-        diff = sr_eval[i] - hr_eval[i]
-        mse = torch.mean(diff ** 2).item()
-        if mse <= 1e-12:
-            psnr = 100.0  # Perfect reconstruction representation
-        else:
-            psnr = 10.0 * math.log10((data_range ** 2) / mse)
-        psnr_list.append(psnr)
-
-    mean_psnr = sum(psnr_list) / len(psnr_list)
-    return mean_psnr, psnr_list
+    sr, hr = _prepare_pair(sr, hr, crop_border, data_range)
+    return _psnr(sr, hr, data_range)
 
 
+def _psnr(sr: torch.Tensor, hr: torch.Tensor, data_range: float) -> tuple[float, list[float]]:
+    # Transfer one batch of MSE values instead of synchronizing per image on CUDA.
+    squared_error = (sr - hr).square_()
+    mse_per_image = squared_error.mean(dim=(1, 2, 3)).tolist()
+    values = [
+        100.0 if mse <= 1e-12 else 10.0 * math.log10(data_range**2 / mse)
+        for mse in mse_per_image
+    ]
+    return sum(values) / len(values), values
+
+
+@lru_cache(maxsize=16)
 def _create_gaussian_window(window_size: int = 11, sigma: float = 1.5, channels: int = 3) -> torch.Tensor:
     """Create a 2D Gaussian filter window for SSIM computation."""
     coords = torch.arange(window_size, dtype=torch.float32) - window_size // 2
@@ -102,23 +96,21 @@ def calculate_ssim(
         mean_ssim: Float mean SSIM
         per_image_ssims: List of float SSIMs for each image
     """
-    assert sr.shape == hr.shape, f"Shape mismatch: sr {sr.shape} vs hr {hr.shape}"
+    sr, hr = _prepare_pair(sr, hr, crop_border, data_range)
+    return _ssim(sr, hr, data_range, window_size, sigma)
 
-    sr_c = sr.detach().clamp(0.0, data_range)
-    hr_c = hr.detach().clamp(0.0, data_range)
 
-    if sr_c.ndim == 3:
-        sr_c = sr_c.unsqueeze(0)
-        hr_c = hr_c.unsqueeze(0)
+def calculate_psnr_ssim(
+    sr: torch.Tensor, hr: torch.Tensor, crop_border: int = 4, data_range: float = 1.0
+) -> tuple[tuple[float, list[float]], tuple[float, list[float]]]:
+    """Calculate default PSNR and SSIM from the same prepared images."""
+    sr, hr = _prepare_pair(sr, hr, crop_border, data_range)
+    return _psnr(sr, hr, data_range), _ssim(sr, hr, data_range, window_size=11, sigma=1.5)
 
-    if crop_border > 0:
-        h, w = sr_c.shape[-2:]
-        assert h > 2 * crop_border and w > 2 * crop_border, (
-            f"Image dimensions ({h}, {w}) too small for border crop {crop_border}"
-        )
-        sr_c = sr_c[..., crop_border:-crop_border, crop_border:-crop_border]
-        hr_c = hr_c[..., crop_border:-crop_border, crop_border:-crop_border]
 
+def _ssim(
+    sr_c: torch.Tensor, hr_c: torch.Tensor, data_range: float, window_size: int, sigma: float
+) -> tuple[float, list[float]]:
     channels = sr_c.shape[1]
     window = _create_gaussian_window(window_size, sigma, channels).to(sr_c.device, dtype=sr_c.dtype)
 
@@ -140,5 +132,3 @@ def calculate_ssim(
     per_image_ssim = ssim_map.mean(dim=[1, 2, 3]).tolist()
     mean_ssim = sum(per_image_ssim) / len(per_image_ssim)
     return mean_ssim, per_image_ssim
-
-
