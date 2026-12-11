@@ -1,20 +1,21 @@
-"""Gradio comparison of E3 and 5k FaceSwinIR EMA checkpoints."""
+"""Local portrait restoration app with an optional model comparison."""
 
 import argparse
-import hashlib
+import logging
 from pathlib import Path
 import time
 from typing import Optional
 
 import gradio as gr
+from gradio.processing_utils import save_pil_to_cache
 from PIL import Image, ImageOps
 import torch
 import torchvision.transforms.functional as TF
 from torchvision.transforms import InterpolationMode
 
+from face_sr.checkpoints import select_checkpoint_weights, sha256_file
 from face_sr.data.degrade import bicubic_upsample, track_a_degrade
 from face_sr.data.manifest import load_manifest
-from face_sr.inference import select_checkpoint_weights
 from face_sr.metrics import calculate_psnr
 from face_sr.models.registry import build_model
 
@@ -23,14 +24,55 @@ E3_SHA256 = "40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323"
 FINETUNE_5K_SHA256 = "7b8ef3632ffc71337b7bd7c5763b41d32c970703af7968d039fb0bc1ab3a08da"
 VALIDATION_EXAMPLE_IDS = (23047, 6152, 7523, 12812, 18303, 29584)
 PACKAGED_EXAMPLES = Path(__file__).resolve().parent / "examples"
+STYLESHEET = Path(__file__).with_name("phase_e_app.css")
+LOGGER = logging.getLogger(__name__)
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+def _is_low_resolution(size: tuple[int, int]) -> bool:
+    if size in ((64, 64), (128, 128)):
+        return True
+    if min(size) < 256:
+        raise ValueError(
+            f"Ảnh có kích thước {size[0]}×{size[1]}. "
+            "Hãy crop/căn chỉnh khuôn mặt thành ảnh vuông 64×64 hoặc 128×128, "
+            "hoặc dùng ảnh rõ có cả hai cạnh từ 256 px trở lên."
+        )
+    return False
+
+
+def _load_demo_checkpoint(
+    path: str | Path,
+    device: torch.device,
+    *,
+    label: str,
+    architecture: str,
+    weights_mode: str,
+    expected_sha256: str | None = None,
+    expected_step: int | None = None,
+    expected_manifest: str | None = None,
+) -> tuple[torch.nn.Module, int | None, str | None, str]:
+    checkpoint_path = Path(path)
+    if not checkpoint_path.is_file():
+        raise FileNotFoundError(f"{label} checkpoint không tồn tại: {checkpoint_path}")
+    checksum = sha256_file(checkpoint_path) if weights_mode == "ema" else None
+    if expected_sha256 and checksum != expected_sha256:
+        raise ValueError(f"{label} checkpoint SHA-256 không khớp: {checksum}")
+
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    config = checkpoint.get("config") or {}
+    if config.get("model", {}).get("name") != architecture:
+        raise ValueError(f"{label} checkpoint phải là {architecture}.")
+    step = checkpoint.get("step")
+    if expected_sha256 and step != expected_step:
+        raise ValueError(f"{label} checkpoint phải ở step {expected_step}, thấy {step}.")
+    manifest = checkpoint.get("manifest_checksum")
+    if not manifest or (expected_manifest is not None and manifest != expected_manifest):
+        raise ValueError(f"{label} checkpoint thiếu hoặc không khớp manifest checksum.")
+
+    weights, _ = select_checkpoint_weights(checkpoint, weights_mode=weights_mode)
+    model = build_model(config)
+    model.load_state_dict(weights, strict=True)
+    return model.to(device).eval(), step, checksum, manifest
 
 
 class PhaseE4DemoEngine:
@@ -46,72 +88,22 @@ class PhaseE4DemoEngine:
         expected_finetune_sha256: Optional[str] = FINETUNE_5K_SHA256,
     ):
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        baseline_path = Path(baseline_checkpoint)
-        swinir_path = Path(swinir_checkpoint)
-        for label, path in (("Baseline", baseline_path), ("FaceSwinIR", swinir_path)):
-            if not path.is_file():
-                raise FileNotFoundError(f"{label} checkpoint không tồn tại: {path}")
-
-        self.swinir_sha256 = sha256_file(swinir_path)
-        if expected_swinir_sha256 and self.swinir_sha256 != expected_swinir_sha256:
-            raise ValueError(
-                "FaceSwinIR checkpoint SHA-256 không khớp checkpoint E3 đã chốt: "
-                f"{self.swinir_sha256}"
-            )
-
-        baseline_data = torch.load(baseline_path, map_location="cpu", weights_only=False)
-        swinir_data = torch.load(swinir_path, map_location="cpu", weights_only=False)
-        baseline_config = baseline_data.get("config") or {}
-        swinir_config = swinir_data.get("config") or {}
-        if baseline_config.get("model", {}).get("name") != "residual_small":
-            raise ValueError("Baseline checkpoint phải là residual_small.")
-        if swinir_config.get("model", {}).get("name") != "face_swinir":
-            raise ValueError("FaceSwinIR checkpoint phải là face_swinir.")
-        self.swinir_step = swinir_data.get("step")
-        if expected_swinir_sha256 and self.swinir_step != 30000:
-            raise ValueError(f"FaceSwinIR checkpoint phải ở step 30000, thấy {self.swinir_step}.")
-        baseline_checksum = baseline_data.get("manifest_checksum")
-        swinir_checksum = swinir_data.get("manifest_checksum")
-        if not baseline_checksum or baseline_checksum != swinir_checksum:
-            raise ValueError("Hai checkpoint thiếu hoặc không khớp manifest checksum.")
-
-        self.baseline = build_model(baseline_config).to(self.device)
-        self.baseline.load_state_dict(baseline_data["model_state_dict"], strict=True)
-        self.baseline.eval()
-        self.swinir = build_model(swinir_config).to(self.device)
-        ema_weights, selected = select_checkpoint_weights(swinir_data, weights_mode="ema")
-        if selected != "ema":
-            raise ValueError("FaceSwinIR demo bắt buộc dùng EMA weights.")
-        self.swinir.load_state_dict(ema_weights, strict=True)
-        self.swinir.eval()
+        self.baseline, _, _, manifest = _load_demo_checkpoint(
+            baseline_checkpoint, self.device, label="Baseline",
+            architecture="residual_small", weights_mode="raw",
+        )
+        self.swinir, self.swinir_step, self.swinir_sha256, _ = _load_demo_checkpoint(
+            swinir_checkpoint, self.device, label="FaceSwinIR",
+            architecture="face_swinir", weights_mode="ema",
+            expected_sha256=expected_swinir_sha256, expected_step=30000, expected_manifest=manifest,
+        )
         self.finetune = None
         if finetune_checkpoint is not None:
-            finetune_path = Path(finetune_checkpoint)
-            if not finetune_path.is_file():
-                raise FileNotFoundError(f"Fine-tune 5k checkpoint không tồn tại: {finetune_path}")
-            self.finetune_sha256 = sha256_file(finetune_path)
-            if expected_finetune_sha256 and self.finetune_sha256 != expected_finetune_sha256:
-                raise ValueError(
-                    "Fine-tune 5k checkpoint SHA-256 không khớp bản đã chốt: "
-                    f"{self.finetune_sha256}"
-                )
-            finetune_data = torch.load(finetune_path, map_location="cpu", weights_only=False)
-            finetune_config = finetune_data.get("config") or {}
-            if finetune_config.get("model", {}).get("name") != "face_swinir":
-                raise ValueError("Fine-tune 5k checkpoint phải là face_swinir.")
-            self.finetune_step = finetune_data.get("step")
-            if expected_finetune_sha256 and self.finetune_step != 5000:
-                raise ValueError(f"Fine-tune checkpoint phải ở step 5000, thấy {self.finetune_step}.")
-            if finetune_data.get("manifest_checksum") != baseline_checksum:
-                raise ValueError("Fine-tune 5k checkpoint không khớp manifest checksum.")
-            self.finetune = build_model(finetune_config).to(self.device)
-            finetune_weights, selected = select_checkpoint_weights(finetune_data, weights_mode="ema")
-            if selected != "ema":
-                raise ValueError("Fine-tune 5k demo bắt buộc dùng EMA weights.")
-            self.finetune.load_state_dict(finetune_weights, strict=True)
-            self.finetune.eval()
-            del finetune_data
-        del baseline_data, swinir_data
+            self.finetune, self.finetune_step, self.finetune_sha256, _ = _load_demo_checkpoint(
+                finetune_checkpoint, self.device, label="Fine-tune 5k",
+                architecture="face_swinir", weights_mode="ema",
+                expected_sha256=expected_finetune_sha256, expected_step=5000, expected_manifest=manifest,
+            )
 
     def process_image(self, image: Optional[Image.Image]):
         """Return LR, Bicubic, CNN, E3, 5k, optional HR, and description."""
@@ -121,13 +113,7 @@ class PhaseE4DemoEngine:
         rgb = ImageOps.exif_transpose(image).convert("RGB")
         original_size = rgb.size
         size = original_size
-        is_lr = size in ((64, 64), (128, 128))
-        if not is_lr and min(size) < 256:
-            raise ValueError(
-                f"Ảnh có kích thước {size[0]}×{size[1]}. "
-                "Hãy crop/căn chỉnh khuôn mặt thành LR 64×64, LR 128×128 "
-                "hoặc dùng ảnh/webcam có cả hai cạnh từ 256 px trở lên."
-            )
+        is_lr = _is_low_resolution(size)
 
         crop_note = ""
         if not is_lr and size[0] != size[1]:
@@ -227,39 +213,204 @@ def packaged_examples() -> list[str]:
     return [str(path) for path in paths]
 
 
+def _app_appearance() -> dict:
+    theme = gr.themes.Soft(primary_hue="teal", neutral_hue="slate").set(
+        body_background_fill="#eef3ef",
+        body_background_fill_dark="#14211e",
+        background_fill_primary="#fbfdfb",
+        background_fill_primary_dark="#1d2c28",
+        background_fill_secondary="#eaf1ec",
+        background_fill_secondary_dark="#263a34",
+        body_text_color="#172c26",
+        body_text_color_dark="#edf6ee",
+        body_text_color_subdued="#456158",
+        body_text_color_subdued_dark="#adcbc0",
+        block_border_color="#cbd9d1",
+        block_border_color_dark="#3c534a",
+        button_primary_background_fill="#075e50",
+        button_primary_background_fill_hover="#064c41",
+        button_primary_background_fill_dark="#a5eccf",
+        button_primary_background_fill_hover_dark="#c1f5e0",
+        button_primary_text_color="#ffffff",
+        button_primary_text_color_hover="#ffffff",
+        button_primary_text_color_dark="#103429",
+        button_primary_text_color_hover_dark="#103429",
+        button_secondary_background_fill="#e0ece5",
+        button_secondary_background_fill_hover="#d3e5db",
+        button_secondary_background_fill_dark="#31493f",
+        button_secondary_background_fill_hover_dark="#3a554a",
+        block_background_fill="#fbfdfb",
+        block_background_fill_dark="#1d2c28",
+    )
+    return {"theme": theme, "css": STYLESHEET.read_text(encoding="utf-8")}
+
+
 def build_app(engine: PhaseE4DemoEngine) -> gr.Blocks:
-    with gr.Blocks(title="Face-SR: E3 vs fine-tune 5k") as app:
-        gr.Markdown(
-            "# Face Super-Resolution ×4\n"
-            "So sánh Bicubic, ResidualSmall, E3 EMA và Fine-tune 5k EMA. "
-            "Với ảnh LR thật, xem Fine-tune 5k là kết quả chính và dùng E3 để đối chiếu. "
-            "Ảnh đầu vào phải là mặt đã crop/căn chỉnh: LR 64×64, LR 128×128 "
-            "hoặc HR có hai cạnh từ 256 px trở lên. "
-            "Ảnh webcam/chữ nhật sẽ được crop vuông ở giữa; HR sau đó được resize "
-            "về 256×256 trước khi tạo LR. Hãy đặt khuôn mặt ở giữa khung hình. "
-            "Demo không tự phát hiện hay căn chỉnh khuôn mặt."
-        )
-        input_image = gr.Image(type="pil", label="Ảnh mặt đầu vào")
-        run_button = gr.Button("Tạo ảnh SR", variant="primary")
-        with gr.Row():
-            lr_output = gr.Image(type="pil", label="LR (phóng gần nhất)")
-            bicubic_output = gr.Image(type="pil", label="Bicubic")
-            baseline_output = gr.Image(type="pil", label="ResidualSmall")
-        with gr.Row():
-            finetune_output = gr.Image(type="pil", label="Fine-tune 5k EMA (ảnh LR thật)")
-            swinir_output = gr.Image(type="pil", label="E3 EMA (30k)")
-            hr_output = gr.Image(type="pil", label="HR gốc (nếu có)")
-        metrics = gr.Markdown()
-        gr.Markdown(
-            "SR có thể tạo chi tiết khuôn mặt không có thật, đặc biệt với ảnh ngoài phân phối train. "
-            "Kết quả chỉ dùng để minh họa kỹ thuật."
+    gradio_6 = int(gr.__version__.split(".", 1)[0]) >= 6
+    appearance = {} if gradio_6 else _app_appearance()
+    empty_copy = "Kết quả sẽ hiện ở đây sau khi bạn chọn và xử lý ảnh."
+    default_hint = "Dùng ảnh mặt vuông 64×64 hoặc 128×128 px."
+    toolbar = {"buttons": ["fullscreen"]} if gradio_6 else {
+        "show_download_button": False, "show_share_button": False,
+    }
+
+    with gr.Blocks(title="Face-SR · Phục hồi ảnh chân dung", **appearance) as app:
+        with gr.Column(elem_id="portrait-app"):
+            gr.Markdown("**Face-SR**", elem_id="portrait-brand")
+            gr.Markdown(
+                "# Phục hồi ảnh chân dung\n"
+                "Phóng ảnh mặt nhỏ lên 4 lần, xem kết quả cạnh ảnh trước khi xử lý và tải về dưới dạng PNG.",
+                elem_id="portrait-intro",
+            )
+
+            with gr.Row(elem_id="portrait-workspace"):
+                with gr.Column(elem_id="portrait-input", min_width=0, elem_classes="portrait-card"):
+                    gr.Markdown("## Ảnh đầu vào\nChọn ảnh đã cắt quanh khuôn mặt.")
+                    upload_text = {"placeholder": "Kéo thả hoặc chọn ảnh"} if gradio_6 else {}
+                    input_image = gr.Image(
+                        type="pil", label="Ảnh mặt đầu vào", show_label=False,
+                        sources=["upload", "webcam", "clipboard"], min_width=0,
+                        height=252, elem_id="portrait-upload", **upload_text,
+                    )
+                    mode_notice = gr.Markdown(default_hint, elem_id="portrait-mode")
+                    run_button = gr.Button("Phục hồi ảnh", variant="primary", interactive=False)
+                    with gr.Accordion("Ảnh nào dùng được?", open=False, elem_id="portrait-help"):
+                        gr.Markdown(
+                            "- **Ảnh mặt nhỏ.** 64×64 → 256×256, hoặc 128×128 → 512×512.\n"
+                            "- **Ảnh rõ hoặc webcam.** Hai cạnh từ 256 px trở lên. Ứng dụng cắt vuông ở giữa, "
+                            "đưa ảnh về 256×256 rồi thu nhỏ để thử phục hồi.\n\n"
+                            "Hãy đặt mặt ở giữa. Ứng dụng chưa tự tìm hoặc căn chỉnh khuôn mặt."
+                        )
+
+                with gr.Column(elem_id="portrait-results", min_width=0, elem_classes="portrait-card"):
+                    with gr.Row(elem_id="portrait-result-header"):
+                        gr.Markdown("## Kết quả")
+                        download = gr.DownloadButton("Tải ảnh PNG", visible=False, min_width=0)
+                    with gr.Column(elem_id="portrait-empty", min_width=0):
+                        gr.HTML('<div class="portrait-crop-mark" aria-hidden="true"></div>')
+                        empty_status = gr.Markdown(empty_copy)
+                    with gr.Column(elem_id="portrait-result-view", min_width=0):
+                        with gr.Row(elem_id="portrait-pair"):
+                            before = gr.Image(
+                                label="Trước khi phục hồi", type="pil", format="png", min_width=0,
+                                interactive=False, elem_classes="portrait-preview", **toolbar,
+                            )
+                            after = gr.Image(
+                                label="Sau khi phục hồi", type="pil", format="png", min_width=0,
+                                interactive=False, elem_classes="portrait-preview", **toolbar,
+                            )
+                        result_status = gr.Markdown(elem_id="portrait-result-status")
+
+            with gr.Accordion(
+                "So sánh mô hình và điểm chất lượng", open=False,
+                elem_id="portrait-details", elem_classes="portrait-card",
+            ):
+                metrics = gr.Markdown()
+                with gr.Row(elem_id="portrait-models"):
+                    bicubic, baseline, swinir, finetune, hr = (
+                        gr.Image(
+                            label=label, type="pil", format="png", min_width=0,
+                            interactive=False, elem_classes="portrait-preview", **toolbar,
+                        )
+                        for label in ("Bicubic", "ResidualSmall", "SwinIR E3 EMA", "Fine-tune 5k EMA", "Ảnh tham chiếu")
+                    )
+
+            gr.Markdown(
+                "Ảnh phục hồi có thể chứa chi tiết do mô hình suy ra, nhất là khi ảnh đầu vào quá mờ.",
+                elem_id="portrait-note",
+            )
+
+        def describe_input(image):
+            if image is None:
+                return default_hint, "Phục hồi ảnh", False
+            size = ImageOps.exif_transpose(image).size
+            try:
+                is_lr = _is_low_resolution(size)
+            except ValueError as error:
+                return f"**Kích thước chưa hỗ trợ.** {error}", "Phục hồi ảnh", False
+            if is_lr:
+                side = size[0]
+                return f"**Ảnh mặt nhỏ** · {side}×{side} → {side * 4}×{side * 4} px", "Phục hồi ảnh", True
+            return (
+                f"**Thử với ảnh rõ** · {size[0]}×{size[1]} px. Ảnh sẽ được thu nhỏ trước khi phục hồi.",
+                "Chạy thử với ảnh rõ",
+                True,
+            )
+
+        def reset_result(message=empty_copy):
+            return {
+                result_status: "",
+                empty_status: message,
+                download: gr.update(value=None, visible=False),
+            }
+
+        def on_image_change(image):
+            hint, label, ready = describe_input(image)
+            return {
+                **reset_result(),
+                mode_notice: hint,
+                run_button: gr.update(value=label, interactive=ready),
+            }
+
+        def start():
+            return {
+                **reset_result("Đang xử lý ảnh…"),
+                input_image: gr.update(interactive=False),
+                run_button: gr.update(value="Đang xử lý…", interactive=False),
+            }
+
+        def finish(image):
+            _, label, ready = describe_input(image)
+            return gr.update(interactive=True), gr.update(value=label, interactive=ready)
+
+        def restore(image):
+            if image is None:
+                return reset_result("Hãy chọn ảnh mặt trước khi xử lý.")
+            try:
+                outputs = engine.process_image(image)
+                lr_image, bicubic_image, baseline_image, e3_image, ft_image, hr_image, report = outputs
+                use_finetune = hr_image is None and ft_image is not None
+                restored = ft_image if use_finetune else e3_image
+                width, height = restored.size
+                filename = save_pil_to_cache(
+                    restored, cache_dir=download.GRADIO_CACHE,
+                    name=f"chan-dung-phuc-hoi-{width}x{height}", format="png",
+                )
+            except ValueError as error:
+                return reset_result(str(error))
+            except (OSError, RuntimeError):
+                LOGGER.exception("Portrait restoration failed")
+                return reset_result("Chưa xử lý được ảnh này. Hãy tải lại ảnh rồi thử lại.")
+
+            note = "Ảnh đã phục hồi ×4." if hr_image is None else "Kết quả thử trên ảnh được thu nhỏ từ ảnh rõ."
+            selected_model = "Fine-tune 5k EMA" if use_finetune else "SwinIR E3 EMA"
+            return {
+                before: gr.update(
+                    value=lr_image, label="Ảnh đầu vào" if hr_image is None else "Ảnh đã thu nhỏ",
+                ),
+                after: restored,
+                result_status: f"**{width}×{height} px** · {note}",
+                download: gr.update(value=filename, visible=True),
+                metrics: f"**Ảnh phục hồi dùng {selected_model}.**  \n{report}",
+                bicubic: bicubic_image,
+                baseline: baseline_image,
+                swinir: e3_image,
+                finetune: gr.update(value=ft_image, visible=ft_image is not None),
+                hr: gr.update(value=hr_image, visible=hr_image is not None),
+            }
+
+        result_state = [result_status, empty_status, download]
+        input_image.change(
+            on_image_change, input_image, [mode_notice, run_button, *result_state],
+            queue=False, show_progress="hidden",
         )
         run_button.click(
-            fn=engine.process_image,
-            inputs=input_image,
-            outputs=[lr_output, bicubic_output, baseline_output, swinir_output,
-                     finetune_output, hr_output, metrics],
-        )
+            start, outputs=[input_image, run_button, *result_state], queue=False, show_progress="hidden",
+        ).then(
+            restore, input_image, [
+                *result_state, before, after, metrics, bicubic, baseline, swinir, finetune, hr,
+            ], show_progress="hidden",
+        ).then(finish, input_image, [input_image, run_button], queue=False, show_progress="hidden")
     return app
 
 
@@ -322,7 +473,10 @@ def main():
         else:
             print("Không có ảnh validation local; đã kiểm tra bằng ảnh fixture HR/LR.")
         return
-    build_app(engine).launch(server_name="127.0.0.1", server_port=args.port)
+    launch_options = {}
+    if int(gr.__version__.split(".", 1)[0]) >= 6:
+        launch_options = {**_app_appearance(), "footer_links": ["settings"]}
+    build_app(engine).launch(server_name="127.0.0.1", server_port=args.port, **launch_options)
 
 
 if __name__ == "__main__":

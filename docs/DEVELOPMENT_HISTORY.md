@@ -1,6 +1,6 @@
 # Nhật ký kỹ thuật và các mốc phát triển
 
-Tài liệu này lưu hướng dẫn và số liệu của các mốc thử nghiệm theo thời điểm chúng được viết. Những nhận định về việc chưa chạy hay chưa có kết quả ở cuối tài liệu là ghi chú trước thực nghiệm, đã được thay thế bởi kết quả cuối. Xem [README phiên bản nộp](../README.md) và [báo cáo cuối](../reports/IT4653_FaceSR_Report.pdf) để lấy kết quả đã chốt. Một số đường dẫn `runs/` bên dưới chỉ tồn tại trên máy nhóm.
+Tài liệu này lưu hướng dẫn và số liệu theo từng mốc thử nghiệm. Xem [README](../README.md) và [tổng kết đánh giá Phase E](PHASE_E_FINAL_REPORT.md) để lấy kết quả đã chốt. Một số đường dẫn `runs/` bên dưới chỉ tồn tại trên máy nhóm.
 
 ## Setup and Installation
 

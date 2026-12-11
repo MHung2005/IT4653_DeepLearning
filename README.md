@@ -9,11 +9,12 @@
 
 Tên lớp `FaceSwinIR` trong mã chỉ có nghĩa là SwinIR được cấu hình và huấn luyện cho dữ liệu khuôn mặt; đây **không phải** tên một kiến trúc được công bố riêng. Bản **fine-tune 5k** tiếp tục từ trọng số EMA của SwinIR 30k bằng LR tổng hợp có blur, noise và JPEG để tăng độ bền với ảnh suy giảm.
 
-- [Báo cáo PDF tiếng Việt](reports/IT4653_FaceSR_Report.pdf)
 - [Bắt đầu nhanh](docs/GETTING_STARTED.md)
 - [Giải thích kiến trúc](docs/ARCHITECTURE.md)
 - [Dữ liệu, huấn luyện và đánh giá](docs/TRAINING_AND_EVALUATION.md)
 - [Bản đồ mã nguồn](docs/PROJECT_STRUCTURE.md)
+
+Báo cáo bài tập lớn được nộp riêng.
 
 ## Kết quả chính
 
@@ -48,7 +49,9 @@ python demo/phase_e_app.py --device cpu --headless-verify
 python demo/phase_e_app.py --device cpu --port 7860
 ```
 
-Sau đó mở `http://127.0.0.1:7860`. Demo nhận crop mặt LR 64×64, LR 128×128 hoặc ảnh HR/webcam có cả hai cạnh từ 256 px trở lên (ảnh chữ nhật tự crop vuông ở giữa rồi resize về 256×256). Demo không tự phát hiện/căn chỉnh mặt và không thể khôi phục chắc chắn chi tiết đã mất hoàn toàn.
+Mở `http://127.0.0.1:7860`. Chọn ảnh mặt đã crop, bấm **Phục hồi ảnh**, xem trước–sau rồi bấm **Tải ảnh PNG**. Ảnh 64×64 cho kết quả 256×256, còn ảnh 128×128 cho kết quả 512×512. Ứng dụng dùng bản Fine-tune 5k cho các ảnh mặt nhỏ.
+
+Với ảnh rõ hoặc ảnh webcam có hai cạnh từ 256 px trở lên, nút đổi thành **Chạy thử với ảnh rõ**. Ứng dụng cắt vuông ở giữa, đưa ảnh về 256×256, tạo ảnh nhỏ rồi dùng SwinIR E3 để phục hồi. Mục **So sánh mô hình và điểm chất lượng** hiển thị Bicubic, ResidualSmall, hai bản SwinIR và PSNR khi có ảnh tham chiếu. Người dùng cần đặt mặt ở giữa ảnh vì ứng dụng chưa tự phát hiện hoặc căn chỉnh mặt.
 
 Các checkpoint demo mặc định:
 
@@ -73,7 +76,7 @@ src/face_sr/
 └── metrics.py           # PSNR và SSIM
 ```
 
-`configs/` chứa cấu hình, `demo/` chứa giao diện, `tools/` chứa script benchmark/đóng gói, `tests/` chứa test, và `reports/` chứa nguồn LaTeX cùng PDF. Xem [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) trước khi sửa code.
+`configs/` chứa cấu hình, `demo/` chứa giao diện, `tools/` chứa script benchmark và đóng gói, còn `tests/` chứa các bài kiểm thử. Xem [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) để biết vị trí từng phần.
 
 ## Phạm vi và giới hạn
 

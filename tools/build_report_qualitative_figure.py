@@ -6,7 +6,7 @@ LR (nearest x4) | Bicubic | ResidualSmall (raw 30k) | FaceAttnSR (raw 30k) | Fac
 | SwinIR (EMA 30k, clean) | HR.  Each sample has a second row of zoomed eye / mouth crops.
 PSNR (RGB, crop_border=4, data_range=1) is printed under every reconstructed tile.
 
-Output: reports/figures/fig7_qualitative_test.jpg
+Output: outputs/report_figures/fig7_qualitative_test.jpg
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from tools.evaluate_phase_e4b import choose_visual_ids  # noqa: E402
 
 MANIFEST = ROOT / "data" / "splits" / "manifest.csv"
 IMAGES = ROOT / "data" / "CelebAMask-HQ" / "CelebA-HQ-img"
-OUT = ROOT / "reports" / "figures" / "fig7_qualitative_test.jpg"
+OUT = ROOT / "outputs" / "report_figures" / "fig7_qualitative_test.jpg"
 
 MODELS = [  # (column title, checkpoint, weights mode)
     ("Mạng phần dư\ncỡ nhỏ", ROOT / "runs/final_baseline/best.pt", "raw"),

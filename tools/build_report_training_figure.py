@@ -4,7 +4,7 @@
 (c) validation PSNR on 2,993 images (every 1,000 steps) for raw vs EMA weights, with the bicubic
 val baseline (28.4233 dB, Table tab:ch4_main_test_results) as reference.
 
-Output: reports/figures/fig6_training_curves.pdf
+Output: outputs/report_figures/fig6_training_curves.pdf
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from matplotlib.ticker import FuncFormatter
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = ROOT / "runs" / "face_res_unet" / "train_metrics.jsonl"
-OUT = ROOT / "reports" / "figures" / "fig6_training_curves.pdf"
+OUT = ROOT / "outputs" / "report_figures" / "fig6_training_curves.pdf"
 BICUBIC_VAL_PSNR = 28.4233
 
 
