@@ -1,6 +1,6 @@
 # Checkpoint huấn luyện
 
-Kho lưu trữ có 65 checkpoint `.pt` của nhóm, tổng dung lượng khoảng 4,1 GiB. Các file được lưu qua Git LFS theo đường dẫn `runs/<đợt train>/` mà demo và công cụ đánh giá sử dụng. Checkpoint giữ trọng số và trạng thái huấn luyện đã lưu, gồm EMA nếu đợt train có bật EMA.
+Bộ lưu trữ gốc gồm 65 checkpoint `.pt` với tổng dung lượng khoảng 4,1 GiB. Các file được quản lý bằng Git LFS dưới `runs/<đợt train>/`. Ngoài trọng số, checkpoint huấn luyện có thể chứa trạng thái optimizer, scheduler và bản trung bình trượt trọng số (EMA).
 
 ## Tải checkpoint
 
@@ -13,11 +13,26 @@ cd IT4653_DeepLearning
 
 - Tải ba file dùng cho demo theo [README](../README.md).
 - Tải một đợt train, ví dụ `git lfs pull --include="runs/final_baseline/**"`.
+- Tải riêng ResUNet sau khi checkpoint có trên nhánh đang dùng bằng `git lfs pull --include="runs/face_res_unet/best.pt"`.
 - Tải toàn bộ bằng `git lfs pull`.
 
 Khi train lại, chọn `--checkpoint-dir` mới để tránh ghi đè các mốc đã lưu trữ. Nếu resume pilot ảnh thật, cung cấp đường dẫn dataset của máy hiện tại trong cấu hình. Trường `config.data.images_root` đã được bỏ khỏi bốn checkpoint của pilot này để loại đường dẫn cá nhân.
 
-## Danh mục
+## Checkpoint dùng trong báo cáo
+
+Cột **Trọng số** ghi bản được nạp để đánh giá. Raw dùng trọng số trực tiếp từ mô hình và EMA dùng trọng số trung bình trượt đã lưu. Dung lượng trong bảng là của cả file checkpoint.
+
+| Tên trong báo cáo | Lớp trong mã nguồn | Đường dẫn | Bước | Trọng số | Dung lượng |
+| --- | --- | --- | ---: | --- | ---: |
+| Small-ResNet | `ResidualSmall` | `runs/final_baseline/best.pt` | 30.000 | Raw | 5,06 MiB |
+| SA-ResNet | `FaceAttnSR` | `runs/final_attention/best.pt` | 30.000 | Raw | 5,10 MiB |
+| ResUNet | `FaceResUNet` | `runs/face_res_unet/best.pt` | 28.000 | EMA | 51,75 MiB |
+| SwinIR | `FaceSwinIR` | `runs/phase_e3_30k/best.pt` | 30.000 | EMA | 220,58 MiB |
+| SwinIR-FT | `FaceSwinIR` | `runs/phase_e4_finetune_5k/checkpoint_step_5000.pt` | 5.000 | EMA | 220,63 MiB |
+
+Checkpoint ResUNet nằm ngoài bộ 65 file ban đầu. Kiểm tra xem file đã có trên nhánh của bạn bằng `git ls-files -- runs/face_res_unet/best.pt`. Bicubic không cần checkpoint.
+
+## Danh mục các đợt huấn luyện và kiểm thử
 
 Các số trong cột mốc định kỳ tương ứng với tên `checkpoint_step_<step>.pt`. Cột `best.pt` và `last.pt` ghi step trong metadata của từng file.
 

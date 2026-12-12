@@ -34,9 +34,7 @@
 }
 
 #portrait-intro p,
-#portrait-mode p,
-#portrait-note p,
-#portrait-result-status p {
+#portrait-result-note p {
     margin: 0;
     color: var(--body-text-color-subdued);
 }
@@ -82,15 +80,6 @@
     background: var(--background-fill-secondary);
 }
 
-#portrait-upload :is(
-    button[aria-label="Upload file"],
-    button[aria-label="Capture from camera"],
-    button[aria-label="Paste from clipboard"]
-) {
-    min-width: 44px;
-    min-height: 44px;
-}
-
 #portrait-app button,
 #portrait-app a[download] {
     touch-action: manipulation;
@@ -101,7 +90,6 @@
     outline-offset: -3px;
 }
 
-#portrait-input > button,
 #portrait-result-header :is(button, a) {
     min-height: 44px;
     border-radius: 10px;
@@ -109,27 +97,12 @@
     transition: transform .15s ease, background-color .15s ease;
 }
 
-#portrait-input > button:not(:disabled):hover,
 #portrait-result-header :is(button, a):hover {
     transform: translateY(-1px);
 }
 
-#portrait-input > button:not(:disabled):active,
 #portrait-result-header :is(button, a):active {
     transform: translateY(1px);
-}
-
-#portrait-help {
-    border: 0;
-    border-top: 1px solid var(--block-border-color);
-    border-radius: 0;
-    box-shadow: none;
-    background: transparent;
-}
-
-#portrait-help :is(button, summary),
-#portrait-details :is(button, summary) {
-    min-height: 44px;
 }
 
 #portrait-result-header {
@@ -160,9 +133,9 @@
     color: var(--body-text-color-subdued);
 }
 
-/* A result is ready once the status below its two previews has content. */
-#portrait-app:not(:has(#portrait-result-status p)) :is(#portrait-result-view, #portrait-details),
-#portrait-app:has(#portrait-result-status p) #portrait-empty {
+#portrait-empty:not(:has(p)),
+#portrait-output:not(:has(img)),
+#portrait-result-note:not(:has(p)) {
     display: none;
 }
 
@@ -176,39 +149,22 @@
     opacity: .75;
 }
 
-#portrait-pair,
-#portrait-models {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-}
-
-#portrait-models {
-    grid-template-columns: repeat(auto-fit, minmax(164px, 1fr));
-}
-
-#portrait-app .portrait-preview {
-    min-width: 0 !important;
+#portrait-output {
     width: 100%;
-    aspect-ratio: 1;
+    height: clamp(260px, 57vw, 480px);
     overflow: hidden;
     border-radius: 12px;
     background: var(--background-fill-secondary);
 }
 
-#portrait-app .portrait-preview img {
+#portrait-output img {
     object-fit: contain;
 }
 
-#portrait-app .portrait-preview .icon-button-wrapper.top-panel {
+#portrait-output .icon-button-wrapper.top-panel {
     top: auto;
     bottom: 4px;
     right: 4px;
-}
-
-#portrait-note {
-    padding-block: 6px 0;
-    font-size: .89rem;
 }
 
 @media (max-width: 760px) {
@@ -228,14 +184,9 @@
     #portrait-empty {
         min-height: 138px;
     }
-
-    #portrait-models {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #portrait-input > button,
     #portrait-result-header :is(button, a) {
         transition: none;
         transform: none !important;

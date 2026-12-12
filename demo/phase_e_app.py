@@ -14,10 +14,12 @@ import torchvision.transforms.functional as TF
 from torchvision.transforms import InterpolationMode
 
 from face_sr.checkpoints import select_checkpoint_weights, sha256_file
+from face_sr.codeformer import CodeFormerEnhancer, DEFAULT_DETECTOR, DEFAULT_MODEL
 from face_sr.data.degrade import bicubic_upsample, track_a_degrade
 from face_sr.data.manifest import load_manifest
 from face_sr.metrics import calculate_psnr
 from face_sr.models.registry import build_model
+from face_sr.realesrgan import DEFAULT_REALESRGAN_MODEL, RealESRGANUpscaler
 
 
 E3_SHA256 = "40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323"
@@ -26,6 +28,9 @@ VALIDATION_EXAMPLE_IDS = (23047, 6152, 7523, 12812, 18303, 29584)
 PACKAGED_EXAMPLES = Path(__file__).resolve().parent / "examples"
 STYLESHEET = Path(__file__).with_name("phase_e_app.css")
 LOGGER = logging.getLogger(__name__)
+WEB_INPUT_LIMIT = 256
+WEB_OUTPUT_LIMIT = WEB_INPUT_LIMIT * 4
+HYBRID_OPTION = "finetune"  # Existing SwinIR-FT menu value.
 
 
 def _is_low_resolution(size: tuple[int, int]) -> bool:
@@ -176,6 +181,20 @@ class PhaseE4DemoEngine:
             description,
         )
 
+    def restore_upload(self, image: Image.Image, model_name: str) -> tuple[Image.Image, Image.Image]:
+        """Run only the chosen SR model on the upload and return its input for CodeFormer."""
+        model = {"residual_small": self.baseline, "swinir": self.swinir, "finetune": self.finetune}[model_name]
+        if model is None:
+            raise ValueError("Mô hình đã chọn chưa sẵn sàng.")
+        rgb = ImageOps.exif_transpose(image).convert("RGB")
+        rgb.thumbnail((WEB_INPUT_LIMIT, WEB_INPUT_LIMIT), Image.Resampling.LANCZOS)
+        if min(rgb.size) < 8:
+            raise ValueError("Ảnh quá nhỏ hoặc quá hẹp. Hãy chọn ảnh chân dung khác.")
+        lr_batch = TF.to_tensor(rgb).unsqueeze(0).to(self.device)
+        with torch.inference_mode():
+            restored = model(lr_batch)[0].clamp(0.0, 1.0).cpu()
+        return TF.to_pil_image(restored), rgb
+
 
 def validation_examples(
     manifest_path: str | Path = "data/splits/manifest.csv",
@@ -245,11 +264,55 @@ def _app_appearance() -> dict:
     return {"theme": theme, "css": STYLESHEET.read_text(encoding="utf-8")}
 
 
-def build_app(engine: PhaseE4DemoEngine) -> gr.Blocks:
+def restore_for_demo(
+    engine: PhaseE4DemoEngine,
+    image: Image.Image,
+    selection: str,
+    realesrgan: RealESRGANUpscaler | None,
+    codeformer: CodeFormerEnhancer | None,
+    *,
+    fidelity: float | None = None,
+) -> tuple[Image.Image, str]:
+    if selection != HYBRID_OPTION:
+        restored, _ = engine.restore_upload(image, selection)
+        return restored, ""
+
+    if realesrgan is None or not realesrgan.available:
+        raise ValueError("Chưa có trọng số Real-ESRGAN. Xem mục SwinIR-FT trong README để cài đặt.")
+
+    source = ImageOps.exif_transpose(image).convert("RGB")
+    source.thumbnail((WEB_OUTPUT_LIMIT, WEB_OUTPUT_LIMIT), Image.Resampling.LANCZOS)
+    if min(source.size) < 8:
+        raise ValueError("Ảnh quá nhỏ hoặc quá hẹp. Hãy chọn ảnh chân dung khác.")
+
+    restored = realesrgan.upscale(source)
+    restored.thumbnail((WEB_OUTPUT_LIMIT, WEB_OUTPUT_LIMIT), Image.Resampling.LANCZOS)
+    if codeformer is None or not codeformer.available:
+        return restored, "CodeFormer chưa sẵn sàng. Ảnh đã được xử lý bằng Real-ESRGAN."
+
+    try:
+        if fidelity is None:
+            enhanced = codeformer.enhance(source, restored)
+        else:
+            enhanced = codeformer.enhance(source, restored, fidelity=fidelity)
+    except Exception:
+        LOGGER.exception("CodeFormer enhancement failed")
+        return restored, "CodeFormer gặp lỗi. Ảnh đã được xử lý bằng Real-ESRGAN."
+    if enhanced is None:
+        return restored, "Chưa tìm được mặt đủ rõ cho CodeFormer. Ảnh đã được xử lý bằng Real-ESRGAN."
+    return enhanced, ""
+
+
+def build_app(
+    engine: PhaseE4DemoEngine,
+    codeformer: CodeFormerEnhancer | None = None,
+    realesrgan: RealESRGANUpscaler | None = None,
+) -> gr.Blocks:
     gradio_6 = int(gr.__version__.split(".", 1)[0]) >= 6
     appearance = {} if gradio_6 else _app_appearance()
-    empty_copy = "Kết quả sẽ hiện ở đây sau khi bạn chọn và xử lý ảnh."
-    default_hint = "Dùng ảnh mặt vuông 64×64 hoặc 128×128 px."
+    empty_copy = "Ảnh phục hồi sẽ hiện ở đây."
+    choices = [("Small-ResNet", "residual_small"), ("SwinIR", "swinir"), ("SwinIR-FT", HYBRID_OPTION)]
+    default_model = HYBRID_OPTION if realesrgan is not None and realesrgan.available else "swinir"
     toolbar = {"buttons": ["fullscreen"]} if gradio_6 else {
         "show_download_button": False, "show_share_button": False,
     }
@@ -259,158 +322,79 @@ def build_app(engine: PhaseE4DemoEngine) -> gr.Blocks:
             gr.Markdown("**Face-SR**", elem_id="portrait-brand")
             gr.Markdown(
                 "# Phục hồi ảnh chân dung\n"
-                "Phóng ảnh mặt nhỏ lên 4 lần, xem kết quả cạnh ảnh trước khi xử lý và tải về dưới dạng PNG.",
+                "Chọn mô hình và tải ảnh lên để tự động phục hồi.",
                 elem_id="portrait-intro",
             )
 
             with gr.Row(elem_id="portrait-workspace"):
                 with gr.Column(elem_id="portrait-input", min_width=0, elem_classes="portrait-card"):
-                    gr.Markdown("## Ảnh đầu vào\nChọn ảnh đã cắt quanh khuôn mặt.")
+                    model_choice = gr.Dropdown(
+                        choices=choices, value=default_model, label="Mô hình", interactive=True,
+                    )
+                    gr.Markdown("## Ảnh đầu vào\nChọn ảnh chân dung có khuôn mặt nhìn thấy rõ nhất có thể.")
                     upload_text = {"placeholder": "Kéo thả hoặc chọn ảnh"} if gradio_6 else {}
                     input_image = gr.Image(
                         type="pil", label="Ảnh mặt đầu vào", show_label=False,
-                        sources=["upload", "webcam", "clipboard"], min_width=0,
+                        sources=["upload"], min_width=0,
                         height=252, elem_id="portrait-upload", **upload_text,
                     )
-                    mode_notice = gr.Markdown(default_hint, elem_id="portrait-mode")
-                    run_button = gr.Button("Phục hồi ảnh", variant="primary", interactive=False)
-                    with gr.Accordion("Ảnh nào dùng được?", open=False, elem_id="portrait-help"):
-                        gr.Markdown(
-                            "- **Ảnh mặt nhỏ.** 64×64 → 256×256, hoặc 128×128 → 512×512.\n"
-                            "- **Ảnh rõ hoặc webcam.** Hai cạnh từ 256 px trở lên. Ứng dụng cắt vuông ở giữa, "
-                            "đưa ảnh về 256×256 rồi thu nhỏ để thử phục hồi.\n\n"
-                            "Hãy đặt mặt ở giữa. Ứng dụng chưa tự tìm hoặc căn chỉnh khuôn mặt."
-                        )
 
                 with gr.Column(elem_id="portrait-results", min_width=0, elem_classes="portrait-card"):
                     with gr.Row(elem_id="portrait-result-header"):
-                        gr.Markdown("## Kết quả")
+                        gr.Markdown("## Ảnh phục hồi")
                         download = gr.DownloadButton("Tải ảnh PNG", visible=False, min_width=0)
                     with gr.Column(elem_id="portrait-empty", min_width=0):
                         gr.HTML('<div class="portrait-crop-mark" aria-hidden="true"></div>')
                         empty_status = gr.Markdown(empty_copy)
-                    with gr.Column(elem_id="portrait-result-view", min_width=0):
-                        with gr.Row(elem_id="portrait-pair"):
-                            before = gr.Image(
-                                label="Trước khi phục hồi", type="pil", format="png", min_width=0,
-                                interactive=False, elem_classes="portrait-preview", **toolbar,
-                            )
-                            after = gr.Image(
-                                label="Sau khi phục hồi", type="pil", format="png", min_width=0,
-                                interactive=False, elem_classes="portrait-preview", **toolbar,
-                            )
-                        result_status = gr.Markdown(elem_id="portrait-result-status")
-
-            with gr.Accordion(
-                "So sánh mô hình và điểm chất lượng", open=False,
-                elem_id="portrait-details", elem_classes="portrait-card",
-            ):
-                metrics = gr.Markdown()
-                with gr.Row(elem_id="portrait-models"):
-                    bicubic, baseline, swinir, finetune, hr = (
-                        gr.Image(
-                            label=label, type="pil", format="png", min_width=0,
-                            interactive=False, elem_classes="portrait-preview", **toolbar,
-                        )
-                        for label in ("Bicubic", "ResidualSmall", "SwinIR E3 EMA", "Fine-tune 5k EMA", "Ảnh tham chiếu")
+                    result = gr.Image(
+                        label="Ảnh phục hồi", show_label=False, type="pil", format="png", min_width=0,
+                        interactive=False, elem_id="portrait-output", **toolbar,
                     )
+                    result_note = gr.Markdown(elem_id="portrait-result-note")
 
-            gr.Markdown(
-                "Ảnh phục hồi có thể chứa chi tiết do mô hình suy ra, nhất là khi ảnh đầu vào quá mờ.",
-                elem_id="portrait-note",
-            )
-
-        def describe_input(image):
-            if image is None:
-                return default_hint, "Phục hồi ảnh", False
-            size = ImageOps.exif_transpose(image).size
-            try:
-                is_lr = _is_low_resolution(size)
-            except ValueError as error:
-                return f"**Kích thước chưa hỗ trợ.** {error}", "Phục hồi ảnh", False
-            if is_lr:
-                side = size[0]
-                return f"**Ảnh mặt nhỏ** · {side}×{side} → {side * 4}×{side * 4} px", "Phục hồi ảnh", True
+        def clear(message):
             return (
-                f"**Thử với ảnh rõ** · {size[0]}×{size[1]} px. Ảnh sẽ được thu nhỏ trước khi phục hồi.",
-                "Chạy thử với ảnh rõ",
-                True,
+                None, gr.update(value=None, visible=False),
+                message, "",
             )
 
-        def reset_result(message=empty_copy):
-            return {
-                result_status: "",
-                empty_status: message,
-                download: gr.update(value=None, visible=False),
-            }
+        def start(image):
+            empty = image is None
+            message = empty_copy if empty else "Đang phục hồi ảnh…"
+            return (*clear(message), gr.update(interactive=empty), gr.update(interactive=empty))
 
-        def on_image_change(image):
-            hint, label, ready = describe_input(image)
-            return {
-                **reset_result(),
-                mode_notice: hint,
-                run_button: gr.update(value=label, interactive=ready),
-            }
+        def finish():
+            return gr.update(interactive=True), gr.update(interactive=True)
 
-        def start():
-            return {
-                **reset_result("Đang xử lý ảnh…"),
-                input_image: gr.update(interactive=False),
-                run_button: gr.update(value="Đang xử lý…", interactive=False),
-            }
-
-        def finish(image):
-            _, label, ready = describe_input(image)
-            return gr.update(interactive=True), gr.update(value=label, interactive=ready)
-
-        def restore(image):
+        def restore(image, selection):
             if image is None:
-                return reset_result("Hãy chọn ảnh mặt trước khi xử lý.")
+                return clear(empty_copy)
             try:
-                outputs = engine.process_image(image)
-                lr_image, bicubic_image, baseline_image, e3_image, ft_image, hr_image, report = outputs
-                use_finetune = hr_image is None and ft_image is not None
-                restored = ft_image if use_finetune else e3_image
+                restored, note = restore_for_demo(engine, image, selection, realesrgan, codeformer)
                 width, height = restored.size
                 filename = save_pil_to_cache(
                     restored, cache_dir=download.GRADIO_CACHE,
                     name=f"chan-dung-phuc-hoi-{width}x{height}", format="png",
                 )
             except ValueError as error:
-                return reset_result(str(error))
+                return clear(str(error))
             except (OSError, RuntimeError):
                 LOGGER.exception("Portrait restoration failed")
-                return reset_result("Chưa xử lý được ảnh này. Hãy tải lại ảnh rồi thử lại.")
+                return clear("Chưa xử lý được ảnh này. Hãy chọn ảnh khác rồi thử lại.")
 
-            note = "Ảnh đã phục hồi ×4." if hr_image is None else "Kết quả thử trên ảnh được thu nhỏ từ ảnh rõ."
-            selected_model = "Fine-tune 5k EMA" if use_finetune else "SwinIR E3 EMA"
-            return {
-                before: gr.update(
-                    value=lr_image, label="Ảnh đầu vào" if hr_image is None else "Ảnh đã thu nhỏ",
-                ),
-                after: restored,
-                result_status: f"**{width}×{height} px** · {note}",
-                download: gr.update(value=filename, visible=True),
-                metrics: f"**Ảnh phục hồi dùng {selected_model}.**  \n{report}",
-                bicubic: bicubic_image,
-                baseline: baseline_image,
-                swinir: e3_image,
-                finetune: gr.update(value=ft_image, visible=ft_image is not None),
-                hr: gr.update(value=hr_image, visible=hr_image is not None),
-            }
+            return (
+                restored, gr.update(value=filename, visible=True),
+                "", note,
+            )
 
-        result_state = [result_status, empty_status, download]
-        input_image.change(
-            on_image_change, input_image, [mode_notice, run_button, *result_state],
-            queue=False, show_progress="hidden",
+        result_state = [result, download, empty_status, result_note]
+        controls = [input_image, model_choice]
+        gr.on(
+            triggers=[input_image.change, model_choice.input], fn=start,
+            inputs=input_image, outputs=[*result_state, *controls], queue=False, show_progress="hidden",
+        ).then(restore, controls, result_state, show_progress="hidden").then(
+            finish, outputs=controls, queue=False, show_progress="hidden",
         )
-        run_button.click(
-            start, outputs=[input_image, run_button, *result_state], queue=False, show_progress="hidden",
-        ).then(
-            restore, input_image, [
-                *result_state, before, after, metrics, bicubic, baseline, swinir, finetune, hr,
-            ], show_progress="hidden",
-        ).then(finish, input_image, [input_image, run_button], queue=False, show_progress="hidden")
     return app
 
 
@@ -419,6 +403,9 @@ def main():
     parser.add_argument("--baseline-checkpoint", default="runs/final_baseline/best.pt")
     parser.add_argument("--swinir-checkpoint", default="runs/phase_e3_30k/best.pt")
     parser.add_argument("--finetune-checkpoint", default="runs/phase_e4_finetune_5k/checkpoint_step_5000.pt")
+    parser.add_argument("--codeformer-model", type=Path, default=DEFAULT_MODEL)
+    parser.add_argument("--face-detector", type=Path, default=DEFAULT_DETECTOR)
+    parser.add_argument("--realesrgan-model", type=Path, default=DEFAULT_REALESRGAN_MODEL)
     parser.add_argument("--device", choices=("cpu", "cuda"))
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--headless-verify", action="store_true")
@@ -430,23 +417,31 @@ def main():
         torch.set_num_threads(min(4, torch.get_num_threads()))
     engine = PhaseE4DemoEngine(
         args.baseline_checkpoint, args.swinir_checkpoint, device,
-        finetune_checkpoint=args.finetune_checkpoint,
+        finetune_checkpoint=args.finetune_checkpoint if args.headless_verify else None,
     )
-    print(
-        f"E3: step={engine.swinir_step}, SHA-256={engine.swinir_sha256}; "
-        f"fine-tune: step={engine.finetune_step}, SHA-256={engine.finetune_sha256}; "
-        f"weights=ema, device={engine.device}"
-    )
-    examples = validation_examples()
-    lr_examples = real_lr_examples()
+    codeformer = CodeFormerEnhancer(args.codeformer_model, args.face_detector, use_cuda=engine.device.type == "cuda")
+    realesrgan = RealESRGANUpscaler(args.realesrgan_model, engine.device)
+    print(f"E3: step={engine.swinir_step}, SHA-256={engine.swinir_sha256}; weights=ema, device={engine.device}")
     if args.headless_verify:
+        print(f"Fine-tune: step={engine.finetune_step}, SHA-256={engine.finetune_sha256}; weights=ema")
+        examples, lr_examples = validation_examples(), real_lr_examples()
         for label, path in (("CC0 HR", packaged_examples()[0]), ("CC0 LR", packaged_examples()[1])):
             with Image.open(path) as sample:
                 outputs = engine.process_image(sample)
+                if label == "CC0 LR":
+                    restored, source = engine.restore_upload(sample, "finetune")
             assert all(out is not None and out.size == (256, 256) for out in outputs[:5])
             assert (outputs[5] is not None) == (label == "CC0 HR")
             assert ("**PSNR" in outputs[6]) == (label == "CC0 HR")
             print(f"{label} headless PASS: {path}")
+            if label == "CC0 LR":
+                assert restored.size == (256, 256) and restored.tobytes() == outputs[4].tobytes()
+                if realesrgan.available:
+                    enhanced, note = restore_for_demo(engine, source, HYBRID_OPTION, realesrgan, codeformer)
+                    assert enhanced.size == (256, 256)
+                    if codeformer.available:
+                        assert not note
+                    print(f"SwinIR-FT demo headless PASS (256×256){f': {note}' if note else ''}")
         hr_image = Image.new("RGB", (256, 256), (140, 120, 100))
         lr_image = Image.new("RGB", (64, 64), (80, 80, 80))
         lr128_image = Image.new("RGB", (128, 128), (80, 80, 80))
@@ -476,7 +471,9 @@ def main():
     launch_options = {}
     if int(gr.__version__.split(".", 1)[0]) >= 6:
         launch_options = {**_app_appearance(), "footer_links": ["settings"]}
-    build_app(engine).launch(server_name="127.0.0.1", server_port=args.port, **launch_options)
+    build_app(engine, codeformer=codeformer, realesrgan=realesrgan).launch(
+        server_name="127.0.0.1", server_port=args.port, **launch_options,
+    )
 
 
 if __name__ == "__main__":
