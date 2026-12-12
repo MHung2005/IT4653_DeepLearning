@@ -1,5 +1,7 @@
 """Tests for training with validation loader and best.pt checkpoint selection."""
 
+from pathlib import Path
+
 import torch
 from torch.utils.data import DataLoader
 from face_sr.config import load_config
@@ -26,6 +28,7 @@ def test_train_val_and_best_checkpoint(tmp_path):
     val_loader = DataLoader(val_ds, batch_size=2, shuffle=False)
 
     ckpt_dir = tmp_path / "checkpoints"
+    checkpoint_events = []
     results = train_steps(
         model=model,
         train_loader=train_loader,
@@ -37,12 +40,15 @@ def test_train_val_and_best_checkpoint(tmp_path):
         val_interval=2,
         checkpoint_dir=ckpt_dir,
         config=cfg,
+        post_checkpoint_callback=lambda step, path: checkpoint_events.append((step, Path(path).name)),
     )
 
     assert results["final_step"] == 4
     assert results["best_val_psnr"] is not None
     assert (ckpt_dir / "best.pt").is_file(), "best.pt must be saved during validation"
     assert (ckpt_dir / "last.pt").is_file(), "last.pt must be saved at end of training"
+    assert (ckpt_dir / "last.pt").read_bytes() == (ckpt_dir / "checkpoint_step_4.pt").read_bytes()
+    assert checkpoint_events[-2:] == [(4, "checkpoint_step_4.pt"), (4, "last.pt")]
 
     # Verify best.pt loads properly and preserves optimizer step
     fresh_model = build_model(cfg)

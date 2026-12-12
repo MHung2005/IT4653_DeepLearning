@@ -83,3 +83,20 @@ Fine-tune 5k bắt đầu một run mới từ EMA của SwinIR 30k, nhưng opti
 
 Kết quả cho thấy trade-off rõ ràng: tốt hơn trên suy giảm mô phỏng nhưng giảm nhẹ trên bicubic sạch. Khi dùng thực tế, chọn checkpoint theo domain đầu vào thay vì mặc định cho rằng checkpoint mới hơn luôn tốt hơn.
 
+
+## 8. FaceResUNet (thử nghiệm)
+
+`FaceResUNet` (`src/face_sr/models/res_unet.py`, config `configs/face_res_unet.yaml`) là U-Net phần dư theo kiểu **pre-upsampling**: ảnh LR được phóng bicubic ×4 trước, sau đó mạng làm việc trực tiếp trên ảnh 256×256.
+
+```text
+LR 64×64 ──bicubic×4──> I_bic 256×256 ──head──> Encoder ──> Bottleneck 32×32 ──> Decoder ──tail──> R
+                                                     └──── skip (concat) ────┘
+SR = R + I_bic
+```
+
+- **Encoder:** mỗi tầng gồm `num_blocks` ResidualBlock, sau đó Conv stride 2. Cấu hình mặc định `channel_mults=[1,2,4,4]` cho các mức 256 → 128 → 64 → 32.
+- **Decoder:** Conv + PixelShuffle(2), nối với skip của encoder rồi qua Conv1×1 và ResidualBlock. Có thể đổi sang `bilinear` / `transpose` và `skip_mode: add`.
+- **Không dùng BatchNorm.** Mặc định không có norm; tùy chọn `norm: groupnorm`.
+- **Global bicubic skip:** mạng chỉ học phần dư $R$; đầu ra không clamp khi train. Với `zero_init_tail: true`, ở step 0 đầu ra đúng bằng bicubic.
+
+Cấu hình mặc định có 3.384.707 tham số, nằm giữa hai CNN (≈0,44M) và SwinIR (≈11,9M). Vì mọi tích chập ở tầng đầu chạy ở 256×256, FLOPs và bộ nhớ activation cao hơn nhiều so với ResidualSmall dù số tham số chưa tới một phần ba SwinIR. Config train dùng cùng protocol Track A / 30k step / batch 16 với baseline, nhưng có thêm warmup-cosine và EMA như SwinIR; cần ghi rõ khác biệt này khi so sánh. Chưa có kết quả test cho mô hình này.

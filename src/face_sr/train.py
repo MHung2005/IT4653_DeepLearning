@@ -8,7 +8,6 @@ helpers from :mod:`face_sr.train`.
 import argparse
 import json
 from pathlib import Path
-import shutil
 import time
 from typing import Any, Callable, Dict, Optional
 import torch
@@ -16,6 +15,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from face_sr.checkpoints import (
+    copy_checkpoint,
     find_latest_valid_checkpoint,
     initialize_from_ema_checkpoint,
     load_checkpoint,
@@ -25,7 +25,7 @@ from face_sr.checkpoints import (
 from face_sr.config import load_config, validate_config
 from face_sr.ema import ModelEMA
 from face_sr.losses import L1Loss
-from face_sr.metrics import calculate_psnr, calculate_ssim
+from face_sr.metrics import calculate_psnr_ssim
 from face_sr.models.registry import build_model
 from face_sr.optim import build_optimizer, build_scheduler
 from face_sr.seed import seed_everything
@@ -36,6 +36,38 @@ from face_sr.training_setup import (
     seed_worker,
     setup_amp,
 )
+
+
+def _append_metrics(path: Path, record: dict[str, Any]) -> None:
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record) + "\n")
+
+
+def _peak_gpu_memory_mb(device: torch.device) -> float | None:
+    if device.type == "cuda" and torch.cuda.is_available():
+        return round(torch.cuda.max_memory_allocated(device) / (1024 * 1024), 2)
+    return None
+
+
+@torch.no_grad()
+def _validate(
+    models: list[nn.Module], loader: DataLoader, device: torch.device, step: int
+) -> list[tuple[float, float]]:
+    psnr = [[] for _ in models]
+    ssim = [[] for _ in models]
+    for batch in loader:
+        lr = batch["lr"].to(device, non_blocking=True)
+        hr = batch["hr"].to(device, non_blocking=True)
+        for index, model in enumerate(models):
+            (_, per_image_psnr), (_, per_image_ssim) = calculate_psnr_ssim(model(lr), hr, crop_border=4)
+            psnr[index].extend(per_image_psnr)
+            ssim[index].extend(per_image_ssim)
+
+    if not psnr[0]:
+        raise ValueError(
+            f"Validation loader at step {step} produced 0 samples! Validation split must not be empty."
+        )
+    return [(sum(p) / len(p), sum(s) / len(s)) for p, s in zip(psnr, ssim)]
 
 
 def train_steps(
@@ -67,9 +99,14 @@ def train_steps(
     model.to(device)
     model.train()
 
+    config = config or {}
+    train_config = config.get("train", {})
     if log_interval is None:
-        log_interval = int((config or {}).get("train", {}).get("log_interval", 100))
+        log_interval = int(train_config.get("log_interval", 100))
+    use_ema_val = ema is not None and train_config.get("ema", {}).get("use_for_validation", False)
+    val_weights_label = "ema" if use_ema_val else "raw"
 
+    jsonl_path = None
     if checkpoint_dir is not None:
         checkpoint_dir = Path(checkpoint_dir)
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -82,18 +119,40 @@ def train_steps(
                 "best_val_step": initial_best_val_step,
                 "timestamp": round(float(time.time()), 2),
             }
-            with open(jsonl_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(resume_record) + "\n")
+            _append_metrics(jsonl_path, resume_record)
 
     start_time = time.time()
     step = start_step
-    seed = config.get("seed", 42) if config else 42
+    seed = config.get("seed", 42)
     losses: list[float] = []
     data_iter = iter(train_loader)
     best_val_psnr = initial_best_val_psnr if initial_best_val_psnr is not None else float("-inf")
     best_val_step: Optional[int] = initial_best_val_step
     last_val_psnr: Optional[float] = None
     last_val_step: Optional[int] = None
+    last_written_step: Optional[int] = None
+
+    def write_checkpoint(path: Path) -> None:
+        at_validation_step = last_val_step == step
+        save_checkpoint(
+            model=model,
+            optimizer=optimizer,
+            step=step,
+            config=config,
+            save_path=path,
+            val_psnr=last_val_psnr if at_validation_step else None,
+            val_step=last_val_step if at_validation_step else None,
+            best_val_psnr=best_val_psnr if best_val_psnr != float("-inf") else None,
+            best_val_step=best_val_step,
+            last_val_psnr=last_val_psnr,
+            last_val_step=last_val_step,
+            seed=seed,
+            manifest_checksum=manifest_checksum,
+            scaler=scaler,
+            train_time_seconds=time.time() - start_time,
+            ema=ema,
+            scheduler=scheduler,
+        )
 
     while step < total_steps:
         try:
@@ -140,9 +199,7 @@ def train_steps(
             steps_done = step - start_step
             steps_per_sec = round(float(steps_done / max(1e-6, elapsed)), 2)
             curr_lr = scheduler.get_lr_at_step(step) if scheduler is not None else optimizer.param_groups[0]["lr"]
-            peak_gpu_mem = None
-            if device.type == "cuda" and torch.cuda.is_available():
-                peak_gpu_mem = round(torch.cuda.max_memory_allocated(device) / (1024 * 1024), 2)
+            peak_gpu_mem = _peak_gpu_memory_mb(device)
 
             gpu_str = f" - Peak GPU: {peak_gpu_mem:.1f} MB" if peak_gpu_mem is not None else ""
             print(
@@ -151,8 +208,7 @@ def train_steps(
                 f"Elapsed: {elapsed:.1f}s{gpu_str}"
             )
 
-            if checkpoint_dir is not None:
-                jsonl_path = checkpoint_dir / "train_metrics.jsonl"
+            if jsonl_path is not None:
                 train_record = {
                     "event": "train",
                     "step": step,
@@ -162,56 +218,16 @@ def train_steps(
                     "steps_per_second": steps_per_sec,
                     "peak_gpu_memory_mb": peak_gpu_mem,
                 }
-                with open(jsonl_path, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(train_record) + "\n")
+                _append_metrics(jsonl_path, train_record)
 
         # Validation: Aggregate per-image PSNR and SSIM across the val split (no augmentation)
         if val_loader is not None and (step % val_interval == 0 or step == total_steps):
-            use_ema_val = bool(
-                ema is not None
-                and (config or {}).get("train", {}).get("ema", {}).get("use_for_validation", False)
-            )
-            val_weights_label = "ema" if use_ema_val else "raw"
-
-            model.eval()
+            validation_models = [model.eval()]
             if ema is not None:
-                ema.ema_model.eval()
-
-            raw_psnrs: list[float] = []
-            raw_ssims: list[float] = []
-            ema_psnrs: list[float] = []
-            ema_ssims: list[float] = []
-
-            with torch.no_grad():
-                for v_batch in val_loader:
-                    v_lr = v_batch["lr"].to(device, non_blocking=True)
-                    v_hr = v_batch["hr"].to(device, non_blocking=True)
-
-                    # 1. Raw model evaluation
-                    v_sr_raw = model(v_lr)
-                    _, per_img_p = calculate_psnr(v_sr_raw, v_hr, crop_border=4)
-                    _, per_img_s = calculate_ssim(v_sr_raw, v_hr, crop_border=4)
-                    raw_psnrs.extend(per_img_p)
-                    raw_ssims.extend(per_img_s)
-
-                    # 2. EMA model evaluation if present
-                    if ema is not None:
-                        v_sr_ema = ema.ema_model(v_lr)
-                        _, per_img_ep = calculate_psnr(v_sr_ema, v_hr, crop_border=4)
-                        _, per_img_es = calculate_ssim(v_sr_ema, v_hr, crop_border=4)
-                        ema_psnrs.extend(per_img_ep)
-                        ema_ssims.extend(per_img_es)
-
-            if len(raw_psnrs) == 0:
-                raise ValueError(
-                    f"Validation loader at step {step} produced 0 samples! "
-                    "Validation split must not be empty."
-                )
-
-            avg_raw_psnr = sum(raw_psnrs) / len(raw_psnrs)
-            avg_raw_ssim = sum(raw_ssims) / len(raw_ssims)
-            avg_ema_psnr = (sum(ema_psnrs) / len(ema_psnrs)) if ema is not None else None
-            avg_ema_ssim = (sum(ema_ssims) / len(ema_ssims)) if ema is not None else None
+                validation_models.append(ema.ema_model.eval())
+            scores = _validate(validation_models, val_loader, device, step)
+            avg_raw_psnr, avg_raw_ssim = scores[0]
+            avg_ema_psnr, avg_ema_ssim = scores[1] if ema is not None else (None, None)
 
             avg_val_psnr = avg_ema_psnr if (use_ema_val and avg_ema_psnr is not None) else avg_raw_psnr
             last_val_psnr = avg_val_psnr
@@ -238,35 +254,14 @@ def train_steps(
                 best_val_step = step
                 if checkpoint_dir is not None:
                     best_ckpt_path = checkpoint_dir / "best.pt"
-                    save_checkpoint(
-                        model=model,
-                        optimizer=optimizer,
-                        step=step,
-                        config=config or {},
-                        save_path=best_ckpt_path,
-                        val_psnr=avg_val_psnr,
-                        val_step=step,
-                        best_val_psnr=best_val_psnr,
-                        best_val_step=best_val_step,
-                        last_val_psnr=last_val_psnr,
-                        last_val_step=last_val_step,
-                        seed=seed,
-                        manifest_checksum=manifest_checksum,
-                        scaler=scaler,
-                        train_time_seconds=time.time() - start_time,
-                        ema=ema,
-                        scheduler=scheduler,
-                    )
+                    write_checkpoint(best_ckpt_path)
                     print(f"--> Saved new best checkpoint to {best_ckpt_path} (Val PSNR: {best_val_psnr:.2f} dB)")
                     if post_checkpoint_callback is not None:
                         post_checkpoint_callback(step, str(best_ckpt_path))
 
             # Record metrics to JSONL structured log
-            if checkpoint_dir is not None:
-                jsonl_path = checkpoint_dir / "train_metrics.jsonl"
-                peak_gpu_mem = None
-                if device.type == "cuda" and torch.cuda.is_available():
-                    peak_gpu_mem = round(torch.cuda.max_memory_allocated(device) / (1024 * 1024), 2)
+            if jsonl_path is not None:
+                peak_gpu_mem = _peak_gpu_memory_mb(device)
                 curr_lr = scheduler.get_lr_at_step(step) if scheduler is not None else optimizer.param_groups[0]["lr"]
                 log_record = {
                     "event": "validation",
@@ -284,8 +279,7 @@ def train_steps(
                     "elapsed_train_seconds": round(float(time.time() - start_time), 2),
                     "peak_gpu_memory_mb": peak_gpu_mem,
                 }
-                with open(jsonl_path, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(log_record) + "\n")
+                _append_metrics(jsonl_path, log_record)
 
                 if post_validation_callback is not None:
                     post_validation_callback(step, log_record)
@@ -295,62 +289,20 @@ def train_steps(
         # Periodic checkpointing
         if checkpoint_dir is not None and (step % checkpoint_interval == 0 or step == total_steps):
             ckpt_path = checkpoint_dir / f"checkpoint_step_{step}.pt"
-            is_val_step = (last_val_step == step)
-            step_val_psnr = last_val_psnr if is_val_step else None
-            step_val_step = last_val_step if is_val_step else None
-            save_checkpoint(
-                model=model,
-                optimizer=optimizer,
-                step=step,
-                config=config or {},
-                save_path=ckpt_path,
-                val_psnr=step_val_psnr,
-                val_step=step_val_step,
-                best_val_psnr=best_val_psnr if best_val_psnr != float("-inf") else None,
-                best_val_step=best_val_step,
-                last_val_psnr=last_val_psnr,
-                last_val_step=last_val_step,
-                seed=seed,
-                manifest_checksum=manifest_checksum,
-                scaler=scaler,
-                train_time_seconds=time.time() - start_time,
-                ema=ema,
-                scheduler=scheduler,
-            )
-            # Synchronize last.pt with latest periodic checkpoint
-            last_periodic_path = checkpoint_dir / "last.pt"
+            write_checkpoint(ckpt_path)
             try:
-                shutil.copy2(ckpt_path, last_periodic_path)
-            except Exception as e:
-                print(f"[WARN] Failed to synchronize {ckpt_path} to {last_periodic_path}: {e}")
+                copy_checkpoint(ckpt_path, checkpoint_dir / "last.pt")
+                last_written_step = step
+            except OSError as error:
+                print(f"[WARN] Failed to synchronize {ckpt_path} to last.pt: {error}")
             if post_checkpoint_callback is not None:
                 post_checkpoint_callback(step, str(ckpt_path))
 
-    # Save final checkpoint as last.pt
     if checkpoint_dir is not None:
         last_ckpt_path = checkpoint_dir / "last.pt"
-        is_val_step = (last_val_step == step)
-        step_val_psnr = last_val_psnr if is_val_step else None
-        step_val_step = last_val_step if is_val_step else None
-        save_checkpoint(
-            model=model,
-            optimizer=optimizer,
-            step=step,
-            config=config or {},
-            save_path=last_ckpt_path,
-            val_psnr=step_val_psnr,
-            val_step=step_val_step,
-            best_val_psnr=best_val_psnr if best_val_psnr != float("-inf") else None,
-            best_val_step=best_val_step,
-            last_val_psnr=last_val_psnr,
-            last_val_step=last_val_step,
-            seed=seed,
-            manifest_checksum=manifest_checksum,
-            scaler=scaler,
-            train_time_seconds=time.time() - start_time,
-            ema=ema,
-            scheduler=scheduler,
-        )
+        # The final periodic checkpoint already contains the complete state.
+        if last_written_step != step:
+            write_checkpoint(last_ckpt_path)
         print(f"--> Saved final checkpoint to {last_ckpt_path}")
         if post_checkpoint_callback is not None:
             post_checkpoint_callback(step, str(last_ckpt_path))
@@ -366,7 +318,6 @@ def train_steps(
         "best_val_step": best_val_step,
         "train_time_seconds": round(total_time, 2),
     }
-
 
 
 def main():

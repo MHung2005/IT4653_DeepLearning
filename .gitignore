@@ -41,6 +41,9 @@ htmlcov/
 /runs/
 /local_galleries/
 /submission/
+/outputs/
+/reports/
+/it4613_report/
 *.pt
 *.pth
 *.ckpt
@@ -50,3 +53,4 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
+.agent/

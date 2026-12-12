@@ -1,36 +1,83 @@
-"""Gradio comparison of E3 and 5k FaceSwinIR EMA checkpoints."""
+"""Local portrait restoration app with an optional model comparison."""
 
 import argparse
-import hashlib
+import logging
 from pathlib import Path
 import time
 from typing import Optional
 
 import gradio as gr
+from gradio.processing_utils import save_pil_to_cache
 from PIL import Image, ImageOps
 import torch
 import torchvision.transforms.functional as TF
 from torchvision.transforms import InterpolationMode
 
+from face_sr.checkpoints import select_checkpoint_weights, sha256_file
+from face_sr.codeformer import CodeFormerEnhancer, DEFAULT_DETECTOR, DEFAULT_MODEL
 from face_sr.data.degrade import bicubic_upsample, track_a_degrade
 from face_sr.data.manifest import load_manifest
-from face_sr.inference import select_checkpoint_weights
 from face_sr.metrics import calculate_psnr
 from face_sr.models.registry import build_model
+from face_sr.realesrgan import DEFAULT_REALESRGAN_MODEL, RealESRGANUpscaler
 
 
 E3_SHA256 = "40d435e173c77643a4c16cd24c59eb57480a54323c95061934c1551716891323"
 FINETUNE_5K_SHA256 = "7b8ef3632ffc71337b7bd7c5763b41d32c970703af7968d039fb0bc1ab3a08da"
 VALIDATION_EXAMPLE_IDS = (23047, 6152, 7523, 12812, 18303, 29584)
 PACKAGED_EXAMPLES = Path(__file__).resolve().parent / "examples"
+STYLESHEET = Path(__file__).with_name("phase_e_app.css")
+LOGGER = logging.getLogger(__name__)
+WEB_INPUT_LIMIT = 256
+WEB_OUTPUT_LIMIT = WEB_INPUT_LIMIT * 4
+HYBRID_OPTION = "finetune"  # Existing SwinIR-FT menu value.
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+def _is_low_resolution(size: tuple[int, int]) -> bool:
+    if size in ((64, 64), (128, 128)):
+        return True
+    if min(size) < 256:
+        raise ValueError(
+            f"Ảnh có kích thước {size[0]}×{size[1]}. "
+            "Hãy crop/căn chỉnh khuôn mặt thành ảnh vuông 64×64 hoặc 128×128, "
+            "hoặc dùng ảnh rõ có cả hai cạnh từ 256 px trở lên."
+        )
+    return False
+
+
+def _load_demo_checkpoint(
+    path: str | Path,
+    device: torch.device,
+    *,
+    label: str,
+    architecture: str,
+    weights_mode: str,
+    expected_sha256: str | None = None,
+    expected_step: int | None = None,
+    expected_manifest: str | None = None,
+) -> tuple[torch.nn.Module, int | None, str | None, str]:
+    checkpoint_path = Path(path)
+    if not checkpoint_path.is_file():
+        raise FileNotFoundError(f"{label} checkpoint không tồn tại: {checkpoint_path}")
+    checksum = sha256_file(checkpoint_path) if weights_mode == "ema" else None
+    if expected_sha256 and checksum != expected_sha256:
+        raise ValueError(f"{label} checkpoint SHA-256 không khớp: {checksum}")
+
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    config = checkpoint.get("config") or {}
+    if config.get("model", {}).get("name") != architecture:
+        raise ValueError(f"{label} checkpoint phải là {architecture}.")
+    step = checkpoint.get("step")
+    if expected_sha256 and step != expected_step:
+        raise ValueError(f"{label} checkpoint phải ở step {expected_step}, thấy {step}.")
+    manifest = checkpoint.get("manifest_checksum")
+    if not manifest or (expected_manifest is not None and manifest != expected_manifest):
+        raise ValueError(f"{label} checkpoint thiếu hoặc không khớp manifest checksum.")
+
+    weights, _ = select_checkpoint_weights(checkpoint, weights_mode=weights_mode)
+    model = build_model(config)
+    model.load_state_dict(weights, strict=True)
+    return model.to(device).eval(), step, checksum, manifest
 
 
 class PhaseE4DemoEngine:
@@ -46,72 +93,22 @@ class PhaseE4DemoEngine:
         expected_finetune_sha256: Optional[str] = FINETUNE_5K_SHA256,
     ):
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        baseline_path = Path(baseline_checkpoint)
-        swinir_path = Path(swinir_checkpoint)
-        for label, path in (("Baseline", baseline_path), ("FaceSwinIR", swinir_path)):
-            if not path.is_file():
-                raise FileNotFoundError(f"{label} checkpoint không tồn tại: {path}")
-
-        self.swinir_sha256 = sha256_file(swinir_path)
-        if expected_swinir_sha256 and self.swinir_sha256 != expected_swinir_sha256:
-            raise ValueError(
-                "FaceSwinIR checkpoint SHA-256 không khớp checkpoint E3 đã chốt: "
-                f"{self.swinir_sha256}"
-            )
-
-        baseline_data = torch.load(baseline_path, map_location="cpu", weights_only=False)
-        swinir_data = torch.load(swinir_path, map_location="cpu", weights_only=False)
-        baseline_config = baseline_data.get("config") or {}
-        swinir_config = swinir_data.get("config") or {}
-        if baseline_config.get("model", {}).get("name") != "residual_small":
-            raise ValueError("Baseline checkpoint phải là residual_small.")
-        if swinir_config.get("model", {}).get("name") != "face_swinir":
-            raise ValueError("FaceSwinIR checkpoint phải là face_swinir.")
-        self.swinir_step = swinir_data.get("step")
-        if expected_swinir_sha256 and self.swinir_step != 30000:
-            raise ValueError(f"FaceSwinIR checkpoint phải ở step 30000, thấy {self.swinir_step}.")
-        baseline_checksum = baseline_data.get("manifest_checksum")
-        swinir_checksum = swinir_data.get("manifest_checksum")
-        if not baseline_checksum or baseline_checksum != swinir_checksum:
-            raise ValueError("Hai checkpoint thiếu hoặc không khớp manifest checksum.")
-
-        self.baseline = build_model(baseline_config).to(self.device)
-        self.baseline.load_state_dict(baseline_data["model_state_dict"], strict=True)
-        self.baseline.eval()
-        self.swinir = build_model(swinir_config).to(self.device)
-        ema_weights, selected = select_checkpoint_weights(swinir_data, weights_mode="ema")
-        if selected != "ema":
-            raise ValueError("FaceSwinIR demo bắt buộc dùng EMA weights.")
-        self.swinir.load_state_dict(ema_weights, strict=True)
-        self.swinir.eval()
+        self.baseline, _, _, manifest = _load_demo_checkpoint(
+            baseline_checkpoint, self.device, label="Baseline",
+            architecture="residual_small", weights_mode="raw",
+        )
+        self.swinir, self.swinir_step, self.swinir_sha256, _ = _load_demo_checkpoint(
+            swinir_checkpoint, self.device, label="FaceSwinIR",
+            architecture="face_swinir", weights_mode="ema",
+            expected_sha256=expected_swinir_sha256, expected_step=30000, expected_manifest=manifest,
+        )
         self.finetune = None
         if finetune_checkpoint is not None:
-            finetune_path = Path(finetune_checkpoint)
-            if not finetune_path.is_file():
-                raise FileNotFoundError(f"Fine-tune 5k checkpoint không tồn tại: {finetune_path}")
-            self.finetune_sha256 = sha256_file(finetune_path)
-            if expected_finetune_sha256 and self.finetune_sha256 != expected_finetune_sha256:
-                raise ValueError(
-                    "Fine-tune 5k checkpoint SHA-256 không khớp bản đã chốt: "
-                    f"{self.finetune_sha256}"
-                )
-            finetune_data = torch.load(finetune_path, map_location="cpu", weights_only=False)
-            finetune_config = finetune_data.get("config") or {}
-            if finetune_config.get("model", {}).get("name") != "face_swinir":
-                raise ValueError("Fine-tune 5k checkpoint phải là face_swinir.")
-            self.finetune_step = finetune_data.get("step")
-            if expected_finetune_sha256 and self.finetune_step != 5000:
-                raise ValueError(f"Fine-tune checkpoint phải ở step 5000, thấy {self.finetune_step}.")
-            if finetune_data.get("manifest_checksum") != baseline_checksum:
-                raise ValueError("Fine-tune 5k checkpoint không khớp manifest checksum.")
-            self.finetune = build_model(finetune_config).to(self.device)
-            finetune_weights, selected = select_checkpoint_weights(finetune_data, weights_mode="ema")
-            if selected != "ema":
-                raise ValueError("Fine-tune 5k demo bắt buộc dùng EMA weights.")
-            self.finetune.load_state_dict(finetune_weights, strict=True)
-            self.finetune.eval()
-            del finetune_data
-        del baseline_data, swinir_data
+            self.finetune, self.finetune_step, self.finetune_sha256, _ = _load_demo_checkpoint(
+                finetune_checkpoint, self.device, label="Fine-tune 5k",
+                architecture="face_swinir", weights_mode="ema",
+                expected_sha256=expected_finetune_sha256, expected_step=5000, expected_manifest=manifest,
+            )
 
     def process_image(self, image: Optional[Image.Image]):
         """Return LR, Bicubic, CNN, E3, 5k, optional HR, and description."""
@@ -121,13 +118,7 @@ class PhaseE4DemoEngine:
         rgb = ImageOps.exif_transpose(image).convert("RGB")
         original_size = rgb.size
         size = original_size
-        is_lr = size in ((64, 64), (128, 128))
-        if not is_lr and min(size) < 256:
-            raise ValueError(
-                f"Ảnh có kích thước {size[0]}×{size[1]}. "
-                "Hãy crop/căn chỉnh khuôn mặt thành LR 64×64, LR 128×128 "
-                "hoặc dùng ảnh/webcam có cả hai cạnh từ 256 px trở lên."
-            )
+        is_lr = _is_low_resolution(size)
 
         crop_note = ""
         if not is_lr and size[0] != size[1]:
@@ -190,6 +181,20 @@ class PhaseE4DemoEngine:
             description,
         )
 
+    def restore_upload(self, image: Image.Image, model_name: str) -> tuple[Image.Image, Image.Image]:
+        """Run only the chosen SR model on the upload and return its input for CodeFormer."""
+        model = {"residual_small": self.baseline, "swinir": self.swinir, "finetune": self.finetune}[model_name]
+        if model is None:
+            raise ValueError("Mô hình đã chọn chưa sẵn sàng.")
+        rgb = ImageOps.exif_transpose(image).convert("RGB")
+        rgb.thumbnail((WEB_INPUT_LIMIT, WEB_INPUT_LIMIT), Image.Resampling.LANCZOS)
+        if min(rgb.size) < 8:
+            raise ValueError("Ảnh quá nhỏ hoặc quá hẹp. Hãy chọn ảnh chân dung khác.")
+        lr_batch = TF.to_tensor(rgb).unsqueeze(0).to(self.device)
+        with torch.inference_mode():
+            restored = model(lr_batch)[0].clamp(0.0, 1.0).cpu()
+        return TF.to_pil_image(restored), rgb
+
 
 def validation_examples(
     manifest_path: str | Path = "data/splits/manifest.csv",
@@ -227,38 +232,168 @@ def packaged_examples() -> list[str]:
     return [str(path) for path in paths]
 
 
-def build_app(engine: PhaseE4DemoEngine) -> gr.Blocks:
-    with gr.Blocks(title="Face-SR: E3 vs fine-tune 5k") as app:
-        gr.Markdown(
-            "# Face Super-Resolution ×4\n"
-            "So sánh Bicubic, ResidualSmall, E3 EMA và Fine-tune 5k EMA. "
-            "Với ảnh LR thật, xem Fine-tune 5k là kết quả chính và dùng E3 để đối chiếu. "
-            "Ảnh đầu vào phải là mặt đã crop/căn chỉnh: LR 64×64, LR 128×128 "
-            "hoặc HR có hai cạnh từ 256 px trở lên. "
-            "Ảnh webcam/chữ nhật sẽ được crop vuông ở giữa; HR sau đó được resize "
-            "về 256×256 trước khi tạo LR. Hãy đặt khuôn mặt ở giữa khung hình. "
-            "Demo không tự phát hiện hay căn chỉnh khuôn mặt."
-        )
-        input_image = gr.Image(type="pil", label="Ảnh mặt đầu vào")
-        run_button = gr.Button("Tạo ảnh SR", variant="primary")
-        with gr.Row():
-            lr_output = gr.Image(type="pil", label="LR (phóng gần nhất)")
-            bicubic_output = gr.Image(type="pil", label="Bicubic")
-            baseline_output = gr.Image(type="pil", label="ResidualSmall")
-        with gr.Row():
-            finetune_output = gr.Image(type="pil", label="Fine-tune 5k EMA (ảnh LR thật)")
-            swinir_output = gr.Image(type="pil", label="E3 EMA (30k)")
-            hr_output = gr.Image(type="pil", label="HR gốc (nếu có)")
-        metrics = gr.Markdown()
-        gr.Markdown(
-            "SR có thể tạo chi tiết khuôn mặt không có thật, đặc biệt với ảnh ngoài phân phối train. "
-            "Kết quả chỉ dùng để minh họa kỹ thuật."
-        )
-        run_button.click(
-            fn=engine.process_image,
-            inputs=input_image,
-            outputs=[lr_output, bicubic_output, baseline_output, swinir_output,
-                     finetune_output, hr_output, metrics],
+def _app_appearance() -> dict:
+    theme = gr.themes.Soft(primary_hue="teal", neutral_hue="slate").set(
+        body_background_fill="#eef3ef",
+        body_background_fill_dark="#14211e",
+        background_fill_primary="#fbfdfb",
+        background_fill_primary_dark="#1d2c28",
+        background_fill_secondary="#eaf1ec",
+        background_fill_secondary_dark="#263a34",
+        body_text_color="#172c26",
+        body_text_color_dark="#edf6ee",
+        body_text_color_subdued="#456158",
+        body_text_color_subdued_dark="#adcbc0",
+        block_border_color="#cbd9d1",
+        block_border_color_dark="#3c534a",
+        button_primary_background_fill="#075e50",
+        button_primary_background_fill_hover="#064c41",
+        button_primary_background_fill_dark="#a5eccf",
+        button_primary_background_fill_hover_dark="#c1f5e0",
+        button_primary_text_color="#ffffff",
+        button_primary_text_color_hover="#ffffff",
+        button_primary_text_color_dark="#103429",
+        button_primary_text_color_hover_dark="#103429",
+        button_secondary_background_fill="#e0ece5",
+        button_secondary_background_fill_hover="#d3e5db",
+        button_secondary_background_fill_dark="#31493f",
+        button_secondary_background_fill_hover_dark="#3a554a",
+        block_background_fill="#fbfdfb",
+        block_background_fill_dark="#1d2c28",
+    )
+    return {"theme": theme, "css": STYLESHEET.read_text(encoding="utf-8")}
+
+
+def restore_for_demo(
+    engine: PhaseE4DemoEngine,
+    image: Image.Image,
+    selection: str,
+    realesrgan: RealESRGANUpscaler | None,
+    codeformer: CodeFormerEnhancer | None,
+    *,
+    fidelity: float | None = None,
+) -> tuple[Image.Image, str]:
+    if selection != HYBRID_OPTION:
+        restored, _ = engine.restore_upload(image, selection)
+        return restored, ""
+
+    if realesrgan is None or not realesrgan.available:
+        raise ValueError("Chưa có trọng số Real-ESRGAN. Xem mục SwinIR-FT trong README để cài đặt.")
+
+    source = ImageOps.exif_transpose(image).convert("RGB")
+    source.thumbnail((WEB_OUTPUT_LIMIT, WEB_OUTPUT_LIMIT), Image.Resampling.LANCZOS)
+    if min(source.size) < 8:
+        raise ValueError("Ảnh quá nhỏ hoặc quá hẹp. Hãy chọn ảnh chân dung khác.")
+
+    restored = realesrgan.upscale(source)
+    restored.thumbnail((WEB_OUTPUT_LIMIT, WEB_OUTPUT_LIMIT), Image.Resampling.LANCZOS)
+    if codeformer is None or not codeformer.available:
+        return restored, "CodeFormer chưa sẵn sàng. Ảnh đã được xử lý bằng Real-ESRGAN."
+
+    try:
+        if fidelity is None:
+            enhanced = codeformer.enhance(source, restored)
+        else:
+            enhanced = codeformer.enhance(source, restored, fidelity=fidelity)
+    except Exception:
+        LOGGER.exception("CodeFormer enhancement failed")
+        return restored, "CodeFormer gặp lỗi. Ảnh đã được xử lý bằng Real-ESRGAN."
+    if enhanced is None:
+        return restored, "Chưa tìm được mặt đủ rõ cho CodeFormer. Ảnh đã được xử lý bằng Real-ESRGAN."
+    return enhanced, ""
+
+
+def build_app(
+    engine: PhaseE4DemoEngine,
+    codeformer: CodeFormerEnhancer | None = None,
+    realesrgan: RealESRGANUpscaler | None = None,
+) -> gr.Blocks:
+    gradio_6 = int(gr.__version__.split(".", 1)[0]) >= 6
+    appearance = {} if gradio_6 else _app_appearance()
+    empty_copy = "Ảnh phục hồi sẽ hiện ở đây."
+    choices = [("Small-ResNet", "residual_small"), ("SwinIR", "swinir"), ("SwinIR-FT", HYBRID_OPTION)]
+    default_model = HYBRID_OPTION if realesrgan is not None and realesrgan.available else "swinir"
+    toolbar = {"buttons": ["fullscreen"]} if gradio_6 else {
+        "show_download_button": False, "show_share_button": False,
+    }
+
+    with gr.Blocks(title="Face-SR · Phục hồi ảnh chân dung", **appearance) as app:
+        with gr.Column(elem_id="portrait-app"):
+            gr.Markdown("**Face-SR**", elem_id="portrait-brand")
+            gr.Markdown(
+                "# Phục hồi ảnh chân dung\n"
+                "Chọn mô hình và tải ảnh lên để tự động phục hồi.",
+                elem_id="portrait-intro",
+            )
+
+            with gr.Row(elem_id="portrait-workspace"):
+                with gr.Column(elem_id="portrait-input", min_width=0, elem_classes="portrait-card"):
+                    model_choice = gr.Dropdown(
+                        choices=choices, value=default_model, label="Mô hình", interactive=True,
+                    )
+                    gr.Markdown("## Ảnh đầu vào\nChọn ảnh chân dung có khuôn mặt nhìn thấy rõ nhất có thể.")
+                    upload_text = {"placeholder": "Kéo thả hoặc chọn ảnh"} if gradio_6 else {}
+                    input_image = gr.Image(
+                        type="pil", label="Ảnh mặt đầu vào", show_label=False,
+                        sources=["upload"], min_width=0,
+                        height=252, elem_id="portrait-upload", **upload_text,
+                    )
+
+                with gr.Column(elem_id="portrait-results", min_width=0, elem_classes="portrait-card"):
+                    with gr.Row(elem_id="portrait-result-header"):
+                        gr.Markdown("## Ảnh phục hồi")
+                        download = gr.DownloadButton("Tải ảnh PNG", visible=False, min_width=0)
+                    with gr.Column(elem_id="portrait-empty", min_width=0):
+                        gr.HTML('<div class="portrait-crop-mark" aria-hidden="true"></div>')
+                        empty_status = gr.Markdown(empty_copy)
+                    result = gr.Image(
+                        label="Ảnh phục hồi", show_label=False, type="pil", format="png", min_width=0,
+                        interactive=False, elem_id="portrait-output", **toolbar,
+                    )
+                    result_note = gr.Markdown(elem_id="portrait-result-note")
+
+        def clear(message):
+            return (
+                None, gr.update(value=None, visible=False),
+                message, "",
+            )
+
+        def start(image):
+            empty = image is None
+            message = empty_copy if empty else "Đang phục hồi ảnh…"
+            return (*clear(message), gr.update(interactive=empty), gr.update(interactive=empty))
+
+        def finish():
+            return gr.update(interactive=True), gr.update(interactive=True)
+
+        def restore(image, selection):
+            if image is None:
+                return clear(empty_copy)
+            try:
+                restored, note = restore_for_demo(engine, image, selection, realesrgan, codeformer)
+                width, height = restored.size
+                filename = save_pil_to_cache(
+                    restored, cache_dir=download.GRADIO_CACHE,
+                    name=f"chan-dung-phuc-hoi-{width}x{height}", format="png",
+                )
+            except ValueError as error:
+                return clear(str(error))
+            except (OSError, RuntimeError):
+                LOGGER.exception("Portrait restoration failed")
+                return clear("Chưa xử lý được ảnh này. Hãy chọn ảnh khác rồi thử lại.")
+
+            return (
+                restored, gr.update(value=filename, visible=True),
+                "", note,
+            )
+
+        result_state = [result, download, empty_status, result_note]
+        controls = [input_image, model_choice]
+        gr.on(
+            triggers=[input_image.change, model_choice.input], fn=start,
+            inputs=input_image, outputs=[*result_state, *controls], queue=False, show_progress="hidden",
+        ).then(restore, controls, result_state, show_progress="hidden").then(
+            finish, outputs=controls, queue=False, show_progress="hidden",
         )
     return app
 
@@ -268,6 +403,9 @@ def main():
     parser.add_argument("--baseline-checkpoint", default="runs/final_baseline/best.pt")
     parser.add_argument("--swinir-checkpoint", default="runs/phase_e3_30k/best.pt")
     parser.add_argument("--finetune-checkpoint", default="runs/phase_e4_finetune_5k/checkpoint_step_5000.pt")
+    parser.add_argument("--codeformer-model", type=Path, default=DEFAULT_MODEL)
+    parser.add_argument("--face-detector", type=Path, default=DEFAULT_DETECTOR)
+    parser.add_argument("--realesrgan-model", type=Path, default=DEFAULT_REALESRGAN_MODEL)
     parser.add_argument("--device", choices=("cpu", "cuda"))
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--headless-verify", action="store_true")
@@ -279,23 +417,31 @@ def main():
         torch.set_num_threads(min(4, torch.get_num_threads()))
     engine = PhaseE4DemoEngine(
         args.baseline_checkpoint, args.swinir_checkpoint, device,
-        finetune_checkpoint=args.finetune_checkpoint,
+        finetune_checkpoint=args.finetune_checkpoint if args.headless_verify else None,
     )
-    print(
-        f"E3: step={engine.swinir_step}, SHA-256={engine.swinir_sha256}; "
-        f"fine-tune: step={engine.finetune_step}, SHA-256={engine.finetune_sha256}; "
-        f"weights=ema, device={engine.device}"
-    )
-    examples = validation_examples()
-    lr_examples = real_lr_examples()
+    codeformer = CodeFormerEnhancer(args.codeformer_model, args.face_detector, use_cuda=engine.device.type == "cuda")
+    realesrgan = RealESRGANUpscaler(args.realesrgan_model, engine.device)
+    print(f"E3: step={engine.swinir_step}, SHA-256={engine.swinir_sha256}; weights=ema, device={engine.device}")
     if args.headless_verify:
+        print(f"Fine-tune: step={engine.finetune_step}, SHA-256={engine.finetune_sha256}; weights=ema")
+        examples, lr_examples = validation_examples(), real_lr_examples()
         for label, path in (("CC0 HR", packaged_examples()[0]), ("CC0 LR", packaged_examples()[1])):
             with Image.open(path) as sample:
                 outputs = engine.process_image(sample)
+                if label == "CC0 LR":
+                    restored, source = engine.restore_upload(sample, "finetune")
             assert all(out is not None and out.size == (256, 256) for out in outputs[:5])
             assert (outputs[5] is not None) == (label == "CC0 HR")
             assert ("**PSNR" in outputs[6]) == (label == "CC0 HR")
             print(f"{label} headless PASS: {path}")
+            if label == "CC0 LR":
+                assert restored.size == (256, 256) and restored.tobytes() == outputs[4].tobytes()
+                if realesrgan.available:
+                    enhanced, note = restore_for_demo(engine, source, HYBRID_OPTION, realesrgan, codeformer)
+                    assert enhanced.size == (256, 256)
+                    if codeformer.available:
+                        assert not note
+                    print(f"SwinIR-FT demo headless PASS (256×256){f': {note}' if note else ''}")
         hr_image = Image.new("RGB", (256, 256), (140, 120, 100))
         lr_image = Image.new("RGB", (64, 64), (80, 80, 80))
         lr128_image = Image.new("RGB", (128, 128), (80, 80, 80))
@@ -322,7 +468,12 @@ def main():
         else:
             print("Không có ảnh validation local; đã kiểm tra bằng ảnh fixture HR/LR.")
         return
-    build_app(engine).launch(server_name="127.0.0.1", server_port=args.port)
+    launch_options = {}
+    if int(gr.__version__.split(".", 1)[0]) >= 6:
+        launch_options = {**_app_appearance(), "footer_links": ["settings"]}
+    build_app(engine, codeformer=codeformer, realesrgan=realesrgan).launch(
+        server_name="127.0.0.1", server_port=args.port, **launch_options,
+    )
 
 
 if __name__ == "__main__":

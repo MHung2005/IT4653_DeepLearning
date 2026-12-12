@@ -8,11 +8,12 @@ import torch
 import torchvision.transforms.functional as TF
 from torchvision.transforms import InterpolationMode
 
+# Preserve the existing import path for scripts using face_sr.inference.
+from face_sr.checkpoints import select_checkpoint_weights
 from face_sr.config import load_config
 from face_sr.data.degrade import bicubic_upsample, track_a_degrade
 from face_sr.metrics import calculate_psnr
 from face_sr.models.registry import build_model
-from face_sr.train import load_checkpoint
 
 
 def load_input_image(image_path: str | Path, target_hr_size: int = 256, target_lr_size: int = 64) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
@@ -51,37 +52,23 @@ def load_input_image(image_path: str | Path, target_hr_size: int = 256, target_l
     return lr_tensor, hr_tensor
 
 
-def select_checkpoint_weights(
-    checkpoint: dict,
-    weights_mode: str = "auto",
-) -> Tuple[dict, str]:
-    """Select appropriate model weights from checkpoint according to requested mode.
-
-    Modes:
-      - 'auto': use 'ema_state_dict' if present, otherwise fall back to 'model_state_dict'.
-      - 'ema': strictly require 'ema_state_dict', fail if not present.
-      - 'raw': strictly load 'model_state_dict' (online model).
-    """
-    mode = weights_mode.lower()
-    if mode not in ("auto", "ema", "raw"):
-        raise ValueError(f"Invalid weights mode: '{weights_mode}'. Must be one of ['auto', 'ema', 'raw'].")
-
-    has_ema = "ema_state_dict" in checkpoint and checkpoint["ema_state_dict"] is not None
-
-    if mode == "ema":
-        if not has_ema:
-            raise ValueError("Requested --weights ema, but checkpoint does not contain 'ema_state_dict'.")
-        return checkpoint["ema_state_dict"], "ema"
-    elif mode == "raw":
-        if "model_state_dict" not in checkpoint:
-            raise ValueError("Checkpoint does not contain 'model_state_dict'.")
-        return checkpoint["model_state_dict"], "raw"
-    else:  # auto
-        if has_ema:
-            return checkpoint["ema_state_dict"], "ema"
-        if "model_state_dict" not in checkpoint:
-            raise ValueError("Checkpoint does not contain 'model_state_dict'.")
-        return checkpoint["model_state_dict"], "raw"
+def _predict(
+    checkpoint_path: Path,
+    lr_batch: torch.Tensor,
+    weights_mode: str,
+    fallback_config: str,
+    label: str,
+) -> torch.Tensor:
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    config = checkpoint.get("config") or load_config(fallback_config)
+    model = build_model(config)
+    weights, selected = select_checkpoint_weights(checkpoint, weights_mode)
+    model.load_state_dict(weights, strict=True)
+    del checkpoint, weights  # Release optimizer state before inference.
+    print(f"[INFO] {label} model weights loaded: '{selected}' (mode: {weights_mode})")
+    model.to(lr_batch.device).eval()
+    with torch.inference_mode():
+        return model(lr_batch).squeeze(0).clamp(0.0, 1.0).cpu()
 
 
 def run_inference(
@@ -107,38 +94,15 @@ def run_inference(
     # Load input
     lr_tensor, hr_tensor = load_input_image(input_path)
 
-    # Load baseline/primary checkpoint and model
-    checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    config = checkpoint.get("config") or load_config("configs/residual_small.yaml")
-    model = build_model(config).to(device)
-
-    weights_dict, selected_type = select_checkpoint_weights(checkpoint, weights_mode)
-    print(f"[INFO] Primary model weights loaded: '{selected_type}' (mode: {weights_mode})")
-    model.load_state_dict(weights_dict)
-    model.eval()
-
-    # Forward pass: model receives ONLY lr_batch
     lr_batch = lr_tensor.unsqueeze(0).to(device)
-    with torch.no_grad():
-        sr_batch = model(lr_batch)
-    sr_tensor = sr_batch.squeeze(0).clamp(0.0, 1.0).cpu()
+    sr_tensor = _predict(ckpt_path, lr_batch, weights_mode, "configs/residual_small.yaml", "Primary")
 
-    # Optional second (attention) checkpoint
     attn_sr_tensor = None
     if attention_checkpoint_path is not None:
         attn_ckpt_path = Path(attention_checkpoint_path)
         if not attn_ckpt_path.is_file():
             raise FileNotFoundError(f"Attention checkpoint not found: {attn_ckpt_path}")
-        attn_ckpt = torch.load(attn_ckpt_path, map_location="cpu", weights_only=False)
-        attn_cfg = attn_ckpt.get("config") or load_config("configs/face_attn_sr.yaml")
-        attn_model = build_model(attn_cfg).to(device)
-        attn_weights_dict, attn_type = select_checkpoint_weights(attn_ckpt, weights_mode)
-        print(f"[INFO] Attention model weights loaded: '{attn_type}' (mode: {weights_mode})")
-        attn_model.load_state_dict(attn_weights_dict)
-        attn_model.eval()
-        with torch.no_grad():
-            attn_sr_batch = attn_model(lr_batch)
-        attn_sr_tensor = attn_sr_batch.squeeze(0).clamp(0.0, 1.0).cpu()
+        attn_sr_tensor = _predict(attn_ckpt_path, lr_batch, weights_mode, "configs/face_attn_sr.yaml", "Attention")
 
     # Bicubic baseline
     bicubic_sr = bicubic_upsample(lr_tensor.unsqueeze(0), hr_size=256).squeeze(0).clamp(0.0, 1.0).cpu()
@@ -153,7 +117,11 @@ def run_inference(
     out_file = Path(output_path)
     out_file.parent.mkdir(parents=True, exist_ok=True)
 
+    panels = [lr_disp, bicubic_sr, sr_tensor]
+    if attn_sr_tensor is not None:
+        panels.append(attn_sr_tensor)
     if hr_tensor is not None:
+        panels.append(hr_tensor)
         # Compute PSNRs
         bicubic_psnr, _ = calculate_psnr(bicubic_sr, hr_tensor, crop_border=4)
         cnn_psnr, _ = calculate_psnr(sr_tensor, hr_tensor, crop_border=4)
@@ -163,14 +131,6 @@ def run_inference(
         if attn_sr_tensor is not None:
             attn_psnr, _ = calculate_psnr(attn_sr_tensor, hr_tensor, crop_border=4)
             print(f"  Attention CNN: {attn_psnr:.2f} dB")
-            panels = [lr_disp, bicubic_sr, sr_tensor, attn_sr_tensor, hr_tensor]
-        else:
-            panels = [lr_disp, bicubic_sr, sr_tensor, hr_tensor]
-    else:
-        if attn_sr_tensor is not None:
-            panels = [lr_disp, bicubic_sr, sr_tensor, attn_sr_tensor]
-        else:
-            panels = [lr_disp, bicubic_sr, sr_tensor]
 
     comparison = torch.cat(panels, dim=-1)
     pil_img = TF.to_pil_image(comparison)

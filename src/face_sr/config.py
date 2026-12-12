@@ -155,7 +155,42 @@ def validate_config(config: Dict[str, Any]) -> None:
         j_range = sp_cfg.get("jpeg_quality_range", [50, 95])
         if not (isinstance(j_range, (list, tuple)) and len(j_range) == 2 and all(type(q) is int for q in j_range) and 1 <= j_range[0] <= j_range[1] <= 100):
             raise ValueError("data.sparnet_hd.jpeg_quality_range must be [min, max] with 1 <= min <= max <= 100")
-    assert config["model"]["name"] in ["residual_small", "residual_matched", "face_attn_sr", "face_swinir"], (
+    assert config["model"]["name"] in ["residual_small", "residual_matched", "face_attn_sr", "face_swinir", "face_res_unet"], (
         f"Unknown model name: {config['model']['name']}"
     )
+    if config["model"]["name"] == "face_res_unet":
+        _validate_res_unet_config(config["model"])
+
+
+def _validate_res_unet_config(model_cfg: Dict[str, Any]) -> None:
+    """Validate FaceResUNet hyperparameters before the model is built."""
+    base = model_cfg.get("base_channels", 32)
+    if not (type(base) is int and base > 0):
+        raise ValueError("model.base_channels must be a positive integer")
+
+    mults = model_cfg.get("channel_mults", [1, 2, 4, 4])
+    if not (
+        isinstance(mults, (list, tuple))
+        and len(mults) >= 2
+        and all(type(m) is int and m > 0 for m in mults)
+    ):
+        raise ValueError("model.channel_mults must be a list of >= 2 positive integers")
+
+    for key in ("num_blocks", "bottleneck_blocks"):
+        value = model_cfg.get(key, 2)
+        if not (type(value) is int and value >= 0):
+            raise ValueError(f"model.{key} must be a non-negative integer")
+
+    norm = model_cfg.get("norm", "none")
+    if norm not in ("none", "groupnorm"):
+        raise ValueError("model.norm must be 'none' or 'groupnorm' (BatchNorm is not supported)")
+    if norm == "groupnorm":
+        groups = model_cfg.get("num_groups", 8)
+        if not (type(groups) is int and groups > 0 and all((base * m) % groups == 0 for m in mults)):
+            raise ValueError("model.num_groups must divide base_channels * every channel_mult")
+
+    if model_cfg.get("skip_mode", "concat") not in ("concat", "add"):
+        raise ValueError("model.skip_mode must be 'concat' or 'add'")
+    if model_cfg.get("upsample", "pixelshuffle") not in ("pixelshuffle", "bilinear", "transpose"):
+        raise ValueError("model.upsample must be 'pixelshuffle', 'bilinear' or 'transpose'")
 

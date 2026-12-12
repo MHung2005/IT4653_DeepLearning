@@ -2,6 +2,7 @@
 
 from typing import Any, Dict
 import torch.nn as nn
+from face_sr.models.res_unet import FaceResUNet
 from face_sr.models.residual_sr import ResidualSmall
 from face_sr.models.swinir import FaceSwinIR
 
@@ -69,8 +70,25 @@ def build_model(config: Dict[str, Any]) -> nn.Module:
             global_bicubic_skip=global_bicubic_skip,
             num_feat=num_feat,
         )
+    elif name == "face_res_unet":
+        return FaceResUNet(
+            in_channels=model_cfg.get("in_channels", 3),
+            out_channels=model_cfg.get("out_channels", 3),
+            upscale=model_cfg.get("upscale", model_cfg.get("scale", 4)),
+            base_channels=model_cfg.get("base_channels", 32),
+            channel_mults=model_cfg.get("channel_mults", [1, 2, 4, 4]),
+            num_blocks=model_cfg.get("num_blocks", 2),
+            bottleneck_blocks=model_cfg.get("bottleneck_blocks", 2),
+            residual_scale=model_cfg.get("residual_scale", 1.0),
+            norm=model_cfg.get("norm", "none"),
+            num_groups=model_cfg.get("num_groups", 8),
+            skip_mode=model_cfg.get("skip_mode", "concat"),
+            upsample=model_cfg.get("upsample", "pixelshuffle"),
+            zero_init_tail=model_cfg.get("zero_init_tail", False),
+        )
     else:
         raise ValueError(
-            f"Unsupported model architecture '{name}'. Valid options: 'residual_small', 'face_attn_sr', 'face_swinir'."
+            f"Unsupported model architecture '{name}'. Valid options: "
+            "'residual_small', 'face_attn_sr', 'face_swinir', 'face_res_unet'."
         )
 

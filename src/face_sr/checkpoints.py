@@ -11,12 +11,54 @@ import collections.abc
 import hashlib
 from pathlib import Path
 import re
-from typing import Any, Mapping, Optional, Sequence
+import shutil
+import tempfile
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 import torch
 import torch.nn as nn
 
 from face_sr.seed import get_environment_report, get_git_commit_hash
+
+
+def _publish_file(path: Path, write: Callable[[Path], object]) -> None:
+    """Publish a complete file in one rename, keeping the previous file on failure."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        write(temporary)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def copy_checkpoint(source: Path, destination: Path) -> None:
+    """Publish an independent copy without deserializing or overwriting in place."""
+    _publish_file(destination, lambda temporary: shutil.copy2(source, temporary))
+
+
+def sha256_file(path: str | Path, chunk: int = 1 << 20) -> str:
+    """Hash a file without loading it into memory."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(chunk), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def select_checkpoint_weights(checkpoint: dict, weights_mode: str = "auto") -> tuple[dict, str]:
+    """Choose raw or EMA weights. Auto prefers EMA when available."""
+    mode = weights_mode.lower()
+    if mode not in ("auto", "ema", "raw"):
+        raise ValueError(f"Invalid weights mode: '{weights_mode}'. Must be one of ['auto', 'ema', 'raw'].")
+    ema_state = checkpoint.get("ema_state_dict")
+    if mode != "raw" and ema_state is not None:
+        return ema_state, "ema"
+    if mode == "ema":
+        raise ValueError("Requested --weights ema, but checkpoint does not contain 'ema_state_dict'.")
+    if "model_state_dict" not in checkpoint:
+        raise ValueError("Checkpoint does not contain 'model_state_dict'.")
+    return checkpoint["model_state_dict"], "raw"
 
 
 def save_checkpoint(
@@ -64,7 +106,12 @@ def save_checkpoint(
         checkpoint["scheduler_state_dict"] = scheduler.state_dict()
     if scaler is not None and scaler.is_enabled():
         checkpoint["scaler_state_dict"] = scaler.state_dict()
-    torch.save(checkpoint, path)
+
+    def write(temporary: Path) -> None:
+        with temporary.open("wb") as stream:
+            torch.save(checkpoint, stream)
+
+    _publish_file(path, write)
 
 
 def load_checkpoint(
@@ -122,11 +169,7 @@ def initialize_from_ema_checkpoint(model: nn.Module, checkpoint_path: str | Path
         raise ValueError(f"Checkpoint has no ema_state_dict: {path}")
     model.load_state_dict(state, strict=True)
 
-    digest = hashlib.sha256()
-    with path.open("rb") as file:
-        for chunk in iter(lambda: file.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return {"path": str(path), "sha256": digest.hexdigest(), "source_step": checkpoint.get("step")}
+    return {"path": str(path), "sha256": sha256_file(path), "source_step": checkpoint.get("step")}
 
 
 def validate_checkpoint_file(

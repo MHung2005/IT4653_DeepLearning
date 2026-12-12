@@ -1,0 +1,47 @@
+# Tiny FaceResUNet for CPU smoke tests and --synthetic runs. Not for reporting.
+project_name: face_res_unet_tiny_smoke
+seed: 42
+
+data:
+  images_root: data/CelebAMask-HQ/CelebA-HQ-img
+  manifests_root: data/splits
+
+model:
+  name: face_res_unet
+  upscale: 4
+  base_channels: 8
+  channel_mults: [1, 2, 4, 4]
+  num_blocks: 1
+  bottleneck_blocks: 1
+  residual_scale: 1.0
+  norm: none
+  num_groups: 4
+  skip_mode: concat
+  upsample: pixelshuffle
+  zero_init_tail: true
+  target_max_trainable_parameters: 200000
+
+train:
+  steps: 20
+  batch_size: 2
+  optimizer:
+    name: adam
+    betas: [0.9, 0.99]
+    weight_decay: 0.0
+  lr: 0.0002
+  scheduler:
+    name: warmup_cosine
+    total_steps: 20
+    warmup_steps: 2
+    min_lr: 0.000001
+  ema:
+    enabled: true
+    decay: 0.9
+    use_for_validation: true
+  amp: fp32
+  val_interval: 10
+  checkpoint_interval: 10
+  log_interval: 2
+  num_workers: 0
+  pin_memory: false
+  persistent_workers: false

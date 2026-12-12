@@ -1,9 +1,29 @@
 """Tests for checkpoint saving, restoring, and prediction equivalence."""
 
+import pytest
 import torch
 from face_sr.config import load_config
 from face_sr.models.registry import build_model
 from face_sr.train import load_checkpoint, save_checkpoint
+
+
+def test_failed_save_leaves_previous_checkpoint_intact(tmp_path, monkeypatch):
+    model = torch.nn.Linear(2, 1)
+    optimizer = torch.optim.Adam(model.parameters())
+    path = tmp_path / "last.pt"
+    save_checkpoint(model, optimizer, 1, {}, path)
+
+    def interrupted_save(payload, stream):
+        stream.write(b"incomplete checkpoint")
+        raise OSError("disk unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(torch, "save", interrupted_save)
+        with pytest.raises(OSError, match="disk unavailable"):
+            save_checkpoint(model, optimizer, 2, {}, path)
+
+    assert load_checkpoint(path, model)["step"] == 1
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_checkpoint_save_and_reload_equivalence(tmp_path):

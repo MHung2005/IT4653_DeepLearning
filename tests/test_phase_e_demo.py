@@ -1,12 +1,16 @@
 """Checks for the frozen FaceSwinIR demo's checkpoint and input handling."""
 
+from unittest.mock import Mock
+
+import numpy as np
 from PIL import Image
 import pytest
 import torch
 
-from demo.phase_e_app import PhaseE4DemoEngine
+from demo.phase_e_app import HYBRID_OPTION, PhaseE4DemoEngine, restore_for_demo
 from face_sr.config import load_config
 from face_sr.models.registry import build_model
+from face_sr.realesrgan import RealESRGANUpscaler
 
 
 def make_checkpoints(tmp_path, with_ema=True):
@@ -77,6 +81,66 @@ def test_demo_rejects_missing_ema(tmp_path):
             baseline_path, swinir_path, device=torch.device("cpu"),
             expected_swinir_sha256=None,
         )
+
+
+def test_web_upload_uses_only_selected_model_and_preserves_aspect_ratio(tmp_path):
+    baseline_path, swinir_path, _ = make_checkpoints(tmp_path)
+    engine = PhaseE4DemoEngine(
+        baseline_path, swinir_path, device=torch.device("cpu"), expected_swinir_sha256=None,
+    )
+    engine.baseline = Mock(side_effect=lambda batch: batch.repeat_interleave(4, -2).repeat_interleave(4, -1))
+    engine.swinir = Mock(side_effect=AssertionError("Unselected model ran"))
+    picture = Image.new("RGB", (60, 96), (64, 128, 192))
+
+    result, model_input = engine.restore_upload(picture, "residual_small")
+
+    engine.baseline.assert_called_once()
+    assert model_input.size == picture.size and model_input.tobytes() == picture.tobytes()
+    assert result.size == (240, 384)
+    assert result.getpixel((0, 0)) == (64, 128, 192)
+
+
+def test_swinir_ft_option_runs_whole_image_upscale_and_face_pass():
+    engine = Mock()
+    image = Image.new("RGB", (440, 648))
+    realesrgan = Mock(available=True)
+    realesrgan.upscale.side_effect = lambda source: source.resize((1760, 2592))
+    codeformer = Mock(available=True)
+    codeformer.enhance.side_effect = lambda source, base: base.copy()
+
+    result, note = restore_for_demo(engine, image, HYBRID_OPTION, realesrgan, codeformer)
+
+    engine.restore_upload.assert_not_called()
+    assert realesrgan.upscale.call_args.args[0].size == image.size
+    assert codeformer.enhance.call_args.args[0].size == image.size
+    assert result.size == (695, 1024)
+    assert note == ""
+
+    codeformer.enhance.side_effect = lambda source, base, *, fidelity=None: base.copy()
+    result, note = restore_for_demo(engine, image, HYBRID_OPTION, realesrgan, codeformer, fidelity=0.35)
+    assert codeformer.enhance.call_args.kwargs == {"fidelity": 0.35}
+    assert result.size == (695, 1024) and note == ""
+
+    codeformer.enhance.side_effect = None
+    codeformer.enhance.return_value = None
+    result, note = restore_for_demo(engine, image, HYBRID_OPTION, realesrgan, codeformer)
+    assert result.size == (695, 1024) and "Chưa tìm được mặt" in note
+
+    realesrgan.available = False
+    with pytest.raises(ValueError, match="Chưa có trọng số Real-ESRGAN"):
+        restore_for_demo(engine, image, HYBRID_OPTION, realesrgan, codeformer)
+    engine.restore_upload.assert_not_called()
+
+
+def test_realesrgan_tiles_cover_odd_dimensions_without_shifting(tmp_path, monkeypatch):
+    upscaler = RealESRGANUpscaler(tmp_path / "weights.pth", torch.device("cpu"))
+    nearest_4x = lambda x: x.repeat_interleave(4, -2).repeat_interleave(4, -1)
+    monkeypatch.setattr(upscaler, "_get_model", lambda: nearest_4x)
+    pixels = np.random.default_rng(42).integers(0, 256, (207, 231, 3), dtype=np.uint8)
+    image = Image.fromarray(pixels)
+
+    expected = image.resize((924, 828), Image.Resampling.NEAREST)
+    assert upscaler.upscale(image).tobytes() == expected.tobytes()
 
 
 def test_demo_loads_finetune_ema_and_compares_native_lr(tmp_path):
